@@ -37,10 +37,83 @@ $catalog = $eqService->getCatalog();
 require_once __DIR__ . '/../../includes/header.php';
 ?>
 
+<style>
+.eq-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+@media (max-width: 960px) {
+    .eq-stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 560px) {
+    .eq-stats-grid {
+        grid-template-columns: 1fr;
+    }
+}
+.eq-stat-card {
+    background: var(--card-bg, #ffffff);
+    border: 1px solid var(--border-color, #e2e8f0);
+    border-radius: 12px;
+    padding: 1.15rem 1.25rem;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.eq-stat-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.45rem;
+}
+.eq-stat-label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-muted, #64748b);
+}
+.eq-stat-num {
+    font-size: 1.75rem;
+    font-weight: 800;
+    line-height: 1.15;
+    color: var(--text-color, #0f172a);
+}
+.eq-stat-sub {
+    font-size: 0.78rem;
+    color: var(--text-muted, #64748b);
+    margin-top: 0.35rem;
+}
+.eq-filter-card {
+    background: var(--card-bg, #ffffff);
+    border: 1px solid var(--border-color, #e2e8f0);
+    border-radius: 12px;
+    padding: 1.15rem 1.25rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.eq-filter-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.85rem;
+}
+.eq-filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+.eq-filter-actions {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+</style>
+
 <!-- Header with Action Buttons -->
 <div class="page-header-row">
     <div>
-        <h1 class="page-title">Complimentary Equipment Loans & Inventory</h1>
+        <h1 class="page-title">Complimentary Equipment Loans &amp; Inventory</h1>
         <p class="page-subtitle">Request, monitor and inspect complimentary sports gear and AV equipment reserved for campus facilities.</p>
     </div>
     <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
@@ -57,47 +130,62 @@ require_once __DIR__ . '/../../includes/header.php';
 </div>
 
 <!-- KPI Summary Cards -->
-<div class="stats-grid" style="margin-bottom: 1.5rem;">
-    <div class="stat-card">
-        <div class="stat-label">Total Loan Records</div>
-        <div class="stat-number stat-blue"><?= $stats['total'] ?></div>
-        <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">
+<div class="eq-stats-grid">
+    <div class="eq-stat-card" style="border-top: 3px solid #2563eb;">
+        <div class="eq-stat-top">
+            <span class="eq-stat-label">Total Loan Records</span>
+            <span style="font-size: 0.75rem; font-weight: 600; color: #2563eb; background: #eff6ff; padding: 2px 8px; border-radius: 999px;">All</span>
+        </div>
+        <div class="eq-stat-num stat-blue"><?= (int)$stats['total'] ?></div>
+        <div class="eq-stat-sub">
             <?= $viewAll ? 'All campus facility loans' : 'Your personal loans' ?>
         </div>
     </div>
-    <div class="stat-card">
-        <div class="stat-label">Currently Borrowed</div>
-        <div class="stat-number stat-yellow"><?= $stats['active'] ?></div>
-        <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">In custody of users</div>
+
+    <div class="eq-stat-card" style="border-top: 3px solid #eab308;">
+        <div class="eq-stat-top">
+            <span class="eq-stat-label">Currently Borrowed</span>
+            <span style="font-size: 0.75rem; font-weight: 600; color: #a16207; background: #fefce8; padding: 2px 8px; border-radius: 999px;">Active</span>
+        </div>
+        <div class="eq-stat-num stat-yellow"><?= (int)$stats['active'] ?></div>
+        <div class="eq-stat-sub">In custody of users</div>
     </div>
-    <div class="stat-card">
-        <div class="stat-label">Returned in Good Order</div>
-        <div class="stat-number stat-completed"><?= $stats['returned'] ?></div>
-        <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">Checked back into inventory</div>
+
+    <div class="eq-stat-card" style="border-top: 3px solid #16a34a;">
+        <div class="eq-stat-top">
+            <span class="eq-stat-label">Returned in Good Order</span>
+            <span style="font-size: 0.75rem; font-weight: 600; color: #15803d; background: #f0fdf4; padding: 2px 8px; border-radius: 999px;">Clear</span>
+        </div>
+        <div class="eq-stat-num stat-completed"><?= (int)$stats['returned'] ?></div>
+        <div class="eq-stat-sub">Checked back into inventory</div>
     </div>
-    <div class="stat-card">
-        <div class="stat-label">Damaged / Lost Items</div>
-        <div class="stat-number stat-critical"><?= $stats['damaged'] ?></div>
-        <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">Requires repair or retirement</div>
+
+    <div class="eq-stat-card" style="border-top: 3px solid #dc2626;">
+        <div class="eq-stat-top">
+            <span class="eq-stat-label">Damaged / Lost Items</span>
+            <span style="font-size: 0.75rem; font-weight: 600; color: #b91c1c; background: #fef2f2; padding: 2px 8px; border-radius: 999px;">Alert</span>
+        </div>
+        <div class="eq-stat-num stat-critical"><?= (int)$stats['damaged'] ?></div>
+        <div class="eq-stat-sub">Requires repair or retirement</div>
     </div>
 </div>
 
 <!-- Filters Bar -->
-<div class="filter-card" style="margin-bottom: 1.75rem;">
-    <form method="GET" action="index.php" class="filter-form">
+<div class="eq-filter-card">
+    <form method="GET" action="index.php" class="eq-filter-form">
         <?php if ($isStaff): ?>
             <input type="hidden" name="view_all" value="<?= $viewAll ? '1' : '0' ?>">
         <?php endif; ?>
 
-        <div class="filter-group" style="flex: 2; min-width: 220px;">
-            <label class="form-label" for="filterSearch">Search Equipment</label>
-            <input type="text" id="filterSearch" name="search" class="form-control" 
-                   placeholder="Item name, loan ref (EQ-...), booking ID, borrower..." 
+        <div class="eq-filter-field" style="flex: 2.2; min-width: 220px;">
+            <label class="form-label" for="filterSearch" style="margin-bottom: 0; font-size: 0.82rem; font-weight: 600;">Search Equipment</label>
+            <input type="text" id="filterSearch" name="search" class="form-control"
+                   placeholder="Item name, loan ref (EQ-...), booking ID, borrower..."
                    value="<?= htmlspecialchars($filters['search']) ?>">
         </div>
 
-        <div class="filter-group" style="flex: 1.2; min-width: 150px;">
-            <label class="form-label" for="filterCategory">Category</label>
+        <div class="eq-filter-field" style="flex: 1.2; min-width: 155px;">
+            <label class="form-label" for="filterCategory" style="margin-bottom: 0; font-size: 0.82rem; font-weight: 600;">Category</label>
             <select id="filterCategory" name="category" class="form-select">
                 <option value="ALL" <?= $filters['category'] === 'ALL' ? 'selected' : '' ?>>All Categories</option>
                 <option value="Sports Gear" <?= $filters['category'] === 'Sports Gear' ? 'selected' : '' ?>>Sports Gear</option>
@@ -106,8 +194,8 @@ require_once __DIR__ . '/../../includes/header.php';
             </select>
         </div>
 
-        <div class="filter-group" style="flex: 1.2; min-width: 140px;">
-            <label class="form-label" for="filterStatus">Loan Status</label>
+        <div class="eq-filter-field" style="flex: 1.2; min-width: 150px;">
+            <label class="form-label" for="filterStatus" style="margin-bottom: 0; font-size: 0.82rem; font-weight: 600;">Loan Status</label>
             <select id="filterStatus" name="status" class="form-select">
                 <option value="ALL" <?= $filters['status'] === 'ALL' ? 'selected' : '' ?>>All Statuses</option>
                 <option value="Borrowed" <?= $filters['status'] === 'Borrowed' ? 'selected' : '' ?>>Borrowed (Active)</option>
@@ -117,21 +205,21 @@ require_once __DIR__ . '/../../includes/header.php';
             </select>
         </div>
 
-        <div class="filter-actions" style="display: flex; gap: 0.5rem; align-items: flex-end;">
-            <button type="submit" class="btn btn-primary-blue" style="padding: 0.55rem 1rem;">Filter</button>
-            <a href="index.php" class="btn btn-cancel" style="padding: 0.55rem 0.9rem;">Reset</a>
+        <div class="eq-filter-actions">
+            <button type="submit" class="btn btn-primary-blue" style="padding: 0.55rem 1.05rem;">Filter</button>
+            <a href="index.php" class="btn btn-cancel" style="padding: 0.55rem 0.95rem;">Reset</a>
         </div>
     </form>
 </div>
 
 <!-- Loan Records Table -->
-<div class="ui-card" style="padding: 0; overflow: hidden; margin-bottom: 2rem;">
-    <div style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+<div class="ui-card" style="padding: 0; overflow: hidden; margin-bottom: 2rem; border-radius: 12px;">
+    <div style="padding: 1.15rem 1.5rem; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
         <div>
-            <h3 style="margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--text-color);">
-                Equipment Custody & Loan Log (<?= count($loans) ?> records)
+            <h3 style="margin: 0; font-size: 1.1rem; font-weight: 700; color: var(--text-color);">
+                Equipment Custody &amp; Loan Log (<?= count($loans) ?> records)
             </h3>
-            <p style="margin: 0.2rem 0 0 0; font-size: 0.85rem; color: var(--text-muted);">
+            <p style="margin: 0.2rem 0 0 0; font-size: 0.84rem; color: var(--text-muted);">
                 Showing <?= $viewAll ? 'all active and past equipment loans campus-wide' : 'your personal borrowed items' ?>.
             </p>
         </div>
@@ -153,8 +241,8 @@ require_once __DIR__ . '/../../includes/header.php';
 
     <?php if (empty($loans)): ?>
         <div style="padding: 3rem 1.5rem; text-align: center; color: var(--text-muted);">
-            <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">📦</div>
-            <p style="font-size: 1.05rem; margin-bottom: 1rem;">No equipment loan records match your current filters.</p>
+            <div style="font-size: 2.25rem; margin-bottom: 0.5rem;">📦</div>
+            <p style="font-size: 1.02rem; margin-bottom: 1rem;">No equipment loan records match your current filters.</p>
             <a href="borrow.php" class="btn btn-primary-blue">Request Complimentary Equipment</a>
         </div>
     <?php else: ?>
@@ -166,7 +254,7 @@ require_once __DIR__ . '/../../includes/header.php';
                         <th>Equipment Item</th>
                         <th>Category</th>
                         <th style="text-align: center; width: 60px;">Qty</th>
-                        <th>Linked Booking & Venue</th>
+                        <th>Linked Booking &amp; Venue</th>
                         <th>Borrower</th>
                         <th>Status</th>
                         <th>Return Condition</th>
@@ -228,7 +316,7 @@ require_once __DIR__ . '/../../includes/header.php';
                                         🔍 Inspect Return
                                     </a>
                                 <?php elseif ($isAdmin && in_array($loan['BorrowStatus'], ['Returned', 'Damaged', 'Lost'], true)): ?>
-                                    <a href="retire.php?id=<?= urlencode($loan['EquipmentID']) ?>" 
+                                    <a href="retire.php?id=<?= urlencode($loan['EquipmentID']) ?>"
                                        onclick="return confirm('Retire equipment record <?= htmlspecialchars($loan['EquipmentID']) ?> from the database?');"
                                        class="btn btn-danger-red" style="font-size: 0.78rem; padding: 0.35rem 0.65rem;">
                                         Retire
@@ -248,7 +336,7 @@ require_once __DIR__ . '/../../includes/header.php';
 <!-- Master Equipment Catalog Stock Overview -->
 <div class="section-title-wrap" style="margin-bottom: 0.85rem;">
     <h2 style="font-size: 1.25rem; font-weight: 700; margin: 0; color: var(--text-color);">
-        📦 Available Campus Equipment Catalog & Real-Time Stock
+        📦 Available Campus Equipment Catalog &amp; Real-Time Stock
     </h2>
     <p style="font-size: 0.88rem; color: var(--text-muted); margin: 0.2rem 0 0 0;">
         Complimentary items available across sports complexes and academic study blocks.
@@ -257,7 +345,7 @@ require_once __DIR__ . '/../../includes/header.php';
 
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem; margin-bottom: 2rem;">
     <?php foreach ($catalog as $groupName => $items): ?>
-        <div class="ui-card" style="border-top: 4px solid <?= $groupName === 'Sports Gear' ? '#16a34a' : ($groupName === 'AV Accessories' ? '#2563eb' : '#f59e0b') ?>;">
+        <div class="ui-card" style="border-top: 4px solid <?= $groupName === 'Sports Gear' ? '#16a34a' : ($groupName === 'AV Accessories' ? '#2563eb' : '#f59e0b') ?>; border-radius: 12px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
                 <h3 style="margin: 0; font-size: 1.1rem; font-weight: 700; color: var(--text-color);">
                     <?= htmlspecialchars($groupName) ?>
@@ -289,7 +377,7 @@ require_once __DIR__ . '/../../includes/header.php';
                     </div>
                 <?php endforeach; ?>
             </div>
-            
+
             <div style="margin-top: 1rem; text-align: center;">
                 <a href="borrow.php?category=<?= urlencode($groupName) ?>" class="btn btn-outline-blue" style="font-size: 0.85rem; padding: 0.4rem 0.9rem; width: 100%;">
                     Borrow from this Category &rarr;
