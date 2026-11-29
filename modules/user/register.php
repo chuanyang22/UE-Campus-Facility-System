@@ -22,8 +22,12 @@ $form = [
     'UserRole'    => 'Student',
 ];
 
-if (!empty($_GET['redirect'])) {
-    $_SESSION['redirect_after_login'] = (string)$_GET['redirect'];
+if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    if (!empty($_GET['redirect'])) {
+        $_SESSION['redirect_after_login'] = (string)$_GET['redirect'];
+    } elseif (empty($_GET['from_guard'])) {
+        unset($_SESSION['redirect_after_login']);
+    }
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

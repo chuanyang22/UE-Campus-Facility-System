@@ -22,6 +22,20 @@ class UserService {
             $this->db->exec("ALTER TABLE user ADD COLUMN IF NOT EXISTS AvatarPath VARCHAR(255) DEFAULT NULL");
             $this->db->exec("ALTER TABLE user ADD COLUMN IF NOT EXISTS DateOfBirth DATE DEFAULT NULL");
             $this->db->exec("ALTER TABLE user ADD COLUMN IF NOT EXISTS Gender VARCHAR(20) DEFAULT NULL");
+            $this->db->exec("CREATE TABLE IF NOT EXISTS password_resets (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                UserID VARCHAR(10) NOT NULL,
+                TokenHash VARCHAR(64) NOT NULL,
+                ExpiresAt DATETIME NOT NULL,
+                CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            $this->db->exec("CREATE TABLE IF NOT EXISTS login_otps (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                UserID VARCHAR(10) NOT NULL,
+                OtpHash VARCHAR(64) NOT NULL,
+                ExpiresAt DATETIME NOT NULL,
+                CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         } catch (Throwable $e) {}
     }
 
@@ -591,5 +605,127 @@ class UserService {
             $stmt->execute([$email]);
         }
         return (bool)$stmt->fetchColumn();
+    }
+
+    /**
+     * Create a 15-minute Password Reset Token for Forgot Password flow
+     */
+    public function createPasswordResetToken(string $email): array {
+        $email = strtolower(trim($email));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return ['success' => false, 'message' => 'Please enter a valid email address.', 'user' => null, 'token' => null];
+        }
+
+        $stmt = $this->db->prepare('SELECT UserID, FullName, CampusEmail, AccountStatus FROM user WHERE LOWER(CampusEmail) = LOWER(?) LIMIT 1');
+        $stmt->execute([$email]);
+        $user = $stmt->fetch();
+
+        if (!$user) {
+            return ['success' => false, 'message' => 'No account found with that email address.', 'user' => null, 'token' => null];
+        }
+        if ($user['AccountStatus'] !== 'Active') {
+            return ['success' => false, 'message' => "Account is {$user['AccountStatus']}. Contact an administrator.", 'user' => null, 'token' => null];
+        }
+
+        $rawToken  = bin2hex(random_bytes(32));
+        $tokenHash = hash('sha256', $rawToken);
+        $expiresAt = date('Y-m-d H:i:s', time() + 900); // 15 minutes
+
+        $this->db->prepare('DELETE FROM password_resets WHERE UserID = ?')->execute([$user['UserID']]);
+        $this->db->prepare('INSERT INTO password_resets (UserID, TokenHash, ExpiresAt) VALUES (?, ?, ?)')
+                 ->execute([$user['UserID'], $tokenHash, $expiresAt]);
+
+        return [
+            'success' => true,
+            'message' => 'Reset link generated.',
+            'user'    => $user,
+            'token'   => $rawToken,
+        ];
+    }
+
+    /**
+     * Verify if a Password Reset Token is valid and not expired
+     */
+    public function verifyResetToken(string $rawToken): ?array {
+        if ($rawToken === '') {
+            return null;
+        }
+        $tokenHash = hash('sha256', $rawToken);
+        $stmt = $this->db->prepare(
+            'SELECT pr.UserID, pr.ExpiresAt, u.FullName, u.CampusEmail
+             FROM password_resets pr
+             JOIN user u ON pr.UserID = u.UserID
+             WHERE pr.TokenHash = ? AND pr.ExpiresAt >= NOW()
+             LIMIT 1'
+        );
+        $stmt->execute([$tokenHash]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
+
+    /**
+     * Reset user password using valid token
+     */
+    public function resetPasswordWithToken(string $rawToken, string $newPassword, string $confirmPassword): array {
+        $record = $this->verifyResetToken($rawToken);
+        if (!$record) {
+            return ['success' => false, 'message' => 'This password reset link is invalid or has expired.'];
+        }
+        if (strlen($newPassword) < 6) {
+            return ['success' => false, 'message' => 'New password must be at least 6 characters long.'];
+        }
+        if ($newPassword !== $confirmPassword) {
+            return ['success' => false, 'message' => 'Password confirmation does not match.'];
+        }
+
+        $hash = password_hash($newPassword, PASSWORD_BCRYPT);
+        $this->db->prepare('UPDATE user SET PasswordHash = ? WHERE UserID = ?')
+                 ->execute([$hash, $record['UserID']]);
+        $this->db->prepare('DELETE FROM password_resets WHERE UserID = ?')
+                 ->execute([$record['UserID']]);
+
+        return ['success' => true, 'message' => 'Your password has been reset successfully. You can now sign in.'];
+    }
+
+    /**
+     * Generate a 6-digit 2FA OTP code (valid for 5 minutes)
+     */
+    public function createLoginOtp(string $userId): array {
+        $otpCode   = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $otpHash   = hash('sha256', $otpCode);
+        $expiresAt = date('Y-m-d H:i:s', time() + 300); // 5 minutes
+
+        $this->db->prepare('DELETE FROM login_otps WHERE UserID = ?')->execute([$userId]);
+        $this->db->prepare('INSERT INTO login_otps (UserID, OtpHash, ExpiresAt) VALUES (?, ?, ?)')
+                 ->execute([$userId, $otpHash, $expiresAt]);
+
+        return [
+            'otp_code'   => $otpCode,
+            'expires_at' => $expiresAt,
+        ];
+    }
+
+    /**
+     * Verify 6-digit 2FA OTP code
+     */
+    public function verifyLoginOtp(string $userId, string $code): array {
+        $code = preg_replace('/\s+/', '', trim($code));
+        if (!preg_match('/^\d{6}$/', $code)) {
+            return ['success' => false, 'message' => 'Please enter the 6-digit verification code.'];
+        }
+
+        $otpHash = hash('sha256', $code);
+        $stmt = $this->db->prepare(
+            'SELECT id FROM login_otps WHERE UserID = ? AND OtpHash = ? AND ExpiresAt >= NOW() LIMIT 1'
+        );
+        $stmt->execute([$userId, $otpHash]);
+        $found = $stmt->fetchColumn();
+
+        if (!$found) {
+            return ['success' => false, 'message' => 'Invalid or expired verification code. Please try again or resend a new code.'];
+        }
+
+        $this->db->prepare('DELETE FROM login_otps WHERE UserID = ?')->execute([$userId]);
+        return ['success' => true, 'message' => '2FA verification successful.'];
     }
 }

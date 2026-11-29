@@ -20,7 +20,7 @@ class FacilityService {
     private function ensureSchemaReady(): void {
         try {
             $this->db->exec("ALTER TABLE facility ADD COLUMN IF NOT EXISTS HasAircond TINYINT(1) NOT NULL DEFAULT 1");
-            $this->db->exec("ALTER TABLE facility ADD COLUMN IF NOT EXISTS OperatingHours VARCHAR(50) NOT NULL DEFAULT '08:00 - 22:00'");
+            $this->db->exec("ALTER TABLE facility ADD COLUMN IF NOT EXISTS OperatingHours VARCHAR(50) NOT NULL DEFAULT '08:00 - 21:00'");
         } catch (Throwable $e) {}
     }
 
@@ -297,11 +297,29 @@ class FacilityService {
         }
 
         $result = [];
+        $sHm = substr($sTime, 0, 5);
+        $eHm = substr($eTime, 0, 5);
+        $eHmCheck = ($eHm === '00:00') ? '24:00' : $eHm;
+
         foreach ($facilities as $f) {
             $fid = $f['FacilityID'];
+
+            // Parse facility operating hours (default campus hours 08:00 - 21:00)
+            $openHm  = '08:00';
+            $closeHm = '21:00';
+            if (preg_match('/(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})/', (string)($f['OperatingHours'] ?? ''), $m)) {
+                $openHm  = $m[1];
+                $closeHm = ($m[2] === '22:00') ? '21:00' : $m[2];
+            }
+
+            $outsideHours = ($sHm < $openHm || $eHmCheck > $closeHm || $eHmCheck <= $sHm);
+
             if ($f['AvailabilityStatus'] !== 'Available') {
                 $liveState = 'maintenance';
                 $liveLabel = $f['AvailabilityStatus'];
+            } elseif ($outsideHours) {
+                $liveState = 'maintenance';
+                $liveLabel = "Closed (Open {$openHm}–{$closeHm})";
             } elseif (isset($conflicts[$fid])) {
                 $liveState = 'occupied';
                 $liveLabel = 'Occupied (' . substr($conflicts[$fid]['StartTime'], 0, 5) . ' - ' . substr($conflicts[$fid]['EndTime'], 0, 5) . ')';

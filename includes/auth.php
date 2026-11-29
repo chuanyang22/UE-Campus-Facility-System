@@ -126,7 +126,7 @@ class AuthService {
         $baseUrl = (strpos($scriptName, '/UE-Campus-Facility-System') !== false)
             ? '/UE-Campus-Facility-System/'
             : '/';
-        header('Location: ' . $baseUrl . 'modules/user/login.php');
+        header('Location: ' . $baseUrl . 'modules/user/login.php?from_guard=1');
         exit;
     }
 

@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../services/UserService.php';
+require_once __DIR__ . '/../../services/MailService.php';
 
 $pageTitle = 'Sign In — UE Campus Facility Booking System';
 $activeNav = 'profile';
@@ -17,8 +18,12 @@ $errorMsg    = '';
 $identifier  = AuthService::getRememberedIdentifier();
 $rememberMe  = ($identifier !== '');
 
-if (!empty($_GET['redirect'])) {
-    $_SESSION['redirect_after_login'] = (string)$_GET['redirect'];
+if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    if (!empty($_GET['redirect'])) {
+        $_SESSION['redirect_after_login'] = (string)$_GET['redirect'];
+    } elseif (empty($_GET['from_guard'])) {
+        unset($_SESSION['redirect_after_login']);
+    }
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -28,27 +33,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $res = $userService->authenticate($identifier, $password);
     if ($res['success']) {
-        $_SESSION['user'] = $res['user'];
-        if ($rememberMe) {
-            AuthService::setRememberCookie($res['user']['UserID'], $identifier);
-        } else {
-            AuthService::clearRememberCookie();
-        }
-        AuthService::setFlash('success', $res['message']);
+        $user = $res['user'];
+        $otpData = $userService->createLoginOtp($user['UserID']);
+        $mailRes = MailService::send2faOtpEmail($user['CampusEmail'], $user['FullName'], $otpData['otp_code']);
 
-        $target = $_SESSION['redirect_after_login'] ?? '';
-        unset($_SESSION['redirect_after_login']);
-
-        if ($res['user']['UserRole'] === 'Technician') {
-            header('Location: ../maintenance/index.php');
-        } elseif ($target !== '') {
-            $location = (str_starts_with($target, '/') || str_starts_with($target, 'http'))
-                ? $target
-                : '../../' . ltrim($target, '/');
-            header('Location: ' . $location);
+        if ($mailRes['sent']) {
+            $note = 'A 6-digit 2FA verification code has been sent to ' . $user['CampusEmail'] . '. Please check your inbox.';
         } else {
-            header('Location: ../../index.php');
+            $note = 'Email could not be sent: ' . $mailRes['error'] . ' Please configure GMAIL_USER and GMAIL_APP_PASS in includes/mail_config.php.';
         }
+
+        $_SESSION['pending_2fa'] = [
+            'user'          => $user,
+            'remember_me'   => $rememberMe,
+            'identifier'    => $identifier,
+            'delivery_note' => $note,
+            'mail_sent'     => $mailRes['sent'],
+        ];
+
+        header('Location: verify_2fa.php');
         exit;
     } else {
         $errorMsg = $res['message'];
@@ -116,7 +119,7 @@ require_once __DIR__ . '/../../includes/header.php';
                     <input type="checkbox" name="remember_me" value="1" <?= $rememberMe ? 'checked' : '' ?> style="width: 16px; height: 16px; cursor: pointer;">
                     Remember me
                 </label>
-                <a href="register.php" style="font-size: 0.86rem; color: var(--primary-blue); font-weight: 600;">Create account &rarr;</a>
+                <a href="forgot_password.php" style="font-size: 0.86rem; color: var(--primary-blue); font-weight: 600;">Forgot password?</a>
             </div>
 
             <button type="submit" class="btn btn-primary-blue" style="width: 100%; padding: 0.7rem; font-weight: 700;">

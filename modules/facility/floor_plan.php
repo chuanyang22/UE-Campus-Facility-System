@@ -23,36 +23,89 @@ $zoneFilter = trim((string)($_GET['zone'] ?? 'ALL'));
 
 $floorData = $facilityService->getFloorPlanData($targetDate, $startTime, $endTime);
 
-// Layout coordinates for the primary 5 campus venues + dynamic overflow slots for newly added facilities
-$slotPositions = [
-    'FAC-01' => ['x' => 45,  'y' => 75,  'w' => 195, 'h' => 125, 'zone' => 'Academic'],
-    'FAC-02' => ['x' => 260, 'y' => 75,  'w' => 195, 'h' => 125, 'zone' => 'Academic'],
-    'FAC-03' => ['x' => 515, 'y' => 75,  'w' => 185, 'h' => 125, 'zone' => 'Sports'],
-    'FAC-04' => ['x' => 720, 'y' => 75,  'w' => 185, 'h' => 125, 'zone' => 'Sports'],
-    'FAC-05' => ['x' => 515, 'y' => 225, 'w' => 390, 'h' => 115, 'zone' => 'Sports'],
-];
+/**
+ * Resolve which Building Zone a facility belongs to.
+ * Existing seed locations map to the two main campus zones;
+ * any new LocationBlock automatically creates its own Building Zone!
+ */
+function resolveBuildingZone(array $fac): string {
+    $block = trim((string)($fac['LocationBlock'] ?? ''));
+    $lower = strtolower($block);
 
-$dynamicIndex = 0;
-foreach ($floorData as $fid => &$fac) {
-    if (isset($slotPositions[$fid])) {
-        $fac['svg'] = $slotPositions[$fid];
-    } else {
-        $col = $dynamicIndex % 2;
-        $row = intdiv($dynamicIndex, 2);
-        $fac['svg'] = [
-            'x'    => 45 + ($col * 215),
-            'y'    => 225 + ($row * 115),
-            'w'    => 195,
-            'h'    => 100,
-            'zone' => $fac['Category'],
-        ];
-        $dynamicIndex++;
+    if (str_contains($lower, 'library block a')) {
+        return 'Library Block A (Academic Rooms)';
+    }
+    if ($lower === 'sports complex hall 1' || $lower === 'outdoor sports zone') {
+        return 'Sports Complex & Outdoor Zone';
+    }
+    return $block !== '' ? $block : 'Other Campus Facilities';
+}
+
+// Group all facilities by Building Zone
+$allZones = [];
+foreach ($floorData as $fid => $fac) {
+    $zName = resolveBuildingZone($fac);
+    $allZones[$zName][] = $fac;
+}
+
+// Build dropdown zone list from actual database facilities
+$zoneOptions = array_keys($allZones);
+
+// Filter zones based on selected Building Zone
+$visibleZones = [];
+foreach ($allZones as $zName => $items) {
+    if ($zoneFilter === 'ALL' || $zoneFilter === $zName) {
+        $visibleZones[$zName] = $items;
     }
 }
-unset($fac);
 
-$extraRows = max(0, intdiv(max(0, $dynamicIndex - 1), 2));
-$svgHeight = 370 + ($extraRows * 115);
+// Compute dynamic SVG layout: up to 2 Building Zones per row, 2 rooms per row inside each zone
+$zoneCount   = count($visibleZones);
+$colsPerRow  = ($zoneCount <= 1) ? 1 : 2;
+$zoneWidth   = 450;
+$zoneGapX    = 20;
+$zoneGapY    = 20;
+$marginX     = 20;
+$marginY     = 20;
+$roomW       = 195;
+$roomH       = 115;
+$roomGapX    = 16;
+$roomGapY    = 16;
+
+$zoneBoxes = [];
+$rowHeights = [];
+
+$zIdx = 0;
+foreach ($visibleZones as $zName => $items) {
+    $zRow = intdiv($zIdx, $colsPerRow);
+    $zCol = $zIdx % $colsPerRow;
+
+    $roomRows = max(1, (int)ceil(count($items) / 2));
+    $zHeight  = 65 + ($roomRows * $roomH) + (max(0, $roomRows - 1) * $roomGapY) + 22;
+
+    if (!isset($rowHeights[$zRow]) || $zHeight > $rowHeights[$zRow]) {
+        $rowHeights[$zRow] = $zHeight;
+    }
+
+    $zoneBoxes[] = [
+        'name'  => $zName,
+        'row'   => $zRow,
+        'col'   => $zCol,
+        'items' => $items,
+    ];
+    $zIdx++;
+}
+
+// Calculate Y offset for each row of Building Zones
+$rowYOffsets = [];
+$curY = $marginY;
+foreach ($rowHeights as $rIdx => $rH) {
+    $rowYOffsets[$rIdx] = $curY;
+    $curY += $rH + $zoneGapY;
+}
+
+$svgWidth  = ($colsPerRow === 1) ? ($marginX * 2 + $zoneWidth) : ($marginX * 2 + $zoneWidth * 2 + $zoneGapX);
+$svgHeight = max(240, $curY);
 
 require_once __DIR__ . '/../../includes/header.php';
 ?>
@@ -82,12 +135,15 @@ require_once __DIR__ . '/../../includes/header.php';
             <label for="fpEnd" style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.25rem;">End Time</label>
             <input type="time" id="fpEnd" name="end_time" class="form-control" value="<?= htmlspecialchars($endTime) ?>" required>
         </div>
-        <div style="flex: 1; min-width: 150px;">
+        <div style="flex: 1.3; min-width: 180px;">
             <label for="fpZone" style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.25rem;">Building Zone</label>
             <select id="fpZone" name="zone" class="form-select">
                 <option value="ALL" <?= $zoneFilter === 'ALL' ? 'selected' : '' ?>>All Campus Zones</option>
-                <option value="Academic" <?= $zoneFilter === 'Academic' ? 'selected' : '' ?>>Library Block A (Academic)</option>
-                <option value="Sports" <?= $zoneFilter === 'Sports' ? 'selected' : '' ?>>Sports Complex &amp; Outdoor</option>
+                <?php foreach ($zoneOptions as $zOpt): ?>
+                    <option value="<?= htmlspecialchars($zOpt) ?>" <?= $zoneFilter === $zOpt ? 'selected' : '' ?>>
+                        <?= htmlspecialchars($zOpt) ?>
+                    </option>
+                <?php endforeach; ?>
             </select>
         </div>
         <div style="display: flex; align-items: flex-end;">
@@ -119,57 +175,58 @@ require_once __DIR__ . '/../../includes/header.php';
     </div>
 
     <div style="overflow-x: auto; border: 1px solid var(--border-color); border-radius: 12px; background: var(--body-bg); padding: 0.75rem;">
-        <svg viewBox="0 0 950 <?= $svgHeight ?>" style="width: 100%; min-width: 720px; height: auto; display: block;" xmlns="http://www.w3.org/2000/svg">
-            <!-- Zone 1: Library Block A -->
-            <rect x="20" y="20" width="460" height="<?= $svgHeight - 40 ?>" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2" />
-            <text x="45" y="52" font-family="Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#0f172a">
-                Library Block A (Academic Rooms)
-            </text>
-
-            <!-- Zone 2: Sports Complex & Outdoor -->
-            <rect x="495" y="20" width="435" height="<?= $svgHeight - 40 ?>" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2" />
-            <text x="515" y="52" font-family="Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#0f172a">
-                Sports Complex &amp; Outdoor Zone
-            </text>
-
-            <?php foreach ($floorData as $fid => $f):
-                $dimmed = ($zoneFilter !== 'ALL' && $f['Category'] !== $zoneFilter);
-                $colors = match ($f['live_state']) {
-                    'available'   => ['fill' => '#dcfce7', 'stroke' => '#16a34a', 'text' => '#14532d'],
-                    'occupied'    => ['fill' => '#fee2e2', 'stroke' => '#dc2626', 'text' => '#7f1d1d'],
-                    default       => ['fill' => '#fef3c7', 'stroke' => '#d97706', 'text' => '#78350f'],
-                };
-                $svg = $f['svg'];
-                $payload = htmlspecialchars(json_encode([
-                    'id'          => $f['FacilityID'],
-                    'name'        => $f['FacilityName'],
-                    'category'    => $f['Category'],
-                    'block'       => $f['LocationBlock'],
-                    'capacity'    => (int)$f['Capacity'],
-                    'aircond'     => ((int)$f['HasAircond'] === 1) ? 'Yes' : 'No',
-                    'hours'       => $f['OperatingHours'],
-                    'live_state'  => $f['live_state'],
-                    'live_label'  => $f['live_label'],
-                ], JSON_UNESCAPED_UNICODE), ENT_QUOTES);
+        <svg viewBox="0 0 <?= $svgWidth ?> <?= $svgHeight ?>" style="width: 100%; max-width: <?= $svgWidth ?>px; margin: 0 auto; height: auto; display: block;" xmlns="http://www.w3.org/2000/svg">
+            <?php foreach ($zoneBoxes as $zb):
+                $zx = $marginX + ($zb['col'] * ($zoneWidth + $zoneGapX));
+                $zy = $rowYOffsets[$zb['row']];
+                $zh = $rowHeights[$zb['row']];
             ?>
-                <g class="svg-room-node"
-                   onclick="openFloorPreview(<?= $payload ?>)"
-                   style="cursor: pointer; opacity: <?= $dimmed ? '0.25' : '1' ?>; transition: opacity 0.2s;">
-                    <rect x="<?= $svg['x'] ?>" y="<?= $svg['y'] ?>" width="<?= $svg['w'] ?>" height="<?= $svg['h'] ?>" rx="10"
-                          fill="<?= $colors['fill'] ?>" stroke="<?= $colors['stroke'] ?>" stroke-width="2.5" />
-                    <text x="<?= $svg['x'] + 14 ?>" y="<?= $svg['y'] + 28 ?>" font-family="Segoe UI, sans-serif" font-size="13" font-weight="800" fill="<?= $colors['text'] ?>">
-                        <?= htmlspecialchars($f['FacilityID']) ?>
-                    </text>
-                    <text x="<?= $svg['x'] + 14 ?>" y="<?= $svg['y'] + 50 ?>" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#0f172a">
-                        <?= htmlspecialchars(mb_strimwidth($f['FacilityName'], 0, 24, '...')) ?>
-                    </text>
-                    <text x="<?= $svg['x'] + 14 ?>" y="<?= $svg['y'] + 72 ?>" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#475569">
-                        Capacity: <?= (int)$f['Capacity'] ?> pax &bull; <?= ((int)$f['HasAircond'] === 1) ? 'A/C' : 'Open-Air' ?>
-                    </text>
-                    <text x="<?= $svg['x'] + 14 ?>" y="<?= $svg['y'] + 94 ?>" font-family="Segoe UI, sans-serif" font-size="11.5" font-weight="700" fill="<?= $colors['stroke'] ?>">
-                        <?= htmlspecialchars($f['live_label']) ?>
-                    </text>
-                </g>
+                <!-- Building Zone Box -->
+                <rect x="<?= $zx ?>" y="<?= $zy ?>" width="<?= $zoneWidth ?>" height="<?= $zh ?>" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2" />
+                <text x="<?= $zx + 22 ?>" y="<?= $zy + 34 ?>" font-family="Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#0f172a">
+                    <?= htmlspecialchars(mb_strimwidth($zb['name'], 0, 42, '...')) ?>
+                </text>
+
+                <?php foreach ($zb['items'] as $rIdx => $f):
+                    $rRow = intdiv($rIdx, 2);
+                    $rCol = $rIdx % 2;
+                    $rx = $zx + 22 + ($rCol * ($roomW + $roomGapX));
+                    $ry = $zy + 54 + ($rRow * ($roomH + $roomGapY));
+
+                    $colors = match ($f['live_state']) {
+                        'available'   => ['fill' => '#dcfce7', 'stroke' => '#16a34a', 'text' => '#14532d'],
+                        'occupied'    => ['fill' => '#fee2e2', 'stroke' => '#dc2626', 'text' => '#7f1d1d'],
+                        default       => ['fill' => '#fef3c7', 'stroke' => '#d97706', 'text' => '#78350f'],
+                    };
+                    $payload = htmlspecialchars(json_encode([
+                        'id'          => $f['FacilityID'],
+                        'name'        => $f['FacilityName'],
+                        'category'    => $f['Category'],
+                        'block'       => $f['LocationBlock'],
+                        'capacity'    => (int)$f['Capacity'],
+                        'aircond'     => ((int)$f['HasAircond'] === 1) ? 'Yes' : 'No',
+                        'hours'       => $f['OperatingHours'],
+                        'live_state'  => $f['live_state'],
+                        'live_label'  => $f['live_label'],
+                    ], JSON_UNESCAPED_UNICODE), ENT_QUOTES);
+                ?>
+                    <g class="svg-room-node" onclick="openFloorPreview(<?= $payload ?>)" style="cursor: pointer;">
+                        <rect x="<?= $rx ?>" y="<?= $ry ?>" width="<?= $roomW ?>" height="<?= $roomH ?>" rx="10"
+                              fill="<?= $colors['fill'] ?>" stroke="<?= $colors['stroke'] ?>" stroke-width="2.5" />
+                        <text x="<?= $rx + 14 ?>" y="<?= $ry + 26 ?>" font-family="Segoe UI, sans-serif" font-size="13" font-weight="800" fill="<?= $colors['text'] ?>">
+                            <?= htmlspecialchars($f['FacilityID']) ?>
+                        </text>
+                        <text x="<?= $rx + 14 ?>" y="<?= $ry + 47 ?>" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#0f172a">
+                            <?= htmlspecialchars(mb_strimwidth($f['FacilityName'], 0, 22, '...')) ?>
+                        </text>
+                        <text x="<?= $rx + 14 ?>" y="<?= $ry + 68 ?>" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#475569">
+                            Capacity: <?= (int)$f['Capacity'] ?> pax &bull; <?= ((int)$f['HasAircond'] === 1) ? 'A/C' : 'Open-Air' ?>
+                        </text>
+                        <text x="<?= $rx + 14 ?>" y="<?= $ry + 90 ?>" font-family="Segoe UI, sans-serif" font-size="11" font-weight="700" fill="<?= $colors['stroke'] ?>">
+                            <?= htmlspecialchars(mb_strimwidth($f['live_label'], 0, 26, '...')) ?>
+                        </text>
+                    </g>
+                <?php endforeach; ?>
             <?php endforeach; ?>
         </svg>
     </div>

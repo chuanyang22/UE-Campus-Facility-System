@@ -137,8 +137,8 @@ require_once __DIR__ . '/../../includes/header.php';
                     <label for="OperatingHours">Operating Hours *</label>
                     <input type="text" id="OperatingHours" name="OperatingHours"
                            class="form-control <?= isset($errors['OperatingHours']) ? 'is-invalid' : '' ?>"
-                           placeholder="e.g. 08:00 - 22:00"
-                           value="<?= htmlspecialchars($_POST['OperatingHours'] ?? '08:00 - 22:00') ?>" required>
+                           placeholder="e.g. 08:00 - 21:00"
+                           value="<?= htmlspecialchars($_POST['OperatingHours'] ?? '08:00 - 21:00') ?>" required>
                 </div>
 
                 <div class="form-group">

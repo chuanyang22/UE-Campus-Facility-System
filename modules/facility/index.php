@@ -67,47 +67,52 @@ require_once __DIR__ . '/../../includes/header.php';
 <?php endif; ?>
 
 <!-- Filter Bar Card -->
-<div class="ui-card" style="padding: 1rem 1.25rem; margin-bottom: 1.5rem;">
-    <form method="GET" class="filter-bar-row" style="margin-bottom: 0; align-items: center;">
-        <div style="flex: 2; min-width: 220px;">
-            <input type="text" name="search" class="form-control"
-                   placeholder="Search by ID, facility name, or block..."
+<div class="ui-card" style="padding: 1.1rem 1.25rem; margin-bottom: 1.5rem;">
+    <form method="GET" style="display: flex; gap: 0.65rem; align-items: flex-end; flex-wrap: wrap;">
+        <div style="flex: 2; min-width: 180px;">
+            <label for="fSearch" style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.25rem;">Search</label>
+            <input type="text" id="fSearch" name="search" class="form-control"
+                   placeholder="ID, name, or block..."
                    value="<?= htmlspecialchars($filters['search']) ?>">
         </div>
-        <div style="flex: 1; min-width: 130px;">
-            <select name="category" class="form-select">
-                <option value="">All Categories</option>
+        <div style="flex: 1; min-width: 105px;">
+            <label for="fCategory" style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.25rem;">Category</label>
+            <select id="fCategory" name="category" class="form-select">
+                <option value="">All</option>
                 <option value="Academic" <?= $filters['category'] === 'Academic' ? 'selected' : '' ?>>Academic</option>
                 <option value="Sports" <?= $filters['category'] === 'Sports' ? 'selected' : '' ?>>Sports</option>
             </select>
         </div>
-        <div style="flex: 1; min-width: 130px;">
-            <select name="min_capacity" class="form-select">
-                <option value="">Min Capacity: Any</option>
+        <div style="flex: 1; min-width: 105px;">
+            <label for="fCap" style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.25rem;">Min Capacity</label>
+            <select id="fCap" name="min_capacity" class="form-select">
+                <option value="">Any</option>
                 <option value="4" <?= $filters['min_capacity'] === '4' ? 'selected' : '' ?>>4+ pax</option>
                 <option value="6" <?= $filters['min_capacity'] === '6' ? 'selected' : '' ?>>6+ pax</option>
                 <option value="8" <?= $filters['min_capacity'] === '8' ? 'selected' : '' ?>>8+ pax</option>
                 <option value="10" <?= $filters['min_capacity'] === '10' ? 'selected' : '' ?>>10+ pax</option>
             </select>
         </div>
-        <div style="flex: 1; min-width: 130px;">
-            <select name="aircond" class="form-select">
-                <option value="">Air-Cond: Any</option>
-                <option value="1" <?= $filters['aircond'] === '1' ? 'selected' : '' ?>>Air-Conditioned</option>
-                <option value="0" <?= $filters['aircond'] === '0' ? 'selected' : '' ?>>Non Air-Cond</option>
+        <div style="flex: 1; min-width: 105px;">
+            <label for="fAircond" style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.25rem;">Air-Cond</label>
+            <select id="fAircond" name="aircond" class="form-select">
+                <option value="">Any</option>
+                <option value="1" <?= $filters['aircond'] === '1' ? 'selected' : '' ?>>Yes (A/C)</option>
+                <option value="0" <?= $filters['aircond'] === '0' ? 'selected' : '' ?>>No (Open)</option>
             </select>
         </div>
-        <div style="flex: 1; min-width: 140px;">
-            <select name="status" class="form-select">
-                <option value="">Status: All</option>
+        <div style="flex: 1; min-width: 115px;">
+            <label for="fStatus" style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.25rem;">Status</label>
+            <select id="fStatus" name="status" class="form-select">
+                <option value="">All</option>
                 <option value="Available" <?= $filters['status'] === 'Available' ? 'selected' : '' ?>>Available</option>
-                <option value="Under Maintenance" <?= $filters['status'] === 'Under Maintenance' ? 'selected' : '' ?>>Under Maintenance</option>
+                <option value="Under Maintenance" <?= $filters['status'] === 'Under Maintenance' ? 'selected' : '' ?>>Maintenance</option>
                 <option value="Closed" <?= $filters['status'] === 'Closed' ? 'selected' : '' ?>>Closed</option>
             </select>
         </div>
-        <div style="display: flex; gap: 0.5rem;">
-            <button type="submit" class="btn btn-dark">Apply Filter</button>
-            <a href="index.php" class="btn btn-cancel">Reset</a>
+        <div style="display: flex; gap: 0.5rem; flex-shrink: 0;">
+            <button type="submit" class="btn btn-primary-blue" style="height: 40px; padding: 0 1.15rem; white-space: nowrap; font-weight: 600;">Filter</button>
+            <a href="index.php" class="btn btn-cancel" style="height: 40px; padding: 0 1rem; display: inline-flex; align-items: center; white-space: nowrap;">Reset</a>
         </div>
     </form>
 </div>
@@ -120,60 +125,22 @@ require_once __DIR__ . '/../../includes/header.php';
 <?php else: ?>
     <?php
         $cardsToRender = [];
-        if ($isAdmin) {
-            foreach ($facilities as $f) {
-                $cardsToRender[] = [
-                    'is_group'        => false,
-                    'display_name'    => $f['FacilityName'],
-                    'group_param'     => $f['FacilityName'],
-                    'facility_id'     => $f['FacilityID'],
-                    'category'        => $f['Category'],
-                    'location'        => $f['LocationBlock'],
-                    'capacity'        => (int)$f['Capacity'],
-                    'has_aircond'     => ((int)$f['HasAircond'] === 1),
-                    'operating_hours' => $f['OperatingHours'],
-                    'avail_count'     => $f['AvailabilityStatus'] === 'Available' ? 1 : 0,
-                    'total_count'     => 1,
-                    'maint_names'     => $f['AvailabilityStatus'] !== 'Available' ? [$f['FacilityName']] : [],
-                    'status_label'    => $f['AvailabilityStatus'],
-                ];
-            }
-        } else {
-            $grouped = [];
-            foreach ($facilities as $f) {
-                $stripped = trim((string)preg_replace('/\s+\d+$/', '', $f['FacilityName']));
-                $key = strtolower($stripped) . '|' . strtolower($f['Category']);
-                $grouped[$key][] = $f;
-            }
-            foreach ($grouped as $items) {
-                $first = $items[0];
-                $count = count($items);
-                $baseName = $count > 1 ? trim((string)preg_replace('/\s+\d+$/', '', $first['FacilityName'])) : $first['FacilityName'];
-                $availCount = 0;
-                $maintNames = [];
-                foreach ($items as $it) {
-                    if ($it['AvailabilityStatus'] === 'Available') {
-                        $availCount++;
-                    } else {
-                        $maintNames[] = $it['FacilityName'];
-                    }
-                }
-                $cardsToRender[] = [
-                    'is_group'        => $count > 1,
-                    'display_name'    => $baseName,
-                    'group_param'     => $baseName,
-                    'facility_id'     => $first['FacilityID'],
-                    'category'        => $first['Category'],
-                    'location'        => $first['LocationBlock'],
-                    'capacity'        => (int)$first['Capacity'],
-                    'has_aircond'     => ((int)$first['HasAircond'] === 1),
-                    'operating_hours' => $first['OperatingHours'],
-                    'avail_count'     => $availCount,
-                    'total_count'     => $count,
-                    'maint_names'     => $maintNames,
-                    'status_label'    => $availCount > 0 ? 'Available' : $first['AvailabilityStatus'],
-                ];
-            }
+        foreach ($facilities as $f) {
+            $cardsToRender[] = [
+                'is_group'        => false,
+                'display_name'    => $f['FacilityName'],
+                'group_param'     => $f['FacilityName'],
+                'facility_id'     => $f['FacilityID'],
+                'category'        => $f['Category'],
+                'location'        => $f['LocationBlock'],
+                'capacity'        => (int)$f['Capacity'],
+                'has_aircond'     => ((int)$f['HasAircond'] === 1),
+                'operating_hours' => $f['OperatingHours'],
+                'avail_count'     => $f['AvailabilityStatus'] === 'Available' ? 1 : 0,
+                'total_count'     => 1,
+                'maint_names'     => $f['AvailabilityStatus'] !== 'Available' ? [$f['FacilityName']] : [],
+                'status_label'    => $f['AvailabilityStatus'],
+            ];
         }
     ?>
     <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 1.25rem;">

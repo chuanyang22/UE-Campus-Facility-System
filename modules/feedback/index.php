@@ -22,8 +22,8 @@ if (AuthService::isTechnician()) {
     exit;
 }
 
-// Determine filtered facility (default to FAC-04 to match mockup UI 6.2, or all)
-$selectedFacilityId = $_GET['facility_id'] ?? 'FAC-04';
+// Determine filtered facility (default to ALL campus facilities)
+$selectedFacilityId = $_GET['facility_id'] ?? 'ALL';
 
 // Retrieve all reviews and facility summaries
 $summaries = $service->getFacilityRatingsSummary();
