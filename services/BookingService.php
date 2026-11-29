@@ -274,24 +274,40 @@ class BookingService {
     }
 
     /**
-     * Helper for Demonstration: seed an overdue booking so evaluators can test the 15-min engine live
+     * Helper for Demonstration: seed 1..3 overdue bookings so evaluators can test 15-min auto-release & 3-strike penalty
      */
-    public function seedOverdueDemoBooking(): string {
-        $demoId = 'BK-OVD01';
+    public function seedOverdueDemoBookings(int $count = 1): array {
+        $count = max(1, min(3, $count));
+        $facilities = ['FAC-05', 'FAC-03', 'FAC-07'];
         $today = date('Y-m-d');
-        // Start time 25 minutes ago
         $startTime = date('H:i:s', strtotime('-25 minutes'));
-        $endTime = date('H:i:s', strtotime('+95 minutes'));
-
-        $this->db->exec("DELETE FROM booking WHERE BookingID = '{$demoId}'");
+        $endTime   = date('H:i:s', strtotime('+95 minutes'));
+        $createdIds = [];
 
         $stmt = $this->db->prepare(
             "INSERT INTO booking (BookingID, UserID, FacilityID, BookingDate, StartTime, EndTime, Purpose, BookingStatus, CheckInTime, CheckOutTime)
-             VALUES (?, 'A240112', 'FAC-05', ?, ?, ?, 'Evaluator Demo: Unclaimed Booking', 'Confirmed', NULL, NULL)"
+             VALUES (?, 'A240112', ?, ?, ?, ?, 'Evaluator Demo: Unclaimed Booking', 'Confirmed', NULL, NULL)"
         );
-        $stmt->execute([$demoId, $today, $startTime, $endTime]);
 
-        return $demoId;
+        for ($i = 1; $i <= $count; $i++) {
+            $demoId = sprintf('BK-OVD%02d', $i);
+            $facId  = $facilities[($i - 1) % count($facilities)];
+            $this->db->prepare("DELETE FROM booking WHERE BookingID = ?")->execute([$demoId]);
+            $stmt->execute([$demoId, $facId, $today, $startTime, $endTime]);
+            $createdIds[] = $demoId;
+        }
+
+        // Ensure any recent StrikeResetAt doesn't mask newly seeded -25 min demo slots
+        $this->db->exec("UPDATE user SET StrikeResetAt = DATE_SUB(NOW(), INTERVAL 30 MINUTE) WHERE UserID = 'A240112' AND StrikeResetAt > DATE_SUB(NOW(), INTERVAL 30 MINUTE)");
+
+        return $createdIds;
+    }
+
+    /**
+     * Helper for Demonstration: seed an overdue booking so evaluators can test the 15-min engine live
+     */
+    public function seedOverdueDemoBooking(): string {
+        return $this->seedOverdueDemoBookings(1)[0];
     }
 
     /**
@@ -325,6 +341,65 @@ class BookingService {
 
         $purpose = trim($purpose) !== '' ? trim($purpose) : 'Campus Facility Session';
 
+        // Validate booking date is today or up to 2 days in advance
+        $todayDate = date('Y-m-d');
+        $maxDate   = date('Y-m-d', strtotime('+2 days'));
+        if ($bookingDate < $todayDate || $bookingDate > $maxDate) {
+            return ['success' => false, 'message' => 'Bookings can only be made for today or up to 2 days in advance.'];
+        }
+
+        // Validate 30-minute interval slots between 08:00 and 21:00
+        $startTs = strtotime("1970-01-01 {$startTime} UTC");
+        $endTs   = strtotime("1970-01-01 {$endTime} UTC");
+        $minTs   = strtotime("1970-01-01 08:00:00 UTC");
+        $maxTs   = strtotime("1970-01-01 21:00:00 UTC");
+
+        if ($startTs === false || $endTs === false || $startTs < $minTs || $endTs > $maxTs || $endTs <= $startTs) {
+            return ['success' => false, 'message' => 'Booking time must be between 8:00 AM and 9:00 PM, with end time after start time.'];
+        }
+        if (($startTs % 1800) !== 0 || ($endTs % 1800) !== 0) {
+            return ['success' => false, 'message' => 'Booking slots must be in 30-minute intervals (e.g., 08:00, 08:30).'];
+        }
+        if (($endTs - $startTs) > 10800) {
+            return ['success' => false, 'message' => 'Maximum booking duration is 3 hours per session.'];
+        }
+        if (strtotime("{$bookingDate} {$startTime}") < time()) {
+            return ['success' => false, 'message' => 'Cannot book a time slot in the past. Please choose a future time slot.'];
+        }
+
+        // Prevent double-booking overlapping Confirmed or Checked-In slots on this venue
+        $overlapStmt = $this->db->prepare(
+            "SELECT COUNT(*) FROM booking
+             WHERE FacilityID = ? AND BookingDate = ?
+               AND BookingStatus IN ('Confirmed', 'Checked-In')
+               AND StartTime < ? AND EndTime > ?"
+        );
+        $overlapStmt->execute([$facilityId, $bookingDate, $endTime, $startTime]);
+        if ((int)$overlapStmt->fetchColumn() > 0) {
+            return ['success' => false, 'message' => 'Selected time slot overlaps with an existing reservation. Please choose another slot or court.'];
+        }
+
+        // Prevent same user from booking more than 1 venue at the same time
+        $userOverlapStmt = $this->db->prepare(
+            "SELECT f.FacilityName, b.StartTime, b.EndTime
+             FROM booking b
+             JOIN facility f ON b.FacilityID = f.FacilityID
+             WHERE b.UserID = ? AND b.BookingDate = ?
+               AND b.BookingStatus IN ('Confirmed', 'Checked-In')
+               AND b.StartTime < ? AND b.EndTime > ?
+             LIMIT 1"
+        );
+        $userOverlapStmt->execute([$userId, $bookingDate, $endTime, $startTime]);
+        $userConflict = $userOverlapStmt->fetch();
+        if ($userConflict) {
+            $cStart = date('g:i A', strtotime("1970-01-01 {$userConflict['StartTime']}"));
+            $cEnd   = date('g:i A', strtotime("1970-01-01 {$userConflict['EndTime']}"));
+            return [
+                'success' => false,
+                'message' => "Booking conflict: You already reserved {$userConflict['FacilityName']} ({$cStart} – {$cEnd}). You cannot book two venues at the same time.",
+            ];
+        }
+
         // Generate next BK-XXXX (max 10 chars)
         $idStmt = $this->db->query("SELECT BookingID FROM booking WHERE BookingID REGEXP '^BK-[0-9]+$' ORDER BY CAST(SUBSTRING(BookingID, 4) AS UNSIGNED) DESC LIMIT 1");
         $lastId = $idStmt->fetchColumn();
@@ -348,6 +423,123 @@ class BookingService {
             ];
         } catch (PDOException $e) {
             return ['success' => false, 'message' => 'Database error creating booking: ' . $e->getMessage()];
+        }
+    }
+
+    /**
+     * Admin: Toggle a facility's availability between 'Available' and 'Under Maintenance'
+     */
+    public function toggleFacilityAvailability(string $facilityId): array {
+        $stmt = $this->db->prepare("SELECT FacilityName, AvailabilityStatus FROM facility WHERE FacilityID = ?");
+        $stmt->execute([$facilityId]);
+        $fac = $stmt->fetch();
+        if (!$fac) {
+            return ['success' => false, 'message' => 'Facility not found.'];
+        }
+
+        $newStatus = ($fac['AvailabilityStatus'] === 'Available') ? 'Under Maintenance' : 'Available';
+        $upd = $this->db->prepare("UPDATE facility SET AvailabilityStatus = ? WHERE FacilityID = ?");
+        $upd->execute([$newStatus, $facilityId]);
+
+        return [
+            'success' => true,
+            'message' => "{$fac['FacilityName']} status updated to '{$newStatus}'.",
+        ];
+    }
+
+    /**
+     * Get booked time ranges for a specific facility and date (for slot availability grid)
+     */
+    public function getBookedSlotsForFacilityDate(string $facilityId, string $date): array {
+        $stmt = $this->db->prepare(
+            "SELECT StartTime, EndTime, BookingStatus
+             FROM booking
+             WHERE FacilityID = ? AND BookingDate = ?
+               AND BookingStatus IN ('Confirmed', 'Checked-In')
+             ORDER BY StartTime ASC"
+        );
+        $stmt->execute([$facilityId, $date]);
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Get all active booked time ranges for a user on a given date (across all venues)
+     */
+    public function getUserBookedSlotsForDate(string $userId, string $date): array {
+        $stmt = $this->db->prepare(
+            "SELECT b.StartTime, b.EndTime, f.FacilityName
+             FROM booking b
+             JOIN facility f ON b.FacilityID = f.FacilityID
+             WHERE b.UserID = ? AND b.BookingDate = ?
+               AND b.BookingStatus IN ('Confirmed', 'Checked-In')
+             ORDER BY b.StartTime ASC"
+        );
+        $stmt->execute([$userId, $date]);
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Admin: Add a new campus facility
+     */
+    public function createFacility(string $facilityName, string $category, string $locationBlock, int $capacity): array {
+        $facilityName  = trim($facilityName);
+        $locationBlock = trim($locationBlock);
+
+        if ($facilityName === '' || mb_strlen($facilityName) > 100) {
+            return ['success' => false, 'message' => 'Facility name is required (max 100 characters).'];
+        }
+        if (!in_array($category, ['Sports', 'Academic'], true)) {
+            return ['success' => false, 'message' => 'Category must be Sports or Academic.'];
+        }
+        if ($locationBlock === '' || mb_strlen($locationBlock) > 50) {
+            return ['success' => false, 'message' => 'Location block is required (max 50 characters).'];
+        }
+        if ($capacity < 1 || $capacity > 500) {
+            return ['success' => false, 'message' => 'Capacity must be between 1 and 500.'];
+        }
+
+        $idStmt = $this->db->query("SELECT FacilityID FROM facility WHERE FacilityID REGEXP '^FAC-[0-9]+$' ORDER BY CAST(SUBSTRING(FacilityID, 5) AS UNSIGNED) DESC LIMIT 1");
+        $lastId = $idStmt->fetchColumn();
+        $nextNum = 1;
+        if ($lastId && preg_match('/^FAC-(\d+)$/', (string)$lastId, $m)) {
+            $nextNum = (int)$m[1] + 1;
+        }
+        $facilityId = 'FAC-' . str_pad((string)$nextNum, 2, '0', STR_PAD_LEFT);
+
+        try {
+            $ins = $this->db->prepare(
+                "INSERT INTO facility (FacilityID, FacilityName, Category, LocationBlock, Capacity, AvailabilityStatus)
+                 VALUES (?, ?, ?, ?, ?, 'Available')"
+            );
+            $ins->execute([$facilityId, $facilityName, $category, $locationBlock, $capacity]);
+
+            return [
+                'success'     => true,
+                'facility_id' => $facilityId,
+                'message'     => "New facility '{$facilityName}' ({$facilityId}) added successfully!",
+            ];
+        } catch (PDOException $e) {
+            return ['success' => false, 'message' => 'Database error adding facility: ' . $e->getMessage()];
+        }
+    }
+
+    /**
+     * Admin: Delete an existing campus facility
+     */
+    public function deleteFacility(string $facilityId): array {
+        $stmt = $this->db->prepare("SELECT FacilityName FROM facility WHERE FacilityID = ?");
+        $stmt->execute([$facilityId]);
+        $name = $stmt->fetchColumn();
+        if ($name === false) {
+            return ['success' => false, 'message' => 'Facility not found.'];
+        }
+
+        try {
+            $del = $this->db->prepare("DELETE FROM facility WHERE FacilityID = ?");
+            $del->execute([$facilityId]);
+            return ['success' => true, 'message' => "Facility '{$name}' ({$facilityId}) deleted successfully."];
+        } catch (PDOException $e) {
+            return ['success' => false, 'message' => "Cannot delete '{$name}' ({$facilityId}) because it has existing booking or maintenance records."];
         }
     }
 

@@ -41,7 +41,7 @@ $formData = [
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $ratingVal = (float)($_POST['OverallRating'] ?? 4);
+    $ratingVal = (int)($_POST['OverallRating'] ?? 4);
     $formData = [
         'BookingID'         => $_POST['BookingID'] ?? '',
         'ConditionRating'   => $ratingVal,
@@ -107,8 +107,8 @@ require_once __DIR__ . '/../../includes/header.php';
                     <span class="star-span active" data-val="4">&#9733;</span>
                     <span class="star-span" data-val="5">&#9733;</span>
                 </div>
-                <strong id="overallText" style="font-size: 0.95rem; color: #1e293b;">(4.0 / 5)</strong>
-                <input type="hidden" name="OverallRating" id="OverallRatingInput" value="4.0">
+                <strong id="overallText" style="font-size: 0.95rem; color: #1e293b;">(4 / 5)</strong>
+                <input type="hidden" name="OverallRating" id="OverallRatingInput" value="4">
             </div>
         </div>
 
@@ -164,48 +164,24 @@ document.addEventListener('DOMContentLoaded', function() {
 
     updateCommentCounter();
     commentArea.addEventListener('input', updateCommentCounter);
-    function renderStars(stars, val) {
-        stars.forEach(function(s) {
-            const sVal = parseInt(s.getAttribute('data-val'), 10);
-            s.classList.remove('active', 'half');
-            if (val >= sVal) {
-                s.classList.add('active');
-            } else if (val >= sVal - 0.5) {
-                s.classList.add('half');
-            }
-        });
-    }
-
     function setupStarRating(groupEl, textEl, inputEl) {
         const stars = groupEl.querySelectorAll('.star-span');
-        let currentVal = parseFloat(inputEl.value) || 4;
-        renderStars(stars, currentVal);
-
-        function getHoverVal(star, event) {
-            const rect = star.getBoundingClientRect();
-            const isLeftHalf = (event.clientX - rect.left) < (rect.width / 2);
-            const baseVal = parseInt(star.getAttribute('data-val'), 10);
-            return isLeftHalf ? Math.max(1, baseVal - 0.5) : baseVal;
-        }
 
         stars.forEach(function(star) {
-            star.addEventListener('mousemove', function(e) {
-                const previewVal = getHoverVal(this, e);
-                renderStars(stars, previewVal);
-                textEl.textContent = '(' + previewVal.toFixed(1) + ' / 5)';
-            });
+            star.addEventListener('click', function() {
+                const val = parseInt(this.getAttribute('data-val'), 10);
+                inputEl.value = val;
+                textEl.textContent = '(' + val + ' / 5)';
 
-            star.addEventListener('click', function(e) {
-                currentVal = getHoverVal(this, e);
-                inputEl.value = currentVal.toFixed(1);
-                textEl.textContent = '(' + currentVal.toFixed(1) + ' / 5)';
-                renderStars(stars, currentVal);
+                stars.forEach(function(s) {
+                    const sVal = parseInt(s.getAttribute('data-val'), 10);
+                    if (sVal <= val) {
+                        s.classList.add('active');
+                    } else {
+                        s.classList.remove('active');
+                    }
+                });
             });
-        });
-
-        groupEl.addEventListener('mouseleave', function() {
-            renderStars(stars, currentVal);
-            textEl.textContent = '(' + currentVal.toFixed(1) + ' / 5)';
         });
     }
 

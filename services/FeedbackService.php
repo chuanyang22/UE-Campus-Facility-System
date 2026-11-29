@@ -52,8 +52,8 @@ class FeedbackService {
         }
 
         $bookingId    = trim($data['BookingID']);
-        $cleanliness  = round((float)$data['CleanlinessRating'], 1);
-        $condition    = round((float)$data['ConditionRating'], 1);
+        $cleanliness  = (int)$data['CleanlinessRating'];
+        $condition    = (int)$data['ConditionRating'];
         $overallScore = round(($cleanliness + $condition) / 2.0, 1);
         $userComments = !empty($data['UserComments']) ? trim($data['UserComments']) : null;
         $feedbackId   = $this->generateNextFeedbackId();
@@ -74,7 +74,7 @@ class FeedbackService {
 
             return [
                 'success' => true,
-                'message' => "Feedback {$feedbackId} submitted successfully with an overall score of {$overallScore}/5.0! Thank you for rating campus facilities.",
+                'message' => "Feedback {$feedbackId} submitted successfully with an overall score of {$overallScore}/5! Thank you for rating campus facilities.",
                 'errors'  => [],
                 'id'      => $feedbackId,
             ];
@@ -184,16 +184,16 @@ class FeedbackService {
             }
         } else {
             // Student updating rating and UserComments (sync CleanlinessRating if unified single rating used)
-            $condition   = isset($data['ConditionRating']) ? (float)$data['ConditionRating'] : 0.0;
+            $condition   = filter_var($data['ConditionRating'] ?? null, FILTER_VALIDATE_INT);
             $cleanliness = (isset($data['CleanlinessRating']) && $data['CleanlinessRating'] !== '')
-                ? (float)$data['CleanlinessRating']
+                ? filter_var($data['CleanlinessRating'], FILTER_VALIDATE_INT)
                 : $condition;
 
-            if (!$this->isValidHalfStarRating($cleanliness)) {
-                $errors['CleanlinessRating'] = 'Rating must be between 1.0 and 5.0 in 0.5 intervals.';
+            if ($cleanliness === false || $cleanliness < 1 || $cleanliness > 5) {
+                $errors['CleanlinessRating'] = 'Rating must be a whole number between 1 and 5.';
             }
-            if (!$this->isValidHalfStarRating($data['ConditionRating'] ?? null)) {
-                $errors['ConditionRating'] = 'Facility Rating must be between 1.0 and 5.0 in 0.5 intervals.';
+            if ($condition === false || $condition < 1 || $condition > 5) {
+                $errors['ConditionRating'] = 'Facility Rating must be a whole number between 1 and 5.';
             }
 
             $comments = trim($data['UserComments'] ?? '');
@@ -214,7 +214,7 @@ class FeedbackService {
                      WHERE FeedbackID = ?"
                 );
                 $stmt->execute([$cleanliness, $condition, $overall, $comments ?: null, $feedbackId]);
-                return ['success' => true, 'message' => "Your review {$feedbackId} has been successfully updated with new score {$overall}/5.0."];
+                return ['success' => true, 'message' => "Your review {$feedbackId} has been successfully updated with new score {$overall}/5."];
             } catch (PDOException $e) {
                 return ['success' => false, 'message' => 'Database error: ' . $e->getMessage()];
             }
@@ -335,18 +335,24 @@ class FeedbackService {
             }
         }
 
-        // 2. CleanlinessRating range check (1.0 to 5.0 in 0.5 steps)
+        // 2. CleanlinessRating range check (integer 1 to 5)
         if (!isset($data['CleanlinessRating']) || $data['CleanlinessRating'] === '') {
             $errors['CleanlinessRating'] = 'Cleanliness Rating is mandatory.';
-        } elseif (!$this->isValidHalfStarRating($data['CleanlinessRating'])) {
-            $errors['CleanlinessRating'] = 'Cleanliness Rating must be between 1.0 and 5.0 in 0.5 intervals.';
+        } else {
+            $cleanInt = filter_var($data['CleanlinessRating'], FILTER_VALIDATE_INT);
+            if ($cleanInt === false || $cleanInt < 1 || $cleanInt > 5) {
+                $errors['CleanlinessRating'] = 'Cleanliness Rating must be an integer between 1 and 5.';
+            }
         }
 
-        // 3. ConditionRating range check (1.0 to 5.0 in 0.5 steps)
+        // 3. ConditionRating range check (integer 1 to 5)
         if (!isset($data['ConditionRating']) || $data['ConditionRating'] === '') {
             $errors['ConditionRating'] = 'Facility Condition Rating is mandatory.';
-        } elseif (!$this->isValidHalfStarRating($data['ConditionRating'])) {
-            $errors['ConditionRating'] = 'Facility Condition Rating must be between 1.0 and 5.0 in 0.5 intervals.';
+        } else {
+            $condInt = filter_var($data['ConditionRating'], FILTER_VALIDATE_INT);
+            if ($condInt === false || $condInt < 1 || $condInt > 5) {
+                $errors['ConditionRating'] = 'Facility Condition Rating must be an integer between 1 and 5.';
+            }
         }
 
         // 4. UserComments size check (max 1000)
@@ -356,19 +362,5 @@ class FeedbackService {
         }
 
         return $errors;
-    }
-
-    /**
-     * Validate that a rating is between 1.0 and 5.0 in 0.5 increments.
-     */
-    private function isValidHalfStarRating($value): bool {
-        if (!is_numeric($value)) {
-            return false;
-        }
-        $num = (float)$value;
-        if ($num < 1.0 || $num > 5.0) {
-            return false;
-        }
-        return abs(($num * 2.0) - round($num * 2.0)) < 0.001;
     }
 }

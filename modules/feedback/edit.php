@@ -135,15 +135,20 @@ require_once __DIR__ . '/../../includes/header.php';
             <input type="hidden" name="FeedbackID" value="<?= htmlspecialchars($singleReview['FeedbackID']) ?>">
             <input type="hidden" name="return_to" value="<?= htmlspecialchars($returnTo) ?>">
 
-            <div class="form-group">
-                <label>Facility Star Rating (1.0–5.0, 0.5 steps) *</label>
-                <select name="ConditionRating" class="form-select">
-                    <?php for ($val = 5.0; $val >= 1.0; $val -= 0.5): ?>
-                        <option value="<?= number_format($val, 1) ?>" <?= abs((float)$singleReview['OverallScore'] - $val) < 0.01 ? 'selected' : '' ?>>
-                            <?= number_format($val, 1) ?> Stars
-                        </option>
-                    <?php endfor; ?>
-                </select>
+            <?php $initialRating = max(1, min(5, (int)round((float)$singleReview['OverallScore']))); ?>
+            <div class="rating-card-box" style="margin-bottom: 1.25rem;">
+                <label style="font-size: 0.88rem; font-weight: 700; color: var(--text-heading); display: block; margin-bottom: 0.75rem;">
+                    <?= htmlspecialchars(t('lbl_star_rating')) ?>
+                </label>
+                <div style="display: flex; align-items: center; gap: 0.75rem;">
+                    <div class="stars-interactive" id="editStarsGroup">
+                        <?php for ($s = 1; $s <= 5; $s++): ?>
+                            <span class="star-span <?= $s <= $initialRating ? 'active' : '' ?>" data-val="<?= $s ?>">&#9733;</span>
+                        <?php endfor; ?>
+                    </div>
+                    <strong id="editRatingText" style="font-size: 0.95rem; color: var(--text-heading);">(<?= $initialRating ?> / 5)</strong>
+                    <input type="hidden" name="ConditionRating" id="EditRatingInput" value="<?= $initialRating ?>">
+                </div>
             </div>
 
             <div class="form-group">
@@ -157,6 +162,28 @@ require_once __DIR__ . '/../../includes/header.php';
             </div>
         </form>
     </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const groupEl = document.getElementById('editStarsGroup');
+        const textEl  = document.getElementById('editRatingText');
+        const inputEl = document.getElementById('EditRatingInput');
+        if (!groupEl || !textEl || !inputEl) return;
+
+        const stars = groupEl.querySelectorAll('.star-span');
+        stars.forEach(function(star) {
+            star.addEventListener('click', function() {
+                const val = parseInt(this.getAttribute('data-val'), 10);
+                inputEl.value = val;
+                textEl.textContent = '(' + val + ' / 5)';
+                stars.forEach(function(s) {
+                    const sVal = parseInt(s.getAttribute('data-val'), 10);
+                    s.classList.toggle('active', sVal <= val);
+                });
+            });
+        });
+    });
+    </script>
 
 <?php else: ?>
     <!-- Admin Feedback Moderation & Official Reply Panel -->

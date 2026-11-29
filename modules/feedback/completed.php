@@ -71,7 +71,6 @@ require_once __DIR__ . '/../../includes/header.php';
                         <div>&#128205; <?= htmlspecialchars(t('lbl_location')) ?> <?= htmlspecialchars($b['LocationBlock']) ?></div>
                         <div>&#128197; <?= htmlspecialchars(t('lbl_date')) ?> <?= htmlspecialchars(date('D, d M Y', strtotime($b['BookingDate']))) ?></div>
                         <div>&#128338; <?= htmlspecialchars(t('lbl_time')) ?> <?= htmlspecialchars(substr($b['StartTime'], 0, 5)) ?> &ndash; <?= htmlspecialchars(substr($b['EndTime'], 0, 5)) ?></div>
-                        <div style="color: var(--text-muted); margin-top: 0.35rem;"><?= htmlspecialchars(t('lbl_purpose')) ?> <?= htmlspecialchars($b['Purpose']) ?></div>
                     </div>
 
                     <?php if ($hasReview): ?>

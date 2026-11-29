@@ -54,9 +54,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    if ($action === 'seed_overdue_demo') {
-        $demoId = $bookingService->seedOverdueDemoBooking();
-        AuthService::setFlash('info', "Seeded unclaimed overdue booking #{$demoId} (scheduled 25 mins ago). Click 'Run Auto-Release Engine Now' to test no-show cancellation.");
+    if ($action === 'seed_overdue_demo' || $action === 'seed_2_overdue' || $action === 'seed_3_overdue') {
+        $count = $action === 'seed_3_overdue' ? 3 : ($action === 'seed_2_overdue' ? 2 : 1);
+        $bookingService->seedOverdueDemoBookings($count);
+        AuthService::setFlash('info', "Seeded {$count} unclaimed overdue booking(s) (scheduled 25 mins ago). Click 'Run Auto-Release Engine Now' to test no-show cancellation.");
         header('Location: index.php#no-show-engine');
         exit;
     }
@@ -69,6 +70,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'quick_book') {
+        if ($isAdmin) {
+            AuthService::setFlash('danger', 'Administrators manage facilities and do not make bookings.');
+            header('Location: index.php#facility-directory');
+            exit;
+        }
         $facId = trim((string)($_POST['facility_id'] ?? ''));
         $bDate = trim((string)($_POST['booking_date'] ?? date('Y-m-d')));
         $sTime = trim((string)($_POST['start_time'] ?? date('H:i'))) . ':00';
@@ -78,6 +84,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $res = $bookingService->createQuickBooking($currentUser['UserID'], $facId, $bDate, $sTime, $eTime, $purp);
         AuthService::setFlash($res['success'] ? 'success' : 'danger', $res['message']);
         header('Location: index.php#my-reservations');
+        exit;
+    }
+
+    if ($action === 'toggle_facility_status' && $isAdmin) {
+        $facId = trim((string)($_POST['facility_id'] ?? ''));
+        $res = $bookingService->toggleFacilityAvailability($facId);
+        AuthService::setFlash($res['success'] ? 'success' : 'danger', $res['message']);
+        header('Location: index.php#facility-directory');
+        exit;
+    }
+
+    if ($action === 'create_facility' && $isAdmin) {
+        $facName  = (string)($_POST['facility_name'] ?? '');
+        $facCat   = (string)($_POST['category'] ?? 'Academic');
+        $facBlock = (string)($_POST['location_block'] ?? '');
+        $facCap   = (int)($_POST['capacity'] ?? 1);
+        $res = $bookingService->createFacility($facName, $facCat, $facBlock, $facCap);
+        AuthService::setFlash($res['success'] ? 'success' : 'danger', $res['message']);
+        header('Location: index.php#facility-directory');
+        exit;
+    }
+
+    if ($action === 'delete_facility' && $isAdmin) {
+        $facId = trim((string)($_POST['facility_id'] ?? ''));
+        $res = $bookingService->deleteFacility($facId);
+        AuthService::setFlash($res['success'] ? 'success' : 'danger', $res['message']);
+        header('Location: index.php#facility-directory');
         exit;
     }
 }
@@ -131,20 +164,33 @@ require_once __DIR__ . '/includes/header.php';
         <div class="hero-quick-actions">
             <div style="font-size: 0.8rem; color: #64748b; text-transform: uppercase; font-weight: 700; margin-bottom: 0.6rem;"><?= htmlspecialchars(t('quick_actions')) ?></div>
             <div style="display: flex; flex-direction: column; gap: 0.55rem;">
-                <a href="modules/maintenance/report.php" class="btn btn-primary-blue" style="font-size: 0.88rem; text-align: left; padding: 0.55rem 0.9rem;">
-                    <?= htmlspecialchars(t('btn_report_defect')) ?>
-                </a>
-                <a href="modules/feedback/completed.php" class="btn btn-outline-blue" style="font-size: 0.88rem; text-align: left; padding: 0.55rem 0.9rem;">
-                    <?= htmlspecialchars(t('btn_rate_completed')) ?>
-                </a>
-                <a href="modules/feedback/index.php" class="btn btn-cancel" style="font-size: 0.85rem; text-align: left; padding: 0.5rem 0.9rem;">
-                    <?= htmlspecialchars(t('btn_view_reviews')) ?>
-                </a>
+                <?php if ($isAdmin): ?>
+                    <a href="modules/maintenance/index.php" class="btn btn-primary-blue" style="font-size: 0.88rem; text-align: left; padding: 0.55rem 0.9rem;">
+                        <?= htmlspecialchars(t('srv_ticket_log')) ?> &rarr;
+                    </a>
+                    <a href="modules/feedback/edit.php" class="btn btn-outline-blue" style="font-size: 0.88rem; text-align: left; padding: 0.55rem 0.9rem;">
+                        <?= htmlspecialchars(t('btn_admin_mod')) ?>
+                    </a>
+                    <a href="modules/maintenance/report.php" class="btn btn-cancel" style="font-size: 0.85rem; text-align: left; padding: 0.5rem 0.9rem;">
+                        <?= htmlspecialchars(t('btn_report_defect')) ?>
+                    </a>
+                <?php else: ?>
+                    <a href="modules/maintenance/report.php" class="btn btn-primary-blue" style="font-size: 0.88rem; text-align: left; padding: 0.55rem 0.9rem;">
+                        <?= htmlspecialchars(t('btn_report_defect')) ?>
+                    </a>
+                    <a href="modules/feedback/completed.php" class="btn btn-outline-blue" style="font-size: 0.88rem; text-align: left; padding: 0.55rem 0.9rem;">
+                        <?= htmlspecialchars(t('btn_rate_completed')) ?>
+                    </a>
+                    <a href="modules/feedback/index.php" class="btn btn-cancel" style="font-size: 0.85rem; text-align: left; padding: 0.5rem 0.9rem;">
+                        <?= htmlspecialchars(t('btn_view_reviews')) ?>
+                    </a>
+                <?php endif; ?>
             </div>
         </div>
     </div>
 </div>
 
+<?php if (!$isAdmin): ?>
 <!-- ======================================================== -->
 <!-- SECTION 1: MY ACTIVE RESERVATIONS & DYNAMIC QR CHECK-IN  -->
 <!-- ======================================================== -->
@@ -159,8 +205,12 @@ require_once __DIR__ . '/includes/header.php';
             </p>
         </div>
         <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-            <span class="user-pill-chip" style="<?= $penaltyStatus['no_show_count'] >= 3 ? 'background:#fee2e2; color:#991b1b; border:1px solid #fecaca;' : '' ?>">
-                <?= htmlspecialchars(t('strikes_label')) ?> <?= (int)$penaltyStatus['no_show_count'] ?> / 3
+            <?php
+                $strikes = (int)$penaltyStatus['no_show_count'];
+                $strikeClass = $strikes >= 3 ? 'strike-red' : ($strikes === 2 ? 'strike-amber' : ($strikes === 1 ? 'strike-yellow' : ''));
+            ?>
+            <span class="user-pill-chip <?= $strikeClass ?>">
+                <?= htmlspecialchars(t('strikes_label')) ?> <?= $strikes ?> / 3
             </span>
             <span class="user-pill-chip">
                 <?= htmlspecialchars($currentUser['FullName'] ?? 'Student') ?> (<?= htmlspecialchars($currentUser['UserID']) ?>)
@@ -212,7 +262,6 @@ require_once __DIR__ . '/includes/header.php';
                             <div>&#128205; <strong><?= htmlspecialchars(t('lbl_location')) ?></strong> <?= htmlspecialchars($b['LocationBlock']) ?></div>
                             <div>&#128197; <strong><?= htmlspecialchars(t('lbl_date')) ?></strong> <?= htmlspecialchars(date('D, d M Y', strtotime($b['BookingDate']))) ?> <?= $isToday ? '<strong style="color: #3b82f6;">' . htmlspecialchars(t('lbl_today')) . '</strong>' : '' ?></div>
                             <div>&#128337; <strong><?= htmlspecialchars(t('lbl_time')) ?></strong> <?= htmlspecialchars(substr($b['StartTime'], 0, 5)) ?> &ndash; <?= htmlspecialchars(substr($b['EndTime'], 0, 5)) ?></div>
-                            <div style="color: var(--text-muted); font-size: 0.82rem; margin-top: 0.25rem;"><?= htmlspecialchars(t('lbl_purpose')) ?> <?= htmlspecialchars($b['Purpose']) ?></div>
                         </div>
 
                         <!-- Check-In Status Information -->
@@ -262,6 +311,7 @@ require_once __DIR__ . '/includes/header.php';
 <!-- ======================================================== -->
 <!-- UNIQUE FEATURE: 15-MINUTE NO-SHOW AUTO-RELEASE DEMO      -->
 <!-- ======================================================== -->
+<?php endif; ?>
 <div id="no-show-engine" class="ui-card auto-release-card">
     <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
         <div style="max-width: 750px;">
@@ -281,6 +331,20 @@ require_once __DIR__ . '/includes/header.php';
                 <input type="hidden" name="action" value="seed_overdue_demo">
                 <button type="submit" class="btn btn-cancel" style="font-size: 0.82rem; padding: 0.55rem 0.9rem;">
                     <?= htmlspecialchars(t('btn_seed_overdue')) ?>
+                </button>
+            </form>
+
+            <form method="POST" action="index.php" style="margin: 0;">
+                <input type="hidden" name="action" value="seed_2_overdue">
+                <button type="submit" class="btn btn-cancel" style="font-size: 0.82rem; padding: 0.55rem 0.9rem;">
+                    <?= htmlspecialchars(t('btn_seed_2_overdue')) ?>
+                </button>
+            </form>
+
+            <form method="POST" action="index.php" style="margin: 0;">
+                <input type="hidden" name="action" value="seed_3_overdue">
+                <button type="submit" class="btn btn-cancel" style="font-size: 0.82rem; padding: 0.55rem 0.9rem;">
+                    <?= htmlspecialchars(t('btn_seed_3_overdue')) ?>
                 </button>
             </form>
 
@@ -324,6 +388,15 @@ require_once __DIR__ . '/includes/header.php';
                     style="font-size: 0.84rem; padding: 0.48rem 1rem; white-space: nowrap; min-width: 155px;">
                 &#127970; <?= htmlspecialchars(t('filter_all')) ?>
             </button>
+
+            <?php if ($isAdmin): ?>
+                <button type="button"
+                        onclick="openAddFacilityModal()"
+                        class="btn btn-primary-blue"
+                        style="font-size: 0.84rem; padding: 0.48rem 1rem; white-space: nowrap;">
+                    + Add Facility
+                </button>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -350,26 +423,88 @@ require_once __DIR__ . '/includes/header.php';
 
     <!-- Facility Cards Grid -->
     <div id="facilityCardsGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.5rem;">
-        <?php foreach ($facilities as $f): 
-            $isAvailable = ($f['AvailabilityStatus'] === 'Available');
-            $avgScore = $f['AvgScore'] ? rtrim(rtrim(number_format((float)$f['AvgScore'], 2, '.', ''), '0'), '.') : 'New';
-            $reviewsCount = (int)$f['ReviewCount'];
+        <?php
+        $cardsToRender = [];
+        if ($isAdmin) {
+            foreach ($facilities as $f) {
+                $cardsToRender[] = [
+                    'is_group'      => false,
+                    'display_name'  => $f['FacilityName'],
+                    'group_param'   => $f['FacilityName'],
+                    'facility_id'   => $f['FacilityID'],
+                    'category'      => $f['Category'],
+                    'location'      => $f['LocationBlock'],
+                    'capacity'      => (int)$f['Capacity'],
+                    'avail_count'   => $f['AvailabilityStatus'] === 'Available' ? 1 : 0,
+                    'total_count'   => 1,
+                    'maint_names'   => $f['AvailabilityStatus'] !== 'Available' ? [$f['FacilityName']] : [],
+                    'avg_score'     => $f['AvgScore'] ? rtrim(rtrim(number_format((float)$f['AvgScore'], 2, '.', ''), '0'), '.') : 'New',
+                    'reviews_count' => (int)$f['ReviewCount'],
+                ];
+            }
+        } else {
+            // Group facilities with matching base name (e.g., Badminton Court 1 & 2 -> Badminton Court)
+            $grouped = [];
+            foreach ($facilities as $f) {
+                $stripped = trim((string)preg_replace('/\s+\d+$/', '', $f['FacilityName']));
+                $key = strtolower($stripped) . '|' . strtolower($f['Category']);
+                $grouped[$key][] = $f;
+            }
+            foreach ($grouped as $items) {
+                $first = $items[0];
+                $count = count($items);
+                $baseName = $count > 1 ? trim((string)preg_replace('/\s+\d+$/', '', $first['FacilityName'])) : $first['FacilityName'];
+                $availCount = 0;
+                $maintNames = [];
+                $revTotal = 0;
+                $weightedSum = 0.0;
+                foreach ($items as $it) {
+                    if ($it['AvailabilityStatus'] === 'Available') {
+                        $availCount++;
+                    } else {
+                        $maintNames[] = $it['FacilityName'];
+                    }
+                    $rc = (int)$it['ReviewCount'];
+                    if ($rc > 0 && $it['AvgScore'] !== null) {
+                        $revTotal += $rc;
+                        $weightedSum += ((float)$it['AvgScore']) * $rc;
+                    }
+                }
+                $cardsToRender[] = [
+                    'is_group'      => $count > 1,
+                    'display_name'  => $baseName,
+                    'group_param'   => $baseName,
+                    'facility_id'   => $first['FacilityID'],
+                    'category'      => $first['Category'],
+                    'location'      => $first['LocationBlock'],
+                    'capacity'      => (int)$first['Capacity'],
+                    'avail_count'   => $availCount,
+                    'total_count'   => $count,
+                    'maint_names'   => $maintNames,
+                    'avg_score'     => $revTotal > 0 ? rtrim(rtrim(number_format($weightedSum / $revTotal, 2, '.', ''), '0'), '.') : 'New',
+                    'reviews_count' => $revTotal,
+                ];
+            }
+        }
+
+        foreach ($cardsToRender as $card):
+            $isAvailable = $card['avail_count'] > 0;
         ?>
             <div class="ui-card facility-card"
-                 data-category="<?= htmlspecialchars($f['Category']) ?>"
-                 data-name="<?= htmlspecialchars(strtolower($f['FacilityName'])) ?>"
-                 data-block="<?= htmlspecialchars(strtolower($f['LocationBlock'])) ?>"
+                 data-category="<?= htmlspecialchars($card['category']) ?>"
+                 data-name="<?= htmlspecialchars(strtolower($card['display_name'])) ?>"
+                 data-block="<?= htmlspecialchars(strtolower($card['location'])) ?>"
                  style="margin: 0; padding: 1.5rem; display: flex; flex-direction: column; justify-content: space-between; border-radius: 10px;">
                 <div>
                     <!-- Top Category & Status Badge -->
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
                         <span style="font-size: 0.78rem; font-weight: 700; color: #2563eb; background: #eff6ff; padding: 0.2rem 0.6rem; border-radius: 4px;">
-                            <?= htmlspecialchars($f['Category']) ?>
+                            <?= htmlspecialchars($card['category']) ?>
                         </span>
 
                         <?php if ($isAvailable): ?>
                             <span class="pill-badge pill-low" style="font-size: 0.78rem;">
-                                &#10003; <?= htmlspecialchars(t('status_available')) ?>
+                                &#10003; <?= $card['total_count'] > 1 ? "{$card['avail_count']} / {$card['total_count']} " . htmlspecialchars(t('status_available')) : htmlspecialchars(t('status_available')) ?>
                             </span>
                         <?php else: ?>
                             <span class="pill-badge pill-critical" style="font-size: 0.78rem;">
@@ -378,49 +513,76 @@ require_once __DIR__ . '/includes/header.php';
                         <?php endif; ?>
                     </div>
 
-                    <!-- Facility Name & ID -->
+                    <!-- Facility Name & Location -->
                     <h3 style="font-size: 1.15rem; font-weight: 800; color: var(--text-heading); margin: 0 0 0.35rem 0;">
-                        <?= htmlspecialchars($f['FacilityName']) ?>
+                        <?= htmlspecialchars($card['display_name']) ?>
                     </h3>
                     <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.75rem;">
-                        <?= htmlspecialchars($f['FacilityID']) ?> &bull; <?= htmlspecialchars($f['LocationBlock']) ?>
+                        <?php if ($card['is_group']): ?>
+                            <?= $card['total_count'] ?> <?= $card['category'] === 'Sports' ? 'Courts' : 'Rooms' ?> &bull; <?= htmlspecialchars($card['location']) ?>
+                        <?php else: ?>
+                            <?= htmlspecialchars($card['facility_id']) ?> &bull; <?= htmlspecialchars($card['location']) ?>
+                        <?php endif; ?>
                     </div>
+
+                    <?php if ($card['is_group'] && !empty($card['maint_names']) && $isAvailable): ?>
+                        <div style="background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 10px; padding: 0.4rem 0.65rem; font-size: 0.78rem; font-weight: 600; margin-bottom: 0.75rem;">
+                            &#9888; <?= htmlspecialchars(t('status_maintenance')) ?>: <?= htmlspecialchars(implode(', ', $card['maint_names'])) ?>
+                        </div>
+                    <?php endif; ?>
 
                     <!-- Details: Capacity & Reviews -->
                     <div style="display: flex; gap: 1rem; align-items: center; font-size: 0.85rem; color: var(--text-body); margin-bottom: 1.25rem; border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); padding: 0.6rem 0;">
                         <div>
-                            <strong><?= htmlspecialchars(t('lbl_capacity')) ?></strong> <?= htmlspecialchars((string)$f['Capacity']) ?> <?= htmlspecialchars(t('lbl_pax')) ?>
+                            <strong><?= htmlspecialchars(t('lbl_capacity')) ?></strong> <?= htmlspecialchars((string)$card['capacity']) ?> <?= htmlspecialchars(t('lbl_pax')) ?>
                         </div>
                         <div>&bull;</div>
                         <div>
-                            <span style="color: #d97706; font-weight: 700;">★ <?= $avgScore ?></span>
-                            <span style="color: var(--text-muted); font-size: 0.8rem;">(<?= $reviewsCount ?> <?= htmlspecialchars(t('lbl_reviews_count')) ?>)</span>
+                            <span style="color: #d97706; font-weight: 700;">★ <?= $card['avg_score'] ?></span>
+                            <span style="color: var(--text-muted); font-size: 0.8rem;">(<?= $card['reviews_count'] ?> <?= htmlspecialchars(t('lbl_reviews_count')) ?>)</span>
                         </div>
                     </div>
                 </div>
 
                 <!-- Action Controls -->
                 <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                    <?php if ($penaltyStatus['is_banned']): ?>
+                    <?php if ($isAdmin): ?>
+                        <form method="POST" action="index.php#facility-directory" style="flex: 1; margin: 0;">
+                            <input type="hidden" name="action" value="toggle_facility_status">
+                            <input type="hidden" name="facility_id" value="<?= htmlspecialchars($card['facility_id']) ?>">
+                            <button type="submit" class="btn <?= $isAvailable ? 'btn-outline-blue' : 'btn-primary-blue' ?>" style="width: 100%; padding: 0.5rem 0.75rem; font-size: 0.82rem; font-weight: 600;">
+                                <?= $isAvailable ? 'Set Maintenance' : 'Mark Available' ?>
+                            </button>
+                        </form>
+                    <?php elseif ($penaltyStatus['is_banned']): ?>
                         <button type="button" disabled class="btn btn-cancel" style="flex: 1; padding: 0.5rem 0.75rem; font-size: 0.82rem; cursor: not-allowed; opacity: 0.7; color: #dc2626;">
                             &#9940; <?= htmlspecialchars(t('ban_btn_disabled')) ?>
                         </button>
                     <?php elseif ($isAvailable): ?>
-                        <button type="button" onclick="openQuickBookModal('<?= htmlspecialchars($f['FacilityID'], ENT_QUOTES) ?>', '<?= htmlspecialchars($f['FacilityName'], ENT_QUOTES) ?>')" class="btn btn-primary-blue" style="flex: 1; padding: 0.5rem 0.75rem; font-size: 0.85rem; font-weight: 600;">
+                        <a href="facility_details.php?group=<?= urlencode($card['group_param']) ?>" class="btn btn-primary-blue" style="flex: 1; padding: 0.5rem 0.75rem; font-size: 0.85rem; font-weight: 600;">
                             <?= htmlspecialchars(t('btn_quick_book')) ?>
-                        </button>
+                        </a>
                     <?php else: ?>
                         <button type="button" disabled class="btn btn-cancel" style="flex: 1; padding: 0.5rem 0.75rem; font-size: 0.85rem; cursor: not-allowed; opacity: 0.6;">
                             <?= htmlspecialchars(t('btn_locked_maint')) ?>
                         </button>
                     <?php endif; ?>
 
-                    <a href="modules/feedback/index.php?facility_id=<?= urlencode($f['FacilityID']) ?>" class="btn btn-cancel" style="padding: 0.5rem 0.75rem; font-size: 0.85rem;">
+                    <a href="modules/feedback/index.php?facility_id=<?= urlencode($card['facility_id']) ?>" class="btn btn-cancel" style="padding: 0.5rem 0.75rem; font-size: 0.85rem;">
                         <?= htmlspecialchars(t('btn_reviews')) ?>
                     </a>
-                    <a href="modules/maintenance/report.php?facility_id=<?= urlencode($f['FacilityID']) ?>" class="btn btn-cancel" style="padding: 0.5rem 0.75rem; font-size: 0.85rem;">
+                    <a href="modules/maintenance/report.php?facility_id=<?= urlencode($card['facility_id']) ?>" class="btn btn-cancel" style="padding: 0.5rem 0.75rem; font-size: 0.85rem;">
                         <?= htmlspecialchars(t('btn_report')) ?>
                     </a>
+                    <?php if ($isAdmin): ?>
+                        <form method="POST" action="index.php#facility-directory" onsubmit="return confirm('Delete facility <?= htmlspecialchars($card['display_name'], ENT_QUOTES) ?>?');" style="margin: 0;">
+                            <input type="hidden" name="action" value="delete_facility">
+                            <input type="hidden" name="facility_id" value="<?= htmlspecialchars($card['facility_id']) ?>">
+                            <button type="submit" class="btn btn-danger-red" style="padding: 0.5rem 0.75rem; font-size: 0.82rem;">
+                                Delete
+                            </button>
+                        </form>
+                    <?php endif; ?>
                 </div>
             </div>
         <?php endforeach; ?>
@@ -490,6 +652,53 @@ require_once __DIR__ . '/includes/header.php';
     <?php endif; ?>
 </div>
 
+<?php if ($isAdmin): ?>
+<!-- ======================================================== -->
+<!-- ADMIN: ADD NEW FACILITY MODAL                            -->
+<!-- ======================================================== -->
+<div id="addFacilityModalOverlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(4px); z-index: 9999; justify-content: center; align-items: center; padding: 1rem;">
+    <div style="background: var(--card-bg); color: var(--text-heading); border: 1px solid var(--border-color); border-radius: 24px; max-width: 460px; width: 100%; padding: 1.75rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2); position: relative;">
+        <button type="button" onclick="closeAddFacilityModal()" style="position: absolute; top: 1rem; right: 1rem; background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #94a3b8; line-height: 1;">&times;</button>
+
+        <h3 style="font-size: 1.2rem; font-weight: 800; color: var(--text-heading); margin: 0 0 0.25rem 0;">Add New Facility</h3>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0 0 1.25rem 0;">Register a new campus sports court or academic room.</p>
+
+        <form method="POST" action="index.php">
+            <input type="hidden" name="action" value="create_facility">
+
+            <div class="form-group">
+                <label for="afName">Facility Name *</label>
+                <input type="text" id="afName" name="facility_name" class="form-control" placeholder="e.g. Squash Court 1" maxlength="100" required>
+            </div>
+
+            <div class="form-grid-2col">
+                <div class="form-group">
+                    <label for="afCategory">Category *</label>
+                    <select id="afCategory" name="category" class="form-select" required>
+                        <option value="Sports">Sports</option>
+                        <option value="Academic">Academic</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="afCapacity">Capacity (pax) *</label>
+                    <input type="number" id="afCapacity" name="capacity" class="form-control" min="1" max="500" value="4" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="afBlock">Location Block *</label>
+                <input type="text" id="afBlock" name="location_block" class="form-control" placeholder="e.g. Sports Complex Hall 2" maxlength="50" required>
+            </div>
+
+            <div style="display: flex; gap: 0.75rem; margin-top: 1.25rem;">
+                <button type="button" onclick="closeAddFacilityModal()" class="btn btn-cancel" style="flex: 1;"><?= htmlspecialchars(t('btn_cancel')) ?></button>
+                <button type="submit" class="btn btn-primary-blue" style="flex: 2; font-weight: 700;">Add Facility</button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php endif; ?>
+
 <!-- ======================================================== -->
 <!-- QUICK BOOK MODAL (FOR TESTING QR CHECK-IN)               -->
 <!-- ======================================================== -->
@@ -505,24 +714,56 @@ require_once __DIR__ . '/includes/header.php';
             <input type="hidden" name="facility_id" id="qbFacilityIdInput" value="">
 
             <div class="form-group">
-                <label for="qbDate"><?= htmlspecialchars(t('lbl_date')) ?></label>
-                <input type="date" id="qbDate" name="booking_date" class="form-control" value="<?= date('Y-m-d') ?>" required>
+                <label>Booking Date</label>
+                <input type="hidden" id="qbDate" name="booking_date" value="<?= date('Y-m-d') ?>">
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem;">
+                    <?php
+                        $dateChoices = [
+                            ['offset' => 0, 'tag' => 'Today'],
+                            ['offset' => 1, 'tag' => 'Tomorrow'],
+                            ['offset' => 2, 'tag' => date('D', strtotime('+2 days'))],
+                        ];
+                        foreach ($dateChoices as $idx => $dc):
+                            $dVal = date('Y-m-d', strtotime("+{$dc['offset']} days"));
+                            $dDisp = date('d M', strtotime("+{$dc['offset']} days"));
+                    ?>
+                        <button type="button"
+                                class="btn <?= $idx === 0 ? 'btn-primary-blue' : 'btn-cancel' ?> qb-date-btn"
+                                data-date="<?= $dVal ?>"
+                                onclick="selectQuickBookDate(this)"
+                                style="padding: 0.55rem 0.4rem; font-size: 0.82rem; display: flex; flex-direction: column; align-items: center; line-height: 1.25;">
+                            <span style="font-weight: 700;"><?= htmlspecialchars($dc['tag']) ?></span>
+                            <span style="font-size: 0.75rem; opacity: 0.85;"><?= htmlspecialchars($dDisp) ?></span>
+                        </button>
+                    <?php endforeach; ?>
+                </div>
             </div>
 
             <div class="form-grid-2col">
                 <div class="form-group">
-                    <label for="qbStart">Start Time</label>
-                    <input type="time" id="qbStart" name="start_time" class="form-control" value="<?= date('H:i') ?>" required>
+                    <label for="qbStart">Start Time (8:00 AM – 8:30 PM)</label>
+                    <select id="qbStart" name="start_time" class="form-select" onchange="syncQuickBookEndOptions()" required>
+                        <?php
+                            for ($m = 8 * 60; $m <= 20 * 60 + 30; $m += 30):
+                                $val = sprintf('%02d:%02d', intdiv($m, 60), $m % 60);
+                                $lbl = date('g:i A', strtotime("1970-01-01 {$val}:00"));
+                        ?>
+                            <option value="<?= $val ?>"><?= $lbl ?></option>
+                        <?php endfor; ?>
+                    </select>
                 </div>
                 <div class="form-group">
-                    <label for="qbEnd">End Time</label>
-                    <input type="time" id="qbEnd" name="end_time" class="form-control" value="<?= date('H:i', strtotime('+2 hours')) ?>" required>
+                    <label for="qbEnd">End Time (up to 9:00 PM)</label>
+                    <select id="qbEnd" name="end_time" class="form-select" required>
+                        <?php
+                            for ($m = 8 * 60 + 30; $m <= 21 * 60; $m += 30):
+                                $val = sprintf('%02d:%02d', intdiv($m, 60), $m % 60);
+                                $lbl = date('g:i A', strtotime("1970-01-01 {$val}:00"));
+                        ?>
+                            <option value="<?= $val ?>"><?= $lbl ?></option>
+                        <?php endfor; ?>
+                    </select>
                 </div>
-            </div>
-
-            <div class="form-group">
-                <label for="qbPurpose">Purpose</label>
-                <input type="text" id="qbPurpose" name="purpose" class="form-control" value="Study / Practice Session" maxlength="200" required>
             </div>
 
             <div style="display: flex; gap: 0.75rem; margin-top: 1.25rem;">
@@ -653,25 +894,98 @@ function closeQrModal() {
     document.getElementById('qrModalOverlay').style.display = 'none';
 }
 
+function selectQuickBookDate(btn) {
+    const dateInput = document.getElementById('qbDate');
+    if (dateInput) {
+        dateInput.value = btn.getAttribute('data-date');
+    }
+    document.querySelectorAll('.qb-date-btn').forEach(function(b) {
+        b.classList.remove('btn-primary-blue');
+        b.classList.add('btn-cancel');
+    });
+    btn.classList.remove('btn-cancel');
+    btn.classList.add('btn-primary-blue');
+}
+
 function openQuickBookModal(facilityId, facilityName) {
     document.getElementById('qbFacilityIdInput').value = facilityId;
     document.getElementById('qbFacilityTitle').textContent = facilityName;
+
+    // Default Start Time to current/nearest 30-min slot within 08:00–20:30
+    const startSel = document.getElementById('qbStart');
+    if (startSel) {
+        const now = new Date();
+        let mins = now.getHours() * 60 + (now.getMinutes() >= 30 ? 30 : 0);
+        if (mins < 8 * 60) mins = 8 * 60;
+        if (mins > 20 * 60 + 30) mins = 20 * 60 + 30;
+        const hh = String(Math.floor(mins / 60)).padStart(2, '0');
+        const mm = String(mins % 60).padStart(2, '0');
+        startSel.value = hh + ':' + mm;
+        syncQuickBookEndOptions();
+    }
+
     document.getElementById('quickBookModalOverlay').style.display = 'flex';
+}
+
+function syncQuickBookEndOptions() {
+    const startSel = document.getElementById('qbStart');
+    const endSel = document.getElementById('qbEnd');
+    if (!startSel || !endSel) return;
+
+    const startVal = startSel.value;
+    let firstValid = null;
+    let twoHrTarget = null;
+
+    const [sh, sm] = startVal.split(':').map(Number);
+    const startMins = sh * 60 + sm;
+    const preferredEndMins = Math.min(21 * 60, startMins + 120);
+
+    Array.from(endSel.options).forEach(function(opt) {
+        const [eh, em] = opt.value.split(':').map(Number);
+        const endMins = eh * 60 + em;
+        const valid = endMins > startMins;
+        opt.disabled = !valid;
+        opt.hidden = !valid;
+        if (valid && !firstValid) {
+            firstValid = opt.value;
+        }
+        if (valid && endMins === preferredEndMins) {
+            twoHrTarget = opt.value;
+        }
+    });
+
+    if (endSel.value <= startVal || !endSel.value) {
+        endSel.value = twoHrTarget || firstValid || '21:00';
+    }
 }
 
 function closeQuickBookModal() {
     document.getElementById('quickBookModalOverlay').style.display = 'none';
 }
 
+function openAddFacilityModal() {
+    const el = document.getElementById('addFacilityModalOverlay');
+    if (el) el.style.display = 'flex';
+}
+
+function closeAddFacilityModal() {
+    const el = document.getElementById('addFacilityModalOverlay');
+    if (el) el.style.display = 'none';
+}
+
 // Close modal on click outside
 window.addEventListener('click', function(e) {
     const modal = document.getElementById('qrModalOverlay');
     const qbModal = document.getElementById('quickBookModalOverlay');
+    const afModal = document.getElementById('addFacilityModalOverlay');
     if (e.target === modal) {
         closeQrModal();
     }
     if (e.target === qbModal) {
         closeQuickBookModal();
+    }
+    if (afModal && e.target === afModal) {
+        closeAddFacilityModal();
     }
 });
 

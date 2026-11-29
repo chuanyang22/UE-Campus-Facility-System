@@ -38,9 +38,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    if ($action === 'seed_overdue_demo') {
-        $demoId = $bookingService->seedOverdueDemoBooking();
-        AuthService::setFlash('info', "Seeded unclaimed overdue booking (scheduled 25 mins ago). Click 'Run Auto-Release Engine Now' to test no-show cancellation.");
+    if ($action === 'seed_overdue_demo' || $action === 'seed_2_overdue' || $action === 'seed_3_overdue') {
+        $count = $action === 'seed_3_overdue' ? 3 : ($action === 'seed_2_overdue' ? 2 : 1);
+        $bookingService->seedOverdueDemoBookings($count);
+        AuthService::setFlash('info', "Seeded {$count} unclaimed overdue booking(s) (scheduled 25 mins ago). Click 'Run Auto-Release Engine Now' to test no-show cancellation.");
         header('Location: my_bookings.php#no-show-engine');
         exit;
     }
@@ -96,7 +97,6 @@ $renderBookingCard = function (array $b): void {
                 <div>&#128205; <strong><?= htmlspecialchars(t('lbl_location')) ?></strong> <?= htmlspecialchars($b['LocationBlock']) ?></div>
                 <div>&#128197; <strong><?= htmlspecialchars(t('lbl_date')) ?></strong> <?= htmlspecialchars(date('D, d M Y', strtotime($b['BookingDate']))) ?> <?= $isToday ? '<strong style="color: #3b82f6;">' . htmlspecialchars(t('lbl_today')) . '</strong>' : '' ?></div>
                 <div>&#128337; <strong><?= htmlspecialchars(t('lbl_time')) ?></strong> <?= htmlspecialchars(substr($b['StartTime'], 0, 5)) ?> &ndash; <?= htmlspecialchars(substr($b['EndTime'], 0, 5)) ?></div>
-                <div style="color: var(--text-muted); font-size: 0.82rem; margin-top: 0.25rem;"><?= htmlspecialchars(t('lbl_purpose')) ?> <?= htmlspecialchars($b['Purpose']) ?></div>
             </div>
 
             <?php if ($status === 'Checked-In' && !empty($b['CheckInTime'])): ?>
@@ -147,8 +147,12 @@ $renderBookingCard = function (array $b): void {
         <p class="page-subtitle"><?= htmlspecialchars(t('my_bookings_sub')) ?></p>
     </div>
     <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-        <span class="user-pill-chip" style="<?= $penaltyStatus['no_show_count'] >= 3 ? 'background:#fee2e2; color:#991b1b; border:1px solid #fecaca;' : '' ?>">
-            <?= htmlspecialchars(t('strikes_label')) ?> <?= (int)$penaltyStatus['no_show_count'] ?> / 3
+        <?php
+            $strikes = (int)$penaltyStatus['no_show_count'];
+            $strikeClass = $strikes >= 3 ? 'strike-red' : ($strikes === 2 ? 'strike-amber' : ($strikes === 1 ? 'strike-yellow' : ''));
+        ?>
+        <span class="user-pill-chip <?= $strikeClass ?>">
+            <?= htmlspecialchars(t('strikes_label')) ?> <?= $strikes ?> / 3
         </span>
         <a href="modules/feedback/completed.php" class="btn btn-outline-blue" style="padding: 0.5rem 0.95rem; font-size: 0.85rem;">
             <?= htmlspecialchars(t('btn_rate_completed')) ?>
@@ -260,6 +264,20 @@ $renderBookingCard = function (array $b): void {
                 <input type="hidden" name="action" value="seed_overdue_demo">
                 <button type="submit" class="btn btn-cancel" style="font-size: 0.82rem; padding: 0.55rem 0.9rem;">
                     <?= htmlspecialchars(t('btn_seed_overdue')) ?>
+                </button>
+            </form>
+
+            <form method="POST" action="my_bookings.php" style="margin: 0;">
+                <input type="hidden" name="action" value="seed_2_overdue">
+                <button type="submit" class="btn btn-cancel" style="font-size: 0.82rem; padding: 0.55rem 0.9rem;">
+                    <?= htmlspecialchars(t('btn_seed_2_overdue')) ?>
+                </button>
+            </form>
+
+            <form method="POST" action="my_bookings.php" style="margin: 0;">
+                <input type="hidden" name="action" value="seed_3_overdue">
+                <button type="submit" class="btn btn-cancel" style="font-size: 0.82rem; padding: 0.55rem 0.9rem;">
+                    <?= htmlspecialchars(t('btn_seed_3_overdue')) ?>
                 </button>
             </form>
 

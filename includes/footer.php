@@ -30,6 +30,23 @@ function toggleUeSidebar() {
     var isCollapsed = root.classList.toggle('sidebar-collapsed-init');
     localStorage.setItem('ue_sidebar_collapsed', isCollapsed ? '1' : '0');
 }
+function updateSidebarScrollPos() {
+    var sidebar = document.getElementById('appSidebar');
+    if (!sidebar) return;
+    var nav = document.querySelector('.navbar-top');
+    var navBottom = nav ? nav.getBoundingClientRect().bottom : 0;
+    var targetTop = Math.max(14, Math.round(navBottom + 12));
+    sidebar.style.top = targetTop + 'px';
+
+    if (navBottom <= 0) {
+        document.documentElement.classList.add('page-scrolled');
+    } else {
+        document.documentElement.classList.remove('page-scrolled');
+    }
+}
+window.addEventListener('scroll', updateSidebarScrollPos, { passive: true });
+window.addEventListener('resize', updateSidebarScrollPos);
+document.addEventListener('DOMContentLoaded', updateSidebarScrollPos);
 function updateThemeBtnIcon() {
     var btn = document.getElementById('themeToggleBtn');
     if (!btn) return;

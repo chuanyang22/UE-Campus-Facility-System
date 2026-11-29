@@ -232,32 +232,30 @@ assertTest('UF CheckInTime audit timestamp logged', !empty($checkedInRow['CheckI
 $dupQr = $bookingService->processQrCheckIn($qrTestId);
 assertTest('UF Duplicate QR Check-in caught idempotently', $dupQr['already'] === true);
 
-// 3. Test 15-Minute No-Show Auto-Release Engine
-$overdueTestId = 'BK-OVD9';
-$db->exec("DELETE FROM booking WHERE BookingID = '{$overdueTestId}'");
-$db->prepare("INSERT INTO booking (BookingID, UserID, FacilityID, BookingDate, StartTime, EndTime, Purpose, BookingStatus, CheckInTime) VALUES (?, 'A240112', 'FAC-05', CURDATE(), SUBTIME(CURTIME(), '00:25:00'), ADDTIME(CURTIME(), '01:00:00'), 'Overdue Test', 'Confirmed', NULL)")
-   ->execute([$overdueTestId]);
+// 3. Test 15-Minute No-Show Auto-Release Engine & 3-Strike 3-Day Penalty
+$prevUserState = $db->query("SELECT BookingBanUntil, StrikeResetAt FROM user WHERE UserID = 'A240112'")->fetch();
+$db->exec("UPDATE user SET BookingBanUntil = NULL, StrikeResetAt = NULL WHERE UserID = 'A240112'");
+$overdueIds = ['BK-OVD9', 'BK-OVD9B', 'BK-OVD9C'];
+$db->exec("DELETE FROM booking WHERE BookingID IN ('BK-OVD9', 'BK-OVD9B', 'BK-OVD9C')");
+$insOvd = $db->prepare("INSERT INTO booking (BookingID, UserID, FacilityID, BookingDate, StartTime, EndTime, Purpose, BookingStatus, CheckInTime) VALUES (?, 'A240112', 'FAC-05', CURDATE(), SUBTIME(CURTIME(), '00:25:00'), ADDTIME(CURTIME(), '01:00:00'), 'Overdue Test', 'Confirmed', NULL)");
+foreach ($overdueIds as $oid) {
+    $insOvd->execute([$oid]);
+}
 
 $autoReleaseRes = $bookingService->runNoShowAutoRelease();
 assertTest('UF 15-Min Auto-Release Engine execution', $autoReleaseRes['success'] === true);
-assertTest('UF Overdue booking auto-released as No-Show', in_array($overdueTestId, $autoReleaseRes['released_ids'], true));
+assertTest('UF Overdue booking auto-released as No-Show', in_array('BK-OVD9', $autoReleaseRes['released_ids'], true));
 
-$overdueRow = $bookingService->getBookingById($overdueTestId);
+$overdueRow = $bookingService->getBookingById('BK-OVD9');
 assertTest('UF DB verification: Status is No-Show', $overdueRow['BookingStatus'] === 'No-Show');
 
-// 4. Test 3-Strike No-Show 3-Day Booking Penalty (preserve existing ban state)
-$prevBanStmt = $db->query("SELECT BookingBanUntil FROM user WHERE UserID = 'A240112'");
-$prevBan = $prevBanStmt->fetchColumn();
 $penaltyStatus = $bookingService->getUserPenaltyStatus('A240112');
 assertTest('UF 3-Strike No-Show triggers 3-day BookingBanUntil', $penaltyStatus['no_show_count'] >= 3 && $penaltyStatus['is_banned'] === true);
 
-// Cleanup (restore original ban state)
-if ($prevBan) {
-    $db->prepare("UPDATE user SET BookingBanUntil = ? WHERE UserID = 'A240112'")->execute([$prevBan]);
-} else {
-    $bookingService->clearUserPenalty('A240112');
-}
-$db->exec("DELETE FROM booking WHERE BookingID IN ('{$qrTestId}', '{$overdueTestId}')");
+// Cleanup (restore original user ban/strike state & remove test bookings)
+$db->exec("DELETE FROM booking WHERE BookingID IN ('{$qrTestId}', 'BK-OVD9', 'BK-OVD9B', 'BK-OVD9C')");
+$db->prepare("UPDATE user SET BookingBanUntil = ?, StrikeResetAt = ? WHERE UserID = 'A240112'")
+   ->execute([$prevUserState['BookingBanUntil'] ?? null, $prevUserState['StrikeResetAt'] ?? null]);
 
 echo "\n========================================================\n";
 echo "TEST RESULTS: {$passed} PASSED, {$failed} FAILED\n";

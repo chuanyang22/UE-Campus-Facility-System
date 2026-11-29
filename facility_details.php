@@ -1,0 +1,529 @@
+<?php
+/**
+ * Facility Details, Rules, Court Selection & Real-Time Slot Booking
+ * AMCS2194 Mini Project — UE Campus Facility Booking System
+ */
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/services/BookingService.php';
+
+$bookingService = new BookingService();
+$currentUser    = AuthService::getCurrentUser();
+$isAdmin        = AuthService::isAdmin();
+
+if (AuthService::isTechnician()) {
+    header('Location: modules/maintenance/index.php');
+    exit;
+}
+
+// Handle booking submission
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'quick_book') {
+    if ($isAdmin) {
+        AuthService::setFlash('danger', 'Administrators manage facilities and do not make bookings.');
+        header('Location: index.php#facility-directory');
+        exit;
+    }
+
+    $facId = trim((string)($_POST['facility_id'] ?? ''));
+    $bDate = trim((string)($_POST['booking_date'] ?? date('Y-m-d')));
+    $sTime = trim((string)($_POST['start_time'] ?? '08:00')) . ':00';
+    $eTime = trim((string)($_POST['end_time'] ?? '09:00')) . ':00';
+
+    $res = $bookingService->createQuickBooking($currentUser['UserID'], $facId, $bDate, $sTime, $eTime, 'Campus Facility Session');
+    AuthService::setFlash($res['success'] ? 'success' : 'danger', $res['message']);
+
+    if ($res['success']) {
+        header('Location: index.php#my-reservations');
+        exit;
+    }
+
+    $redirectGroup = trim((string)($_POST['group_name'] ?? ''));
+    header('Location: facility_details.php?group=' . urlencode($redirectGroup) . '&facility_id=' . urlencode($facId) . '&date=' . urlencode($bDate));
+    exit;
+}
+
+$allFacilities = $bookingService->getAllFacilitiesWithStats('ALL', '');
+$groupParam    = trim((string)($_GET['group'] ?? ''));
+$idParam       = trim((string)($_GET['facility_id'] ?? ''));
+
+// Helper: base group name (e.g., "Badminton Court 1" -> "Badminton Court")
+$getBaseName = function (string $name) use ($allFacilities): string {
+    $stripped = trim((string)preg_replace('/\s+\d+$/', '', $name));
+    if ($stripped === $name) {
+        return $name;
+    }
+    $matches = 0;
+    foreach ($allFacilities as $fac) {
+        $facStripped = trim((string)preg_replace('/\s+\d+$/', '', $fac['FacilityName']));
+        if (strcasecmp($facStripped, $stripped) === 0) {
+            $matches++;
+        }
+    }
+    return $matches > 1 ? $stripped : $name;
+};
+
+// Resolve matching units in the requested group or single facility
+$groupUnits = [];
+if ($groupParam !== '') {
+    foreach ($allFacilities as $fac) {
+        if (strcasecmp($getBaseName($fac['FacilityName']), $groupParam) === 0 || strcasecmp($fac['FacilityName'], $groupParam) === 0) {
+            $groupUnits[] = $fac;
+        }
+    }
+} elseif ($idParam !== '') {
+    foreach ($allFacilities as $fac) {
+        if ($fac['FacilityID'] === $idParam) {
+            $targetBase = $getBaseName($fac['FacilityName']);
+            foreach ($allFacilities as $f2) {
+                if (strcasecmp($getBaseName($f2['FacilityName']), $targetBase) === 0) {
+                    $groupUnits[] = $f2;
+                }
+            }
+            break;
+        }
+    }
+}
+
+if (empty($groupUnits)) {
+    AuthService::setFlash('danger', 'Facility not found.');
+    header('Location: index.php');
+    exit;
+}
+
+// Sort units by name (Court 1, Court 2...)
+usort($groupUnits, fn($a, $b) => strcmp($a['FacilityName'], $b['FacilityName']));
+
+$groupTitle = $getBaseName($groupUnits[0]['FacilityName']);
+$selectedFacility = null;
+foreach ($groupUnits as $u) {
+    if ($u['FacilityID'] === $idParam) {
+        $selectedFacility = $u;
+        break;
+    }
+}
+if (!$selectedFacility) {
+    // Prefer first Available unit
+    foreach ($groupUnits as $u) {
+        if ($u['AvailabilityStatus'] === 'Available') {
+            $selectedFacility = $u;
+            break;
+        }
+    }
+    if (!$selectedFacility) {
+        $selectedFacility = $groupUnits[0];
+    }
+}
+
+// Validate selected date (Today to +2 days)
+$todayDate    = date('Y-m-d');
+$maxDate      = date('Y-m-d', strtotime('+2 days'));
+$selectedDate = trim((string)($_GET['date'] ?? $todayDate));
+if ($selectedDate < $todayDate || $selectedDate > $maxDate) {
+    $selectedDate = $todayDate;
+}
+
+$bookedSlots     = $bookingService->getBookedSlotsForFacilityDate($selectedFacility['FacilityID'], $selectedDate);
+$userBookedSlots = $isAdmin ? [] : $bookingService->getUserBookedSlotsForDate($currentUser['UserID'], $selectedDate);
+$penaltyStatus   = $bookingService->getUserPenaltyStatus($currentUser['UserID']);
+
+// Aggregate reviews across all units in this group
+$totalReviews = 0;
+$weightedSum  = 0.0;
+foreach ($groupUnits as $u) {
+    $cnt = (int)$u['ReviewCount'];
+    if ($cnt > 0 && $u['AvgScore'] !== null) {
+        $totalReviews += $cnt;
+        $weightedSum  += ((float)$u['AvgScore']) * $cnt;
+    }
+}
+$groupAvgScore = $totalReviews > 0 ? rtrim(rtrim(number_format($weightedSum / $totalReviews, 2, '.', ''), '0'), '.') : 'New';
+
+$pageTitle = $groupTitle . ' — Details & Booking';
+$activeNav = 'facilities';
+require_once __DIR__ . '/includes/header.php';
+
+$isSelectedAvailable = ($selectedFacility['AvailabilityStatus'] === 'Available');
+$isSports = ($selectedFacility['Category'] === 'Sports');
+?>
+
+<!-- Header -->
+<div class="page-header-row">
+    <div>
+        <h1 class="page-title"><?= htmlspecialchars($groupTitle) ?></h1>
+        <p class="page-subtitle">
+            <?= htmlspecialchars($selectedFacility['Category']) ?> &bull; <?= htmlspecialchars($selectedFacility['LocationBlock']) ?>
+            &bull; <?= htmlspecialchars(t('lbl_capacity')) ?> <?= htmlspecialchars((string)$selectedFacility['Capacity']) ?> <?= htmlspecialchars(t('lbl_pax')) ?>
+        </p>
+    </div>
+    <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
+        <a href="modules/feedback/index.php?facility_id=<?= urlencode($selectedFacility['FacilityID']) ?>" class="btn btn-outline-blue" style="padding: 0.5rem 0.95rem; font-size: 0.85rem;">
+            ★ <?= htmlspecialchars((string)$groupAvgScore) ?> (<?= $totalReviews ?> <?= htmlspecialchars(t('lbl_reviews_count')) ?>)
+        </a>
+        <a href="modules/maintenance/report.php?facility_id=<?= urlencode($selectedFacility['FacilityID']) ?>" class="btn btn-cancel" style="padding: 0.5rem 0.95rem; font-size: 0.85rem;">
+            <?= htmlspecialchars(t('btn_report_short')) ?>
+        </a>
+        <a href="index.php#facility-directory" class="btn btn-cancel" style="padding: 0.5rem 0.95rem; font-size: 0.85rem;">
+            <?= htmlspecialchars(t('btn_back')) ?>
+        </a>
+    </div>
+</div>
+
+<!-- Penalty Banner if Banned -->
+<?php if ($penaltyStatus['is_banned'] && !$isAdmin): ?>
+    <div style="background-color: #fef2f2; border: 1.5px solid #fca5a5; border-radius: 16px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <div style="color: #991b1b; font-weight: 800; font-size: 0.96rem; margin-bottom: 0.2rem;">
+                &#9940; <?= htmlspecialchars(t('ban_title')) ?>
+            </div>
+            <div style="color: #7f1d1d; font-size: 0.88rem;">
+                <?= htmlspecialchars(t('ban_desc')) ?>
+                <strong><?= htmlspecialchars(date('d M Y, H:i', strtotime($penaltyStatus['ban_until']))) ?></strong>
+            </div>
+        </div>
+        <a href="index.php#facility-directory" class="btn btn-cancel" style="font-size: 0.82rem; padding: 0.45rem 0.85rem;">
+            Back to Directory
+        </a>
+    </div>
+<?php endif; ?>
+
+<div style="display: grid; grid-template-columns: 1.35fr 1fr; gap: 1.5rem; align-items: flex-start;">
+
+    <!-- Left Column: Court Selector + Date & Available 30-Min Slots -->
+    <div class="ui-card" style="margin-bottom: 0;">
+
+        <?php if (count($groupUnits) > 1): ?>
+            <!-- Court / Unit Selector -->
+            <div style="margin-bottom: 1.5rem;">
+                <label style="font-size: 0.88rem; font-weight: 700; color: var(--text-heading); display: block; margin-bottom: 0.6rem;">
+                    1. Select Court / Room *
+                </label>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem;">
+                    <?php foreach ($groupUnits as $u):
+                        $isCurrent = ($u['FacilityID'] === $selectedFacility['FacilityID']);
+                        $uAvail = ($u['AvailabilityStatus'] === 'Available');
+                    ?>
+                        <a href="facility_details.php?group=<?= urlencode($groupTitle) ?>&amp;facility_id=<?= urlencode($u['FacilityID']) ?>&amp;date=<?= urlencode($selectedDate) ?>"
+                           class="btn <?= $isCurrent ? 'btn-primary-blue' : 'btn-cancel' ?>"
+                           style="padding: 0.75rem 0.9rem; display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 0.2rem; border: 1.5px solid <?= $isCurrent ? 'var(--primary-blue)' : (!$uAvail ? '#fca5a5' : 'var(--border-color)') ?>; <?= !$uAvail && !$isCurrent ? 'opacity: 0.8;' : '' ?>">
+                            <span style="font-weight: 700; font-size: 0.92rem;"><?= htmlspecialchars($u['FacilityName']) ?></span>
+                            <span style="font-size: 0.76rem; <?= !$uAvail && !$isCurrent ? 'color: #dc2626; font-weight: 600;' : 'opacity: 0.88;' ?>">
+                                <?= $uAvail ? '✓ ' . htmlspecialchars(t('status_available')) : '⚠ ' . htmlspecialchars(t('status_maintenance')) . ' (Locked)' ?>
+                            </span>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        <?php endif; ?>
+
+        <!-- Date Selector (Today, Tomorrow, +2 Days) -->
+        <div style="margin-bottom: 1.5rem;">
+            <label style="font-size: 0.88rem; font-weight: 700; color: var(--text-heading); display: block; margin-bottom: 0.6rem;">
+                <?= count($groupUnits) > 1 ? '2.' : '1.' ?> Select Date (Today – 2 Days Ahead) *
+            </label>
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem;">
+                <?php
+                    $dateChoices = [
+                        ['offset' => 0, 'tag' => 'Today'],
+                        ['offset' => 1, 'tag' => 'Tomorrow'],
+                        ['offset' => 2, 'tag' => date('D', strtotime('+2 days'))],
+                    ];
+                    foreach ($dateChoices as $dc):
+                        $dVal = date('Y-m-d', strtotime("+{$dc['offset']} days"));
+                        $dDisp = date('d M', strtotime("+{$dc['offset']} days"));
+                        $isDateSelected = ($selectedDate === $dVal);
+                ?>
+                    <a href="facility_details.php?group=<?= urlencode($groupTitle) ?>&amp;facility_id=<?= urlencode($selectedFacility['FacilityID']) ?>&amp;date=<?= urlencode($dVal) ?>"
+                       class="btn <?= $isDateSelected ? 'btn-primary-blue' : 'btn-cancel' ?>"
+                       style="padding: 0.6rem 0.5rem; display: flex; flex-direction: column; align-items: center; line-height: 1.25;">
+                        <span style="font-weight: 700; font-size: 0.88rem;"><?= htmlspecialchars($dc['tag']) ?></span>
+                        <span style="font-size: 0.76rem; opacity: 0.88;"><?= htmlspecialchars($dDisp) ?></span>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        </div>
+
+        <!-- Available 30-Minute Slots Grid -->
+        <div style="margin-bottom: 1.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem; flex-wrap: wrap; gap: 0.5rem;">
+                <label style="font-size: 0.88rem; font-weight: 700; color: var(--text-heading); margin: 0;">
+                    <?= count($groupUnits) > 1 ? '3.' : '2.' ?> Select Time Range (8:00 AM – 9:00 PM) *
+                </label>
+            </div>
+            <div style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.75rem;">
+                &#8505; Click two time buttons to set your <strong>Start</strong> and <strong>End</strong> time (earliest = start, latest = end). You can only book up to <strong>3 hours</strong> per session.
+            </div>
+
+            <?php if (!$isSelectedAvailable): ?>
+                <div class="alert-banner-red" style="margin: 0;">
+                    <strong>&#9888; <?= htmlspecialchars($selectedFacility['FacilityName']) ?> is currently Under Maintenance.</strong> Please select another court or check back later.
+                </div>
+            <?php else: ?>
+                <div id="slotRangeError" style="display: none; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; border-radius: 10px; padding: 0.55rem 0.85rem; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.75rem;"></div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 0.45rem;">
+                    <?php
+                        for ($m = 8 * 60; $m <= 21 * 60; $m += 30):
+                            $slotTimeStr = sprintf('%02d:%02d:00', intdiv($m, 60), $m % 60);
+                            $slotNextStr = sprintf('%02d:%02d:00', intdiv($m + 30, 60), ($m + 30) % 60);
+                            $slotVal     = sprintf('%02d:%02d', intdiv($m, 60), $m % 60);
+                            $slotLbl     = date('g:i A', strtotime("1970-01-01 {$slotTimeStr}"));
+
+                            // Grey out if in the past (for Today) OR booked on this venue OR booked by this user at another venue
+                            $isBooked = false;
+                            $bookedTitle = 'Already booked for this time';
+                            $nowTs = time();
+                            if ($selectedDate === $todayDate && strtotime("{$selectedDate} {$slotTimeStr}") < $nowTs) {
+                                $isBooked = true;
+                                $bookedTitle = 'This time slot has already passed';
+                            }
+
+                            $allConflicts = array_merge($bookedSlots, $userBookedSlots);
+                            if (!$isBooked) {
+                                if ($m < 21 * 60) {
+                                    foreach ($allConflicts as $bs) {
+                                        if ($bs['StartTime'] < $slotNextStr && $bs['EndTime'] > $slotTimeStr) {
+                                            $isBooked = true;
+                                            if (!empty($bs['FacilityName'])) {
+                                                $bookedTitle = "You already booked {$bs['FacilityName']} during this time";
+                                            }
+                                            break;
+                                        }
+                                    }
+                                } else {
+                                    foreach ($allConflicts as $bs) {
+                                        if ($bs['StartTime'] < '21:00:00' && $bs['EndTime'] > '20:30:00') {
+                                            $isBooked = true;
+                                            if (!empty($bs['FacilityName'])) {
+                                                $bookedTitle = "You already booked {$bs['FacilityName']} during this time";
+                                            }
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                    ?>
+                        <?php if ($isBooked): ?>
+                            <button type="button" disabled class="btn slot-pill-btn slot-booked" data-mins="<?= $m ?>" data-booked="1" style="padding: 0.48rem 0.35rem; font-size: 0.78rem;" title="<?= htmlspecialchars($bookedTitle) ?>">
+                                <?= $slotLbl ?>
+                            </button>
+                        <?php else: ?>
+                            <button type="button" onclick="handleSlotClick(<?= $m ?>)" class="btn btn-outline-blue slot-pill-btn" data-slot="<?= $slotVal ?>" data-mins="<?= $m ?>" data-label="<?= $slotLbl ?>" data-booked="0" style="padding: 0.48rem 0.35rem; font-size: 0.78rem;">
+                                <?= $slotLbl ?>
+                            </button>
+                        <?php endif; ?>
+                    <?php endfor; ?>
+                </div>
+            <?php endif; ?>
+        </div>
+
+        <!-- Confirm Booking Form (Students/Users Only) -->
+        <?php if (!$isAdmin && $isSelectedAvailable): ?>
+            <form method="POST" action="facility_details.php" style="border-top: 1px solid var(--border-color); padding-top: 1.15rem;">
+                <input type="hidden" name="action" value="quick_book">
+                <input type="hidden" name="facility_id" value="<?= htmlspecialchars($selectedFacility['FacilityID']) ?>">
+                <input type="hidden" name="booking_date" value="<?= htmlspecialchars($selectedDate) ?>">
+                <input type="hidden" name="group_name" value="<?= htmlspecialchars($groupTitle) ?>">
+                <input type="hidden" name="start_time" id="fdStartHidden" value="">
+                <input type="hidden" name="end_time" id="fdEndHidden" value="">
+
+                <div id="selectedRangeSummary" style="background: var(--body-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 0.75rem 1rem; margin-bottom: 1rem; font-size: 0.88rem; color: var(--text-body);">
+                    <strong>Selected Time:</strong> <span id="selectedRangeText" style="color: var(--text-muted);">Click a start time and end time above</span>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                    <a href="index.php#facility-directory" class="btn btn-cancel"><?= htmlspecialchars(t('btn_cancel')) ?></a>
+                    <?php if ($penaltyStatus['is_banned']): ?>
+                        <button type="button" disabled class="btn btn-cancel" style="opacity: 0.7; cursor: not-allowed; color: #dc2626;">
+                            &#9940; <?= htmlspecialchars(t('ban_btn_disabled')) ?>
+                        </button>
+                    <?php else: ?>
+                        <button type="submit" id="confirmBookingBtn" disabled class="btn btn-primary-blue" style="font-weight: 700; opacity: 0.55; cursor: not-allowed;">
+                            Confirm Booking (<?= htmlspecialchars($selectedFacility['FacilityName']) ?>)
+                        </button>
+                    <?php endif; ?>
+                </div>
+            </form>
+        <?php endif; ?>
+    </div>
+
+    <!-- Right Column: Facility Rules & Venue Info -->
+    <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+        <div class="metadata-panel">
+            <h4 style="margin-bottom: 0.75rem;">&#128220; Facility Rules &amp; Guidelines</h4>
+            <ul style="margin: 0; padding-left: 1.15rem; color: var(--text-body); font-size: 0.88rem; line-height: 1.75;">
+                <li><strong>Operating Hours:</strong> Daily from <strong>8:00 AM to 9:00 PM</strong> (30-minute intervals).</li>
+                <li><strong>Advance Window:</strong> Bookings are open for today and up to <strong>2 days in advance</strong>.</li>
+                <li><strong>15-Minute QR Check-In:</strong> You must scan your dynamic QR pass within <strong>15 minutes</strong> of your start time, or the slot will be auto-released as <em>No-Show</em>.</li>
+                <li><strong>3-Strike Policy:</strong> Missing <strong>3 bookings</strong> without checking in results in a <strong>3-day booking suspension</strong>.</li>
+                <?php if ($isSports): ?>
+                    <li><strong>Sports Attire:</strong> Non-marking sports shoes and proper athletic attire are mandatory on all courts.</li>
+                    <li><strong>Equipment:</strong> Report any damaged nets, posts, or flooring immediately via <em>Report Defect</em>.</li>
+                <?php else: ?>
+                    <li><strong>Academic Etiquette:</strong> Keep noise levels low and leave tables/whiteboards clean after your session.</li>
+                    <li><strong>No Food or Drinks:</strong> Only plain water in spill-proof bottles is permitted inside academic rooms.</li>
+                <?php endif; ?>
+            </ul>
+        </div>
+
+        <div class="metadata-panel">
+            <h4 style="margin-bottom: 0.5rem;">&#128205; Selected Venue Details</h4>
+            <div class="metadata-item"><strong>Venue:</strong> <?= htmlspecialchars($selectedFacility['FacilityName']) ?></div>
+            <div class="metadata-item"><strong>Location:</strong> <?= htmlspecialchars($selectedFacility['LocationBlock']) ?></div>
+            <div class="metadata-item"><strong>Capacity:</strong> <?= htmlspecialchars((string)$selectedFacility['Capacity']) ?> pax</div>
+            <div class="metadata-item">
+                <strong>Status:</strong>
+                <span class="pill-badge <?= $isSelectedAvailable ? 'pill-low' : 'pill-critical' ?>" style="margin-left: 0.25rem;">
+                    <?= $isSelectedAvailable ? htmlspecialchars(t('status_available')) : htmlspecialchars(t('status_maintenance')) ?>
+                </span>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+let firstClickMins = null;
+let secondClickMins = null;
+
+function minsToHHMM(m) {
+    return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+}
+
+function minsToLabel(m) {
+    const h24 = Math.floor(m / 60);
+    const min = m % 60;
+    const ampm = h24 >= 12 ? 'PM' : 'AM';
+    const h12 = (h24 % 12) === 0 ? 12 : (h24 % 12);
+    return h12 + ':' + String(min).padStart(2, '0') + ' ' + ampm;
+}
+
+function showRangeError(msg) {
+    const errEl = document.getElementById('slotRangeError');
+    if (!errEl) return;
+    if (msg) {
+        errEl.textContent = msg;
+        errEl.style.display = 'block';
+    } else {
+        errEl.style.display = 'none';
+    }
+}
+
+function handleSlotClick(mins) {
+    showRangeError('');
+
+    if (firstClickMins === null || secondClickMins !== null) {
+        // Start a fresh selection (cannot start at 9:00 PM)
+        if (mins >= 21 * 60) {
+            showRangeError('9:00 PM is the closing time and can only be selected as an End Time.');
+            return;
+        }
+        firstClickMins = mins;
+        secondClickMins = null;
+        renderSlotSelection();
+        return;
+    }
+
+    if (mins === firstClickMins) {
+        // Clicking the same button again resets
+        firstClickMins = null;
+        secondClickMins = null;
+        renderSlotSelection();
+        return;
+    }
+
+    const startMins = Math.min(firstClickMins, mins);
+    const endMins   = Math.max(firstClickMins, mins);
+
+    if ((endMins - startMins) > 180) {
+        showRangeError('You can only book up to 3 hours per session. Please pick a shorter range.');
+        return;
+    }
+
+    // Check if any booked slot falls inside [startMins, endMins)
+    const buttons = document.querySelectorAll('.slot-pill-btn');
+    let hasBookedInBetween = false;
+    buttons.forEach(function(b) {
+        const bMins = parseInt(b.getAttribute('data-mins'), 10);
+        const isBooked = b.getAttribute('data-booked') === '1';
+        if (isBooked && bMins >= startMins && bMins < endMins) {
+            hasBookedInBetween = true;
+        }
+    });
+
+    if (hasBookedInBetween) {
+        showRangeError('Selected range overlaps with an already-booked slot. Please choose available slots.');
+        return;
+    }
+
+    firstClickMins  = startMins;
+    secondClickMins = endMins;
+    renderSlotSelection();
+}
+
+function renderSlotSelection() {
+    const startInput = document.getElementById('fdStartHidden');
+    const endInput   = document.getElementById('fdEndHidden');
+    const summaryEl  = document.getElementById('selectedRangeText');
+    const confirmBtn = document.getElementById('confirmBookingBtn');
+
+    document.querySelectorAll('.slot-pill-btn[data-booked="0"]').forEach(function(btn) {
+        const m = parseInt(btn.getAttribute('data-mins'), 10);
+        let inRange = false;
+        if (firstClickMins !== null && secondClickMins === null) {
+            inRange = (m === firstClickMins);
+        } else if (firstClickMins !== null && secondClickMins !== null) {
+            inRange = (m >= firstClickMins && m <= secondClickMins);
+        }
+
+        if (inRange) {
+            btn.classList.remove('btn-outline-blue');
+            btn.classList.add('btn-primary-blue');
+        } else {
+            btn.classList.remove('btn-primary-blue');
+            btn.classList.add('btn-outline-blue');
+        }
+    });
+
+    if (firstClickMins !== null && secondClickMins !== null) {
+        const durMins = secondClickMins - firstClickMins;
+        const hrs = durMins / 60;
+        const durLabel = hrs === 1 ? '1 hour' : hrs + ' hours';
+        if (startInput) startInput.value = minsToHHMM(firstClickMins);
+        if (endInput)   endInput.value   = minsToHHMM(secondClickMins);
+        if (summaryEl) {
+            summaryEl.innerHTML = '<strong style="color: var(--primary-blue);">' + minsToLabel(firstClickMins) + ' &ndash; ' + minsToLabel(secondClickMins) + '</strong> (' + durLabel + ')';
+        }
+        if (confirmBtn) {
+            confirmBtn.disabled = false;
+            confirmBtn.style.opacity = '1';
+            confirmBtn.style.cursor = 'pointer';
+        }
+    } else if (firstClickMins !== null) {
+        if (startInput) startInput.value = '';
+        if (endInput)   endInput.value   = '';
+        if (summaryEl) {
+            summaryEl.innerHTML = 'Start: <strong>' + minsToLabel(firstClickMins) + '</strong> &mdash; now click a second time button for End Time (max 3 hours)';
+        }
+        if (confirmBtn) {
+            confirmBtn.disabled = true;
+            confirmBtn.style.opacity = '0.55';
+            confirmBtn.style.cursor = 'not-allowed';
+        }
+    } else {
+        if (startInput) startInput.value = '';
+        if (endInput)   endInput.value   = '';
+        if (summaryEl) {
+            summaryEl.textContent = 'Click a start time and end time above';
+        }
+        if (confirmBtn) {
+            confirmBtn.disabled = true;
+            confirmBtn.style.opacity = '0.55';
+            confirmBtn.style.cursor = 'not-allowed';
+        }
+    }
+}
+</script>
+
+<?php require_once __DIR__ . '/includes/footer.php'; ?>

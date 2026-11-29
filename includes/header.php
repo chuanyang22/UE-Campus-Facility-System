@@ -105,7 +105,18 @@ $isTechnician = ($currentUser['UserRole'] ?? '') === 'Technician';
 
 <!-- App Shell: Collapsible Left Sidebar + Main Content -->
 <div class="app-shell">
+    <!-- Floating Reopen Tab (shown only when scrolled down & sidebar is hidden) -->
+    <button type="button" id="floatingSidebarOpenBtn" onclick="toggleUeSidebar()" class="floating-open-tab" title="<?= htmlspecialchars(t('sidebar_toggle')) ?>">
+        &#9776; &rsaquo;
+    </button>
+
     <aside id="appSidebar" class="app-sidebar">
+        <div class="sidebar-scroll-header">
+            <span style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted);">Menu</span>
+            <button type="button" onclick="toggleUeSidebar()" class="sidebar-close-btn" title="<?= htmlspecialchars(t('sidebar_toggle')) ?>">
+                &lsaquo;
+            </button>
+        </div>
         <nav class="sidebar-nav">
             <?php if ($isTechnician): ?>
                 <a href="<?= $baseUrl ?>modules/maintenance/index.php" class="sidebar-link <?= $activeNav === 'maintenance' ? 'active' : '' ?>">
