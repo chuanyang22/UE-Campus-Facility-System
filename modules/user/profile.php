@@ -90,10 +90,15 @@ require_once __DIR__ . '/../../includes/header.php';
         <div class="stat-box-title">Completed Sessions</div>
         <div class="stat-box-num num-green"><?= $summary['completed_bookings'] ?></div>
     </div>
-    <div class="stat-box">
+    <?php
+        $strikes = min(3, (int)($summary['no_show_count'] ?? 0));
+        $strikeCardClass = $strikes >= 3 ? 'strike-red' : ($strikes === 2 ? 'strike-amber' : ($strikes === 1 ? 'strike-yellow' : ''));
+        $strikeNumClass  = $strikes >= 3 ? 'num-red' : ($strikes === 2 ? 'num-amber' : ($strikes === 1 ? 'num-yellow' : 'num-black'));
+    ?>
+    <div class="stat-box <?= $strikeCardClass ?>">
         <div class="stat-box-title">No-Show Strikes</div>
-        <div class="stat-box-num <?= $summary['no_show_count'] >= 3 ? 'num-red' : 'num-black' ?>">
-            <?= $summary['no_show_count'] ?> / 3
+        <div class="stat-box-num <?= $strikeNumClass ?>">
+            <?= $strikes ?> / 3
         </div>
     </div>
 </div>

@@ -213,11 +213,27 @@ class UserService {
         $stmt->execute([$userId]);
         $row = $stmt->fetch();
 
+        $resetStmt = $this->db->prepare("SELECT StrikeResetAt FROM user WHERE UserID = ?");
+        $resetStmt->execute([$userId]);
+        $resetAt = $resetStmt->fetchColumn() ?: null;
+
+        if ($resetAt) {
+            $nsStmt = $this->db->prepare(
+                "SELECT COUNT(*) FROM booking
+                 WHERE UserID = ? AND BookingStatus = 'No-Show'
+                   AND CONCAT(BookingDate, ' ', StartTime) > ?"
+            );
+            $nsStmt->execute([$userId, $resetAt]);
+            $activeNoShows = (int)$nsStmt->fetchColumn();
+        } else {
+            $activeNoShows = (int)($row['no_show_count'] ?? 0);
+        }
+
         return [
             'total_bookings'     => (int)($row['total_bookings'] ?? 0),
             'active_bookings'    => (int)($row['active_bookings'] ?? 0),
             'completed_bookings' => (int)($row['completed_bookings'] ?? 0),
-            'no_show_count'      => (int)($row['no_show_count'] ?? 0),
+            'no_show_count'      => min(3, $activeNoShows),
             'cancelled_bookings' => (int)($row['cancelled_bookings'] ?? 0),
         ];
     }

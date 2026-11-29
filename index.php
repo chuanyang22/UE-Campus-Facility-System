@@ -550,7 +550,7 @@ require_once __DIR__ . '/includes/header.php';
                     <!-- Details: Capacity & Reviews -->
                     <div style="display: flex; gap: 1rem; align-items: center; font-size: 0.85rem; color: var(--text-body); margin-bottom: 1.25rem; border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); padding: 0.6rem 0;">
                         <div>
-                            <strong><?= htmlspecialchars(t('lbl_capacity')) ?></strong> <?= htmlspecialchars((string)$card['capacity']) ?> <?= htmlspecialchars(t('lbl_pax')) ?>
+                            <strong><?= htmlspecialchars(t('lbl_capacity')) ?></strong> <?= stripos($card['display_name'], 'Badminton') !== false ? '2&ndash;6' : htmlspecialchars((string)$card['capacity']) ?> <?= htmlspecialchars(t('lbl_pax')) ?>
                         </div>
                         <div>&bull;</div>
                         <div>

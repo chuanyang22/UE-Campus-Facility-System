@@ -411,6 +411,7 @@ body {
 .num-black   { color: #0f172a; }
 .num-red     { color: #dc2626; }
 .num-amber   { color: #d97706; }
+.num-yellow  { color: #ca8a04; }
 .num-green   { color: #16a34a; }
 
 /* Filter Bar (UI 5.2) */
@@ -975,6 +976,30 @@ body {
 [data-theme="dark"] .user-pill-chip.strike-red {
     background: rgba(239, 68, 68, 0.2);
     color: #fca5a5;
+    border-color: #dc2626;
+}
+.stat-box.strike-yellow {
+    background: #fef9c3;
+    border-color: #facc15;
+}
+.stat-box.strike-amber {
+    background: #ffedd5;
+    border-color: #fb923c;
+}
+.stat-box.strike-red {
+    background: #fee2e2;
+    border-color: #f87171;
+}
+[data-theme="dark"] .stat-box.strike-yellow {
+    background: rgba(234, 179, 8, 0.18);
+    border-color: #ca8a04;
+}
+[data-theme="dark"] .stat-box.strike-amber {
+    background: rgba(249, 115, 22, 0.2);
+    border-color: #ea580c;
+}
+[data-theme="dark"] .stat-box.strike-red {
+    background: rgba(239, 68, 68, 0.2);
     border-color: #dc2626;
 }
 [data-theme="dark"] #qrModal > div {

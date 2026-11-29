@@ -71,8 +71,7 @@ require_once __DIR__ . '/../../includes/header.php';
 <!-- Header with Action Buttons -->
 <div class="page-header-row">
     <div>
-        <h1 class="page-title"><?= htmlspecialchars(t('nav_my_bookings')) ?> — Central Facility Management</h1>
-        <p class="page-subtitle">Reserve campus sports courts and academic study rooms, manage reservations, and track status.</p>
+        <h1 class="page-title"><?= htmlspecialchars(t('nav_my_bookings')) ?></h1>
     </div>
     <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
         <?php if ($penaltyInfo['is_banned']): ?>
@@ -80,14 +79,14 @@ require_once __DIR__ . '/../../includes/header.php';
                 ⚠️ Booking Suspended (3-Day Penalty)
             </span>
         <?php else: ?>
-            <a href="create.php" class="btn btn-primary-blue" style="font-weight: 600;">
-                + Book Campus Facility
+            <a href="create.php" class="btn btn-primary-blue" style="height: 40px; padding: 0 1.2rem; font-size: 0.9rem; border-radius: 8px; font-weight: 600; box-sizing: border-box;">
+                + Book Facility
             </a>
         <?php endif; ?>
-        <a href="../equipment/index.php" class="btn btn-outline-blue" style="font-weight: 500;">
-            📦 Equipment Catalog
+        <a href="../equipment/index.php" class="btn btn-outline-blue" style="height: 40px; padding: 0 1.2rem; font-size: 0.9rem; border-radius: 8px; font-weight: 600; gap: 0.4rem; box-sizing: border-box;">
+            📦 Equipment
         </a>
-        <a href="../../index.php" class="btn btn-cancel" style="font-weight: 500;">
+        <a href="../../index.php" class="btn btn-cancel" style="height: 40px; padding: 0 1.2rem; font-size: 0.9rem; border-radius: 8px; font-weight: 600; box-sizing: border-box;">
             ← Home
         </a>
     </div>
@@ -112,49 +111,25 @@ require_once __DIR__ . '/../../includes/header.php';
     </div>
 <?php endif; ?>
 
-<!-- KPI Quick Overview Cards -->
-<div class="stats-grid" style="margin-bottom: 1.5rem;">
-    <div class="stat-card">
-        <div class="stat-label">Total Reservations</div>
-        <div class="stat-number stat-blue"><?= $totalCount ?></div>
-        <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">
-            <?= $isAdmin && isset($_GET['view_all']) ? 'All campus users' : 'For user ' . htmlspecialchars($currentUser['UserID']) ?>
-        </div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-label">Upcoming Confirmed</div>
-        <div class="stat-number stat-completed"><?= $upcomingCount ?></div>
-        <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">Future reserved slots</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-label">Today's Sessions</div>
-        <div class="stat-number stat-yellow"><?= $todayCount ?></div>
-        <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">Eligible for QR check-in</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-label">Past / Completed / Cancelled</div>
-        <div class="stat-number stat-archived"><?= $pastCount ?></div>
-        <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">Completed history</div>
-    </div>
-</div>
-
-<!-- Filters Bar -->
-<div class="filter-card" style="margin-bottom: 1.75rem;">
-    <form method="GET" action="index.php" class="filter-form">
+<!-- Filters Bar (Dynamic Live Filtering) -->
+<div class="ui-card" style="padding: 1rem 1.25rem; margin-bottom: 1.5rem;">
+    <form method="GET" action="index.php" onsubmit="return false;" style="display: flex; flex-wrap: wrap; gap: 0.85rem; align-items: flex-end;">
         <?php if ($isAdmin && isset($_GET['view_all'])): ?>
             <input type="hidden" name="view_all" value="1">
         <?php endif; ?>
 
-        <div class="filter-group" style="flex: 1.8; min-width: 220px;">
+        <div class="filter-group" style="flex: 1.8; min-width: 200px;">
             <label class="form-label" for="filterSearch">Search Keywords</label>
             <input type="text" id="filterSearch" name="search" class="form-control" 
+                   style="height: 42px; box-sizing: border-box;"
                    placeholder="Search booking ID, venue name, purpose..." 
+                   oninput="applyBookingFilters()"
                    value="<?= htmlspecialchars($filters['search']) ?>">
         </div>
 
         <div class="filter-group" style="flex: 1; min-width: 140px;">
             <label class="form-label" for="filterStatus">Booking Status</label>
-            <select id="filterStatus" name="status" class="form-select">
+            <select id="filterStatus" name="status" class="form-select" style="height: 42px; box-sizing: border-box;" onchange="applyBookingFilters()">
                 <option value="ALL" <?= $filters['status'] === 'ALL' ? 'selected' : '' ?>>All Statuses</option>
                 <option value="Confirmed" <?= $filters['status'] === 'Confirmed' ? 'selected' : '' ?>>Confirmed</option>
                 <option value="Checked-In" <?= $filters['status'] === 'Checked-In' ? 'selected' : '' ?>>Checked-In</option>
@@ -166,97 +141,138 @@ require_once __DIR__ . '/../../includes/header.php';
 
         <div class="filter-group" style="flex: 1; min-width: 140px;">
             <label class="form-label" for="filterCategory">Category</label>
-            <select id="filterCategory" name="category" class="form-select">
+            <select id="filterCategory" name="category" class="form-select" style="height: 42px; box-sizing: border-box;" onchange="applyBookingFilters()">
                 <option value="ALL" <?= $filters['category'] === 'ALL' ? 'selected' : '' ?>>All Categories</option>
                 <option value="Sports" <?= $filters['category'] === 'Sports' ? 'selected' : '' ?>>Sports Facilities</option>
                 <option value="Academic" <?= $filters['category'] === 'Academic' ? 'selected' : '' ?>>Academic Facilities</option>
             </select>
         </div>
 
-        <div class="filter-group" style="flex: 1; min-width: 140px;">
+        <div class="filter-group" style="flex: 1; min-width: 145px;">
             <label class="form-label" for="filterDate">Filter Date</label>
             <input type="date" id="filterDate" name="date" class="form-control" 
+                   style="height: 42px; box-sizing: border-box;"
+                   onchange="applyBookingFilters()"
                    value="<?= htmlspecialchars($filters['date']) ?>">
         </div>
 
-        <div class="filter-actions" style="display: flex; gap: 0.5rem; align-items: flex-end;">
-            <button type="submit" class="btn btn-primary-blue" style="padding: 0.55rem 1rem;">Filter</button>
-            <a href="index.php" class="btn btn-cancel" style="padding: 0.55rem 0.9rem;">Reset</a>
+        <div style="display: flex; align-items: flex-end;">
+            <button type="button" onclick="resetBookingFilters()" class="btn btn-cancel" style="height: 42px; padding: 0 1.15rem; box-sizing: border-box;">Reset</button>
         </div>
     </form>
 </div>
 
 <!-- SECTION 1: TODAY'S ACTIVE SESSIONS (Priority) -->
-<div class="section-title-wrap" style="margin-bottom: 0.85rem; display: flex; justify-content: space-between; align-items: center;">
-    <div>
-        <h2 style="font-size: 1.25rem; font-weight: 700; margin: 0; color: var(--text-color);">
-            📅 Today's Sessions (<?= count($groupedToday) ?>)
+<div class="booking-section" data-section="today">
+    <div class="section-title-wrap" style="margin-bottom: 0.85rem;">
+        <h2 style="font-size: 1.2rem; font-weight: 700; margin: 0; color: var(--text-color);">
+            Today's Sessions (<span class="section-count"><?= count($groupedToday) ?></span>)
         </h2>
-        <p style="font-size: 0.88rem; color: var(--text-muted); margin: 0.2rem 0 0 0;">
-            Immediate bookings for today. Verify attendance with dynamic QR code upon arrival.
-        </p>
     </div>
+
+    <?php if (empty($groupedToday)): ?>
+        <div class="ui-card" style="padding: 1.5rem; text-align: center; color: var(--text-muted); margin-bottom: 2rem;">
+            No bookings scheduled for today.
+        </div>
+    <?php else: ?>
+        <div class="booking-date-group" style="margin-bottom: 2.25rem;">
+            <div style="display: flex; align-items: center; gap: 0.85rem; margin-bottom: 0.85rem;">
+                <span style="font-size: 0.88rem; font-weight: 700; color: var(--text-heading); white-space: nowrap;">
+                    &#128197; <?= htmlspecialchars(date('D, d M Y')) ?>
+                </span>
+                <div style="flex: 1; height: 1px; background-color: var(--border-color);"></div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 1rem;">
+                <?php foreach ($groupedToday as $b): ?>
+                    <?php renderBookingCard($b, $isAdmin, $currentUser); ?>
+                <?php endforeach; ?>
+            </div>
+        </div>
+        <div class="ui-card section-empty-filtered" style="display: none; padding: 1.5rem; text-align: center; color: var(--text-muted); margin-bottom: 2rem;">
+            No matching bookings for today.
+        </div>
+    <?php endif; ?>
 </div>
 
-<?php if (empty($groupedToday)): ?>
-    <div class="ui-card" style="padding: 1.75rem; text-align: center; color: var(--text-muted); margin-bottom: 2rem;">
-        No bookings scheduled for today.
-    </div>
-<?php else: ?>
-    <div style="display: flex; flex-direction: column; gap: 1rem; margin-bottom: 2.25rem;">
-        <?php foreach ($groupedToday as $b): ?>
-            <?php renderBookingCard($b, $isAdmin, $currentUser); ?>
-        <?php endforeach; ?>
-    </div>
-<?php endif; ?>
-
-<!-- SECTION 2: UPCOMING RESERVATIONS -->
-<div class="section-title-wrap" style="margin-bottom: 0.85rem; display: flex; justify-content: space-between; align-items: center;">
-    <div>
-        <h2 style="font-size: 1.25rem; font-weight: 700; margin: 0; color: var(--text-color);">
-            ⏳ Upcoming Reservations (<?= count($groupedUpcoming) ?>)
+<!-- SECTION 2: UPCOMING RESERVATIONS (Grouped by Date) -->
+<div class="booking-section" data-section="upcoming">
+    <div class="section-title-wrap" style="margin-bottom: 0.85rem;">
+        <h2 style="font-size: 1.2rem; font-weight: 700; margin: 0; color: var(--text-color);">
+            Upcoming Reservations (<span class="section-count"><?= count($groupedUpcoming) ?></span>)
         </h2>
-        <p style="font-size: 0.88rem; color: var(--text-muted); margin: 0.2rem 0 0 0;">
-            Confirmed sessions scheduled for future dates. Complimentary equipment may be requested in advance.
-        </p>
     </div>
+
+    <?php if (empty($groupedUpcoming)): ?>
+        <div class="ui-card" style="padding: 1.5rem; text-align: center; color: var(--text-muted); margin-bottom: 2rem;">
+            No upcoming reservations found.
+        </div>
+    <?php else: ?>
+        <?php
+            $upcomingByDate = [];
+            foreach ($groupedUpcoming as $ub) {
+                $upcomingByDate[$ub['BookingDate']][] = $ub;
+            }
+        ?>
+        <?php foreach ($upcomingByDate as $dateKey => $dateGroup): ?>
+            <div class="booking-date-group" style="margin-bottom: 1.75rem;">
+                <div style="display: flex; align-items: center; gap: 0.85rem; margin-bottom: 0.85rem;">
+                    <span style="font-size: 0.88rem; font-weight: 700; color: var(--text-heading); white-space: nowrap;">
+                        &#128197; <?= htmlspecialchars(date('D, d M Y', strtotime((string)$dateKey))) ?>
+                    </span>
+                    <div style="flex: 1; height: 1px; background-color: var(--border-color);"></div>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 1rem;">
+                    <?php foreach ($dateGroup as $b): ?>
+                        <?php renderBookingCard($b, $isAdmin, $currentUser); ?>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        <?php endforeach; ?>
+        <div class="ui-card section-empty-filtered" style="display: none; padding: 1.5rem; text-align: center; color: var(--text-muted); margin-bottom: 2rem;">
+            No matching upcoming reservations.
+        </div>
+    <?php endif; ?>
 </div>
 
-<?php if (empty($groupedUpcoming)): ?>
-    <div class="ui-card" style="padding: 1.75rem; text-align: center; color: var(--text-muted); margin-bottom: 2rem;">
-        No upcoming reservations found.
-    </div>
-<?php else: ?>
-    <div style="display: flex; flex-direction: column; gap: 1rem; margin-bottom: 2.25rem;">
-        <?php foreach ($groupedUpcoming as $b): ?>
-            <?php renderBookingCard($b, $isAdmin, $currentUser); ?>
-        <?php endforeach; ?>
-    </div>
-<?php endif; ?>
-
-<!-- SECTION 3: PAST & COMPLETED RESERVATIONS -->
-<div class="section-title-wrap" style="margin-bottom: 0.85rem; display: flex; justify-content: space-between; align-items: center;">
-    <div>
-        <h2 style="font-size: 1.25rem; font-weight: 700; margin: 0; color: var(--text-color);">
-            📜 Past & Completed Sessions (<?= count($groupedPast) ?>)
+<!-- SECTION 3: PAST & COMPLETED RESERVATIONS (Grouped by Date) -->
+<div class="booking-section" data-section="past">
+    <div class="section-title-wrap" style="margin-bottom: 0.85rem;">
+        <h2 style="font-size: 1.2rem; font-weight: 700; margin: 0; color: var(--text-color);">
+            Past &amp; Completed Sessions (<span class="section-count"><?= count($groupedPast) ?></span>)
         </h2>
-        <p style="font-size: 0.88rem; color: var(--text-muted); margin: 0.2rem 0 0 0;">
-            Completed sessions, cancellations, or expired no-shows.
-        </p>
     </div>
-</div>
 
-<?php if (empty($groupedPast)): ?>
-    <div class="ui-card" style="padding: 1.75rem; text-align: center; color: var(--text-muted); margin-bottom: 2rem;">
-        No past reservation history.
-    </div>
-<?php else: ?>
-    <div style="display: flex; flex-direction: column; gap: 1rem; margin-bottom: 2rem;">
-        <?php foreach ($groupedPast as $b): ?>
-            <?php renderBookingCard($b, $isAdmin, $currentUser); ?>
+    <?php if (empty($groupedPast)): ?>
+        <div class="ui-card" style="padding: 1.5rem; text-align: center; color: var(--text-muted); margin-bottom: 2rem;">
+            No past reservation history.
+        </div>
+    <?php else: ?>
+        <?php
+            $pastByDate = [];
+            foreach ($groupedPast as $pb) {
+                $pastByDate[$pb['BookingDate']][] = $pb;
+            }
+        ?>
+        <?php foreach ($pastByDate as $dateKey => $dateGroup): ?>
+            <div class="booking-date-group" style="margin-bottom: 1.75rem;">
+                <div style="display: flex; align-items: center; gap: 0.85rem; margin-bottom: 0.85rem;">
+                    <span style="font-size: 0.88rem; font-weight: 700; color: var(--text-heading); white-space: nowrap;">
+                        &#128197; <?= htmlspecialchars(date('D, d M Y', strtotime((string)$dateKey))) ?>
+                    </span>
+                    <div style="flex: 1; height: 1px; background-color: var(--border-color);"></div>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 1rem;">
+                    <?php foreach ($dateGroup as $b): ?>
+                        <?php renderBookingCard($b, $isAdmin, $currentUser); ?>
+                    <?php endforeach; ?>
+                </div>
+            </div>
         <?php endforeach; ?>
-    </div>
-<?php endif; ?>
+        <div class="ui-card section-empty-filtered" style="display: none; padding: 1.5rem; text-align: center; color: var(--text-muted); margin-bottom: 2rem;">
+            No matching past reservations.
+        </div>
+    <?php endif; ?>
+</div>
 
 <?php
 /**
@@ -274,8 +290,14 @@ function renderBookingCard(array $b, bool $isAdmin, array $currentUser): void {
     $catBadgeStyle = $isSports ? 'background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0;' : 'background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe;';
     $canCancel = in_array($status, ['Confirmed'], true) && ($b['BookingDate'] >= date('Y-m-d'));
     $eqCount = (int)($b['EquipmentCount'] ?? 0);
+    $searchBlob = strtolower(trim(($b['BookingID'] ?? '') . ' ' . ($b['FacilityName'] ?? '') . ' ' . ($b['LocationBlock'] ?? '') . ' ' . ($b['Purpose'] ?? '')));
     ?>
-    <div class="ui-card" style="border-left: 5px solid <?= $status === 'Confirmed' ? '#2563eb' : ($status === 'Checked-In' ? '#16a34a' : ($status === 'Cancelled' ? '#dc2626' : '#94a3b8')) ?>;">
+    <div class="ui-card booking-card-item"
+         data-search="<?= htmlspecialchars($searchBlob) ?>"
+         data-status="<?= htmlspecialchars($status) ?>"
+         data-category="<?= htmlspecialchars($b['FacilityCategory'] ?? '') ?>"
+         data-date="<?= htmlspecialchars($b['BookingDate']) ?>"
+         style="border-left: 5px solid <?= $status === 'Confirmed' ? '#2563eb' : ($status === 'Checked-In' ? '#16a34a' : ($status === 'Cancelled' ? '#dc2626' : '#94a3b8')) ?>;">
         <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap;">
             <div>
                 <div style="display: flex; align-items: center; gap: 0.65rem; margin-bottom: 0.4rem; flex-wrap: wrap;">
@@ -345,5 +367,53 @@ function renderBookingCard(array $b, bool $isAdmin, array $currentUser): void {
     </div>
     <?php
 }
+?>
+<script>
+function applyBookingFilters() {
+    const keyword  = (document.getElementById('filterSearch')?.value || '').trim().toLowerCase();
+    const status   = document.getElementById('filterStatus')?.value || 'ALL';
+    const category = document.getElementById('filterCategory')?.value || 'ALL';
+    const dateVal  = document.getElementById('filterDate')?.value || '';
 
+    document.querySelectorAll('.booking-section').forEach(function(section) {
+        let sectionVisible = 0;
+
+        section.querySelectorAll('.booking-date-group').forEach(function(group) {
+            let groupVisible = 0;
+            group.querySelectorAll('.booking-card-item').forEach(function(card) {
+                const matchSearch   = !keyword || (card.getAttribute('data-search') || '').includes(keyword);
+                const matchStatus   = (status === 'ALL') || (card.getAttribute('data-status') === status);
+                const matchCategory = (category === 'ALL') || (card.getAttribute('data-category') === category);
+                const matchDate     = !dateVal || (card.getAttribute('data-date') === dateVal);
+
+                const show = matchSearch && matchStatus && matchCategory && matchDate;
+                card.style.display = show ? '' : 'none';
+                if (show) groupVisible++;
+            });
+
+            group.style.display = groupVisible > 0 ? '' : 'none';
+            sectionVisible += groupVisible;
+        });
+
+        const countEl = section.querySelector('.section-count');
+        if (countEl) countEl.textContent = sectionVisible;
+
+        const emptyEl = section.querySelector('.section-empty-filtered');
+        if (emptyEl) emptyEl.style.display = sectionVisible === 0 ? '' : 'none';
+    });
+}
+
+function resetBookingFilters() {
+    const s = document.getElementById('filterSearch');
+    const st = document.getElementById('filterStatus');
+    const c = document.getElementById('filterCategory');
+    const d = document.getElementById('filterDate');
+    if (s) s.value = '';
+    if (st) st.value = 'ALL';
+    if (c) c.value = 'ALL';
+    if (d) d.value = '';
+    applyBookingFilters();
+}
+</script>
+<?php
 require_once __DIR__ . '/../../includes/footer.php';

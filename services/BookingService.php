@@ -255,7 +255,7 @@ class BookingService {
         $isBanned = $banUntil && strtotime((string)$banUntil) > time();
 
         return [
-            'no_show_count' => $noShowCount,
+            'no_show_count' => min(3, $noShowCount),
             'is_banned'     => (bool)$isBanned,
             'ban_until'     => $isBanned ? (string)$banUntil : null,
         ];

@@ -44,29 +44,31 @@ require_once __DIR__ . '/../../includes/header.php';
     </div>
 </div>
 
-<!-- 4 Stat Metric Counters -->
-<div class="stat-row-4">
-    <div class="stat-box">
-        <div class="stat-box-title">Total Facilities</div>
-        <div class="stat-box-num num-black"><?= $stats['total_facilities'] ?></div>
+<?php if ($isAdmin): ?>
+    <!-- 4 Stat Metric Counters (Admin Only) -->
+    <div class="stat-row-4">
+        <div class="stat-box">
+            <div class="stat-box-title">Total Facilities</div>
+            <div class="stat-box-num num-black"><?= $stats['total_facilities'] ?></div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-box-title">Available</div>
+            <div class="stat-box-num num-green"><?= $stats['available_count'] ?></div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-box-title">Under Maintenance</div>
+            <div class="stat-box-num num-amber"><?= $stats['maintenance_count'] ?></div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-box-title">Closed / Archived</div>
+            <div class="stat-box-num num-red"><?= $stats['closed_count'] ?></div>
+        </div>
     </div>
-    <div class="stat-box">
-        <div class="stat-box-title">Available</div>
-        <div class="stat-box-num num-green"><?= $stats['available_count'] ?></div>
-    </div>
-    <div class="stat-box">
-        <div class="stat-box-title">Under Maintenance</div>
-        <div class="stat-box-num num-amber"><?= $stats['maintenance_count'] ?></div>
-    </div>
-    <div class="stat-box">
-        <div class="stat-box-title">Closed / Archived</div>
-        <div class="stat-box-num num-red"><?= $stats['closed_count'] ?></div>
-    </div>
-</div>
+<?php endif; ?>
 
-<!-- Table Card Container -->
-<div class="ui-card">
-    <form method="GET" class="filter-bar-row">
+<!-- Filter Bar Card -->
+<div class="ui-card" style="padding: 1rem 1.25rem; margin-bottom: 1.5rem;">
+    <form method="GET" class="filter-bar-row" style="margin-bottom: 0; align-items: center;">
         <div style="flex: 2; min-width: 220px;">
             <input type="text" name="search" class="form-control"
                    placeholder="Search by ID, facility name, or block..."
@@ -103,77 +105,163 @@ require_once __DIR__ . '/../../includes/header.php';
                 <option value="Closed" <?= $filters['status'] === 'Closed' ? 'selected' : '' ?>>Closed</option>
             </select>
         </div>
-        <div>
+        <div style="display: flex; gap: 0.5rem;">
             <button type="submit" class="btn btn-dark">Apply Filter</button>
+            <a href="index.php" class="btn btn-cancel">Reset</a>
         </div>
     </form>
-
-    <div class="ui-table-container">
-        <table class="ui-table">
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Facility Name</th>
-                    <th>Category</th>
-                    <th>Location Block</th>
-                    <th>Capacity</th>
-                    <th>Air-Cond</th>
-                    <th>Operating Hours</th>
-                    <th>Status</th>
-                    <th style="white-space: nowrap; width: 150px;">Action</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php if (empty($facilities)): ?>
-                    <tr>
-                        <td colspan="9" style="text-align: center; padding: 2rem; color: var(--text-muted);">
-                            No facilities found matching your filter criteria.
-                        </td>
-                    </tr>
-                <?php else: ?>
-                    <?php foreach ($facilities as $f): ?>
-                        <?php
-                            $catBadge = $f['Category'] === 'Sports' ? 'pill-high' : 'pill-open';
-                            $statusBadge = match ($f['AvailabilityStatus']) {
-                                'Available'         => 'pill-resolved',
-                                'Under Maintenance' => 'pill-medium',
-                                default             => 'pill-critical',
-                            };
-                        ?>
-                        <tr>
-                            <td><strong><?= htmlspecialchars($f['FacilityID']) ?></strong></td>
-                            <td><strong><?= htmlspecialchars($f['FacilityName']) ?></strong></td>
-                            <td><span class="pill-badge <?= $catBadge ?>"><?= htmlspecialchars($f['Category']) ?></span></td>
-                            <td><?= htmlspecialchars($f['LocationBlock']) ?></td>
-                            <td><?= (int)$f['Capacity'] ?> pax</td>
-                            <td><?= ((int)$f['HasAircond'] === 1) ? 'Yes' : 'No' ?></td>
-                            <td><?= htmlspecialchars($f['OperatingHours']) ?></td>
-                            <td><span class="pill-badge <?= $statusBadge ?>"><?= htmlspecialchars($f['AvailabilityStatus']) ?></span></td>
-                            <td>
-                                <?php if ($isAdmin): ?>
-                                    <a href="manage.php?id=<?= urlencode($f['FacilityID']) ?>" class="btn btn-outline-blue" style="padding: 0.35rem 0.75rem; font-size: 0.82rem;">
-                                        Manage / Edit
-                                    </a>
-                                <?php elseif ($f['AvailabilityStatus'] === 'Available'): ?>
-                                    <?php if ($isLoggedIn): ?>
-                                        <a href="../booking/create.php?facility_id=<?= urlencode($f['FacilityID']) ?>" class="btn btn-primary-blue" style="padding: 0.35rem 0.75rem; font-size: 0.82rem;">
-                                            Book Now
-                                        </a>
-                                    <?php else: ?>
-                                        <a href="../user/login.php?redirect=<?= urlencode('modules/booking/create.php?facility_id=' . $f['FacilityID']) ?>" class="btn btn-primary-blue" style="padding: 0.35rem 0.75rem; font-size: 0.82rem;">
-                                            Book Now
-                                        </a>
-                                    <?php endif; ?>
-                                <?php else: ?>
-                                    <span style="font-size: 0.82rem; color: var(--text-muted);">Unavailable</span>
-                                <?php endif; ?>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                <?php endif; ?>
-            </tbody>
-        </table>
-    </div>
 </div>
+
+<!-- Facility Card Grid (Browse Facilities Style) -->
+<?php if (empty($facilities)): ?>
+    <div class="ui-card" style="text-align: center; padding: 2.5rem; color: var(--text-muted);">
+        No facilities found matching your filter criteria.
+    </div>
+<?php else: ?>
+    <?php
+        $cardsToRender = [];
+        if ($isAdmin) {
+            foreach ($facilities as $f) {
+                $cardsToRender[] = [
+                    'is_group'        => false,
+                    'display_name'    => $f['FacilityName'],
+                    'group_param'     => $f['FacilityName'],
+                    'facility_id'     => $f['FacilityID'],
+                    'category'        => $f['Category'],
+                    'location'        => $f['LocationBlock'],
+                    'capacity'        => (int)$f['Capacity'],
+                    'has_aircond'     => ((int)$f['HasAircond'] === 1),
+                    'operating_hours' => $f['OperatingHours'],
+                    'avail_count'     => $f['AvailabilityStatus'] === 'Available' ? 1 : 0,
+                    'total_count'     => 1,
+                    'maint_names'     => $f['AvailabilityStatus'] !== 'Available' ? [$f['FacilityName']] : [],
+                    'status_label'    => $f['AvailabilityStatus'],
+                ];
+            }
+        } else {
+            $grouped = [];
+            foreach ($facilities as $f) {
+                $stripped = trim((string)preg_replace('/\s+\d+$/', '', $f['FacilityName']));
+                $key = strtolower($stripped) . '|' . strtolower($f['Category']);
+                $grouped[$key][] = $f;
+            }
+            foreach ($grouped as $items) {
+                $first = $items[0];
+                $count = count($items);
+                $baseName = $count > 1 ? trim((string)preg_replace('/\s+\d+$/', '', $first['FacilityName'])) : $first['FacilityName'];
+                $availCount = 0;
+                $maintNames = [];
+                foreach ($items as $it) {
+                    if ($it['AvailabilityStatus'] === 'Available') {
+                        $availCount++;
+                    } else {
+                        $maintNames[] = $it['FacilityName'];
+                    }
+                }
+                $cardsToRender[] = [
+                    'is_group'        => $count > 1,
+                    'display_name'    => $baseName,
+                    'group_param'     => $baseName,
+                    'facility_id'     => $first['FacilityID'],
+                    'category'        => $first['Category'],
+                    'location'        => $first['LocationBlock'],
+                    'capacity'        => (int)$first['Capacity'],
+                    'has_aircond'     => ((int)$first['HasAircond'] === 1),
+                    'operating_hours' => $first['OperatingHours'],
+                    'avail_count'     => $availCount,
+                    'total_count'     => $count,
+                    'maint_names'     => $maintNames,
+                    'status_label'    => $availCount > 0 ? 'Available' : $first['AvailabilityStatus'],
+                ];
+            }
+        }
+    ?>
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 1.25rem;">
+        <?php foreach ($cardsToRender as $card): ?>
+            <?php
+                $isAvailable = ($card['avail_count'] > 0);
+                $isMaint     = (!$isAvailable && $card['status_label'] === 'Under Maintenance');
+                $isSports    = ($card['category'] === 'Sports');
+                $catStyle    = $isSports
+                    ? 'color: #c2410c; background: #fff7ed;'
+                    : 'color: #2563eb; background: #eff6ff;';
+                $statusBadge = $isAvailable ? 'pill-low' : ($isMaint ? 'pill-medium' : 'pill-critical');
+                $statusIcon  = $isAvailable ? '&#10003;' : ($isMaint ? '&#9888;' : '&#10005;');
+            ?>
+            <div class="ui-card" style="margin: 0; padding: 1.45rem; display: flex; flex-direction: column; justify-content: space-between; border-radius: 12px;">
+                <div>
+                    <!-- Top Category & Status Badges -->
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                        <span style="font-size: 0.78rem; font-weight: 700; padding: 0.22rem 0.65rem; border-radius: 6px; <?= $catStyle ?>">
+                            <?= htmlspecialchars($card['category']) ?>
+                        </span>
+                        <span class="pill-badge <?= $statusBadge ?>" style="font-size: 0.78rem;">
+                            <?= $statusIcon ?>
+                            <?php if ($isAvailable && $card['total_count'] > 1): ?>
+                                <?= $card['avail_count'] ?> / <?= $card['total_count'] ?> Available
+                            <?php else: ?>
+                                <?= htmlspecialchars($card['status_label']) ?>
+                            <?php endif; ?>
+                        </span>
+                    </div>
+
+                    <!-- Facility Name & Location -->
+                    <h3 style="font-size: 1.15rem; font-weight: 800; color: var(--text-heading); margin: 0 0 0.3rem 0;">
+                        <?= htmlspecialchars($card['display_name']) ?>
+                    </h3>
+                    <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.85rem;">
+                        <?php if ($card['is_group']): ?>
+                            <?= $card['total_count'] ?> <?= $isSports ? 'Courts' : 'Rooms' ?> &bull; <?= htmlspecialchars($card['location']) ?>
+                        <?php else: ?>
+                            <?= htmlspecialchars($card['facility_id']) ?> &bull; <?= htmlspecialchars($card['location']) ?>
+                        <?php endif; ?>
+                    </div>
+
+                    <?php if ($card['is_group'] && !empty($card['maint_names']) && $isAvailable): ?>
+                        <div style="background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 10px; padding: 0.4rem 0.65rem; font-size: 0.78rem; font-weight: 600; margin-bottom: 0.75rem;">
+                            &#9888; Under Maintenance: <?= htmlspecialchars(implode(', ', $card['maint_names'])) ?>
+                        </div>
+                    <?php endif; ?>
+
+                    <!-- Capacity, Air-Cond & Operating Hours -->
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.65rem 1rem; align-items: center; font-size: 0.83rem; color: var(--text-body); margin-bottom: 1.2rem; border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); padding: 0.6rem 0;">
+                        <div><strong>Capacity:</strong> <?= stripos($card['display_name'], 'Badminton') !== false ? '2&ndash;6' : $card['capacity'] ?> pax</div>
+                        <div>&bull;</div>
+                        <div><strong>Air-Cond:</strong> <?= $card['has_aircond'] ? 'Yes' : 'No' ?></div>
+                        <div>&bull;</div>
+                        <div><strong>Hours:</strong> <?= htmlspecialchars($card['operating_hours']) ?></div>
+                    </div>
+                </div>
+
+                <!-- Action Controls -->
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <?php if ($isAdmin): ?>
+                        <a href="manage.php?id=<?= urlencode($card['facility_id']) ?>" class="btn btn-outline-blue" style="flex: 1; padding: 0.5rem 0.75rem; font-size: 0.85rem; font-weight: 600;">
+                            Manage / Edit
+                        </a>
+                    <?php elseif ($isAvailable): ?>
+                        <?php if ($isLoggedIn): ?>
+                            <a href="../../facility_details.php?group=<?= urlencode($card['group_param']) ?>" class="btn btn-primary-blue" style="flex: 1; padding: 0.5rem 0.75rem; font-size: 0.85rem; font-weight: 600;">
+                                Book Now
+                            </a>
+                        <?php else: ?>
+                            <a href="../user/login.php?redirect=<?= urlencode('facility_details.php?group=' . $card['group_param']) ?>" class="btn btn-primary-blue" style="flex: 1; padding: 0.5rem 0.75rem; font-size: 0.85rem; font-weight: 600; text-align: center;">
+                                Book Now
+                            </a>
+                        <?php endif; ?>
+                    <?php else: ?>
+                        <button type="button" disabled class="btn btn-cancel" style="flex: 1; padding: 0.5rem 0.75rem; font-size: 0.85rem; cursor: not-allowed; opacity: 0.6;">
+                            Unavailable
+                        </button>
+                    <?php endif; ?>
+
+                    <a href="../feedback/index.php?facility_id=<?= urlencode($card['facility_id']) ?>" class="btn btn-cancel" style="padding: 0.5rem 0.85rem; font-size: 0.85rem;">
+                        Reviews
+                    </a>
+                </div>
+            </div>
+        <?php endforeach; ?>
+    </div>
+<?php endif; ?>
 
 <?php require_once __DIR__ . '/../../includes/footer.php'; ?>

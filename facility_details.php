@@ -154,7 +154,7 @@ $isSports = ($selectedFacility['Category'] === 'Sports');
         <h1 class="page-title"><?= htmlspecialchars($groupTitle) ?></h1>
         <p class="page-subtitle">
             <?= htmlspecialchars($selectedFacility['Category']) ?> &bull; <?= htmlspecialchars($selectedFacility['LocationBlock']) ?>
-            &bull; <?= htmlspecialchars(t('lbl_capacity')) ?> <?= htmlspecialchars((string)$selectedFacility['Capacity']) ?> <?= htmlspecialchars(t('lbl_pax')) ?>
+            &bull; <?= htmlspecialchars(t('lbl_capacity')) ?> <?= stripos($selectedFacility['FacilityName'], 'Badminton') !== false ? '2&ndash;6' : htmlspecialchars((string)$selectedFacility['Capacity']) ?> <?= htmlspecialchars(t('lbl_pax')) ?>
         </p>
     </div>
     <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
@@ -264,20 +264,23 @@ $isSports = ($selectedFacility['Category'] === 'Sports');
 
                 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 0.45rem;">
                     <?php
+                        $nowTs = time();
+                        $visibleSlotCount = 0;
                         for ($m = 8 * 60; $m <= 21 * 60; $m += 30):
                             $slotTimeStr = sprintf('%02d:%02d:00', intdiv($m, 60), $m % 60);
                             $slotNextStr = sprintf('%02d:%02d:00', intdiv($m + 30, 60), ($m + 30) % 60);
                             $slotVal     = sprintf('%02d:%02d', intdiv($m, 60), $m % 60);
                             $slotLbl     = date('g:i A', strtotime("1970-01-01 {$slotTimeStr}"));
 
-                            // Grey out if in the past (for Today) OR booked on this venue OR booked by this user at another venue
+                            // Hide slots that have already passed today
+                            if ($selectedDate === $todayDate && strtotime("{$selectedDate} {$slotTimeStr}") < $nowTs) {
+                                continue;
+                            }
+                            $visibleSlotCount++;
+
+                            // Grey out only if booked on this venue OR booked by this user at another venue
                             $isBooked = false;
                             $bookedTitle = 'Already booked for this time';
-                            $nowTs = time();
-                            if ($selectedDate === $todayDate && strtotime("{$selectedDate} {$slotTimeStr}") < $nowTs) {
-                                $isBooked = true;
-                                $bookedTitle = 'This time slot has already passed';
-                            }
 
                             $allConflicts = array_merge($bookedSlots, $userBookedSlots);
                             if (!$isBooked) {
@@ -315,6 +318,11 @@ $isSports = ($selectedFacility['Category'] === 'Sports');
                         <?php endif; ?>
                     <?php endfor; ?>
                 </div>
+                <?php if ($visibleSlotCount === 0): ?>
+                    <div style="background: var(--bg-soft); border: 1px solid var(--border-color); border-radius: 10px; padding: 0.8rem 1rem; font-size: 0.85rem; color: var(--text-muted); margin-top: 0.25rem;">
+                        No remaining time slots are available for today. Please select <strong>Tomorrow</strong> or a later date.
+                    </div>
+                <?php endif; ?>
             <?php endif; ?>
         </div>
 
@@ -371,7 +379,7 @@ $isSports = ($selectedFacility['Category'] === 'Sports');
             <h4 style="margin-bottom: 0.5rem;">&#128205; Selected Venue Details</h4>
             <div class="metadata-item"><strong>Venue:</strong> <?= htmlspecialchars($selectedFacility['FacilityName']) ?></div>
             <div class="metadata-item"><strong>Location:</strong> <?= htmlspecialchars($selectedFacility['LocationBlock']) ?></div>
-            <div class="metadata-item"><strong>Capacity:</strong> <?= htmlspecialchars((string)$selectedFacility['Capacity']) ?> pax</div>
+            <div class="metadata-item"><strong>Capacity:</strong> <?= stripos($selectedFacility['FacilityName'], 'Badminton') !== false ? '2&ndash;6' : htmlspecialchars((string)$selectedFacility['Capacity']) ?> pax</div>
             <div class="metadata-item">
                 <strong>Status:</strong>
                 <span class="pill-badge <?= $isSelectedAvailable ? 'pill-low' : 'pill-critical' ?>" style="margin-left: 0.25rem;">

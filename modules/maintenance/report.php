@@ -241,7 +241,7 @@ require_once __DIR__ . '/../../includes/header.php';
 
         <!-- Action Buttons -->
         <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem;">
-            <a href="<?= AuthService::isMaintenanceStaff() ? 'index.php' : '../../index.php' ?>" class="btn btn-cancel">Cancel</a>
+            <a href="<?= AuthService::isMaintenanceStaff() ? 'index.php' : '../../index.php' ?>" onclick="if (window.history.length > 1) { event.preventDefault(); window.history.back(); }" class="btn btn-cancel">Cancel</a>
             <button type="submit" class="btn btn-primary-blue">Submit Defect Ticket</button>
         </div>
     </form>

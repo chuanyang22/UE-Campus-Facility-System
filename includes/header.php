@@ -138,7 +138,7 @@ $isTechnician = $isLoggedIn && ($currentUser['UserRole'] ?? '') === 'Technician'
         <nav class="sidebar-nav">
             <?php if (!$isLoggedIn): ?>
                 <a href="<?= $baseUrl ?>index.php" class="sidebar-link <?= $activeNav === 'facilities' ? 'active' : '' ?>">
-                    <span>&#127970;</span> <?= htmlspecialchars(t('nav_facilities')) ?>
+                    <span>&#127968;</span> <?= htmlspecialchars(t('nav_facilities')) ?>
                 </a>
                 <a href="<?= $baseUrl ?>modules/facility/floor_plan.php" class="sidebar-link <?= $activeNav === 'floor_plan' ? 'active' : '' ?>">
                     <span>&#128506;</span> <?= htmlspecialchars(t('nav_floor_plan')) ?>
@@ -164,7 +164,7 @@ $isTechnician = $isLoggedIn && ($currentUser['UserRole'] ?? '') === 'Technician'
                 </a>
             <?php elseif ($isAdmin): ?>
                 <a href="<?= $baseUrl ?>index.php" class="sidebar-link <?= $activeNav === 'facilities' ? 'active' : '' ?>">
-                    <span>&#127970;</span> <?= htmlspecialchars(t('nav_facilities')) ?>
+                    <span>&#127968;</span> <?= htmlspecialchars(t('nav_facilities')) ?>
                 </a>
                 <a href="<?= $baseUrl ?>modules/facility/floor_plan.php" class="sidebar-link <?= $activeNav === 'floor_plan' ? 'active' : '' ?>">
                     <span>&#128506;</span> <?= htmlspecialchars(t('nav_floor_plan')) ?>
@@ -192,7 +192,7 @@ $isTechnician = $isLoggedIn && ($currentUser['UserRole'] ?? '') === 'Technician'
                 </a>
             <?php else: ?>
                 <a href="<?= $baseUrl ?>index.php" class="sidebar-link <?= $activeNav === 'facilities' ? 'active' : '' ?>">
-                    <span>&#127970;</span> <?= htmlspecialchars(t('nav_facilities')) ?>
+                    <span>&#127968;</span> <?= htmlspecialchars(t('nav_facilities')) ?>
                 </a>
                 <a href="<?= $baseUrl ?>modules/facility/floor_plan.php" class="sidebar-link <?= $activeNav === 'floor_plan' ? 'active' : '' ?>">
                     <span>&#128506;</span> <?= htmlspecialchars(t('nav_floor_plan')) ?>

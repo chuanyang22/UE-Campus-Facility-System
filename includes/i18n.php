@@ -19,7 +19,7 @@ class I18n {
         'en' => [
             // Brand & Nav
             'brand_title' => 'UE Campus Facility Booking System',
-            'nav_facilities' => 'Facilities',
+            'nav_facilities' => 'Home',
             'nav_my_bookings' => 'My Bookings',
             'nav_equipment' => 'Equipment',
             'nav_maintenance' => 'Maintenance',
@@ -27,7 +27,7 @@ class I18n {
             'nav_report_defect' => 'Report Defect',
             'nav_profile' => 'My Profile',
             'nav_users' => 'User Accounts',
-            'nav_facility_dir' => 'Facility Directory',
+            'nav_facility_dir' => 'Facilities',
             'nav_floor_plan' => 'Campus Floor Plan',
             'sidebar_toggle' => 'Show / Hide Menu',
             'theme_toggle' => 'Toggle Light/Dark Theme',
@@ -187,7 +187,7 @@ class I18n {
         'zh' => [
             // Brand & Nav
             'brand_title' => 'UE 校园设施预订系统',
-            'nav_facilities' => '设施列表',
+            'nav_facilities' => '首页',
             'nav_my_bookings' => '我的预订',
             'nav_equipment' => '器材管理',
             'nav_maintenance' => '维修管理',
@@ -195,7 +195,7 @@ class I18n {
             'nav_report_defect' => '设施报修',
             'nav_profile' => '个人资料',
             'nav_users' => '用户管理',
-            'nav_facility_dir' => '设施目录',
+            'nav_facility_dir' => '设施列表',
             'nav_floor_plan' => '校园平面图',
             'sidebar_toggle' => '显示 / 隐藏菜单',
             'theme_toggle' => '切换浅色/深色主题',
@@ -355,7 +355,7 @@ class I18n {
         'ms' => [
             // Brand & Nav
             'brand_title' => 'Sistem Tempahan Fasiliti Kampus UE',
-            'nav_facilities' => 'Fasiliti',
+            'nav_facilities' => 'Laman Utama',
             'nav_my_bookings' => 'Tempahan Saya',
             'nav_equipment' => 'Peralatan',
             'nav_maintenance' => 'Penyelenggaraan',
@@ -363,7 +363,7 @@ class I18n {
             'nav_report_defect' => 'Lapor Kerosakan',
             'nav_profile' => 'Profil Saya',
             'nav_users' => 'Akaun Pengguna',
-            'nav_facility_dir' => 'Direktori Kemudahan',
+            'nav_facility_dir' => 'Fasiliti',
             'nav_floor_plan' => 'Pelan Lantai Kampus',
             'sidebar_toggle' => 'Tunjuk / Sembunyi Menu',
             'theme_toggle' => 'Tukar Tema Cerah/Gelap',

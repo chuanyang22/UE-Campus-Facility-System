@@ -102,7 +102,7 @@ CREATE TABLE `facility` (
 INSERT INTO `facility` (`FacilityID`, `FacilityName`, `Category`, `LocationBlock`, `Capacity`, `AvailabilityStatus`) VALUES
 ('FAC-01', 'Library Discussion Room 1', 'Academic', 'Library Block A, Level 2', 6, 'Available'),
 ('FAC-02', 'Library Discussion Room 2', 'Academic', 'Library Block A, Level 2', 8, 'Available'),
-('FAC-03', 'Badminton Court 1', 'Sports', 'Sports Complex Hall 1', 4, 'Available'),
+('FAC-03', 'Badminton Court 1', 'Sports', 'Sports Complex Hall 1', 6, 'Available'),
 ('FAC-04', 'Badminton Court 2', 'Sports', 'Sports Complex Hall 1', 4, 'Under Maintenance'),
 ('FAC-05', 'Futsal Court A', 'Sports', 'Outdoor Sports Zone', 10, 'Available');
 
