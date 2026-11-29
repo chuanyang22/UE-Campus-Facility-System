@@ -441,7 +441,6 @@ class BookingService {
     }
 
     /**
-<<<<<<< HEAD
      * Admin: Toggle a facility's availability between 'Available' and 'Under Maintenance'
      */
     public function toggleFacilityAvailability(string $facilityId): array {
@@ -459,7 +458,10 @@ class BookingService {
         return [
             'success' => true,
             'message' => "{$fac['FacilityName']} status updated to '{$newStatus}'.",
-=======
+        ];
+    }
+
+    /**
      * Module 3 / UF: Check if a requested facility time slot conflicts with an existing active booking
      */
     public function detectTimeConflict(
@@ -606,12 +608,10 @@ class BookingService {
             'target_venue'       => $targetVenue,
             'nearest_slots'      => $nearestSlots,
             'alternative_venues' => $altVenues,
->>>>>>> bdc6b9a47fbc71591881709ec34261549cbd0d99
         ];
     }
 
     /**
-<<<<<<< HEAD
      * Get booked time ranges for a specific facility and date (for slot availability grid)
      */
     public function getBookedSlotsForFacilityDate(string $facilityId, string $date): array {
@@ -684,7 +684,10 @@ class BookingService {
             ];
         } catch (PDOException $e) {
             return ['success' => false, 'message' => 'Database error adding facility: ' . $e->getMessage()];
-=======
+        }
+    }
+
+    /**
      * Process 3.1: Create Facility Booking with Full Form Validation
      */
     public function createBookingWithValidation(array $data): array {
@@ -861,12 +864,10 @@ class BookingService {
                     'message'  => 'Database error creating booking: ' . $e2->getMessage(),
                 ];
             }
->>>>>>> bdc6b9a47fbc71591881709ec34261549cbd0d99
         }
     }
 
     /**
-<<<<<<< HEAD
      * Admin: Delete an existing campus facility
      */
     public function deleteFacility(string $facilityId): array {
@@ -883,7 +884,10 @@ class BookingService {
             return ['success' => true, 'message' => "Facility '{$name}' ({$facilityId}) deleted successfully."];
         } catch (PDOException $e) {
             return ['success' => false, 'message' => "Cannot delete '{$name}' ({$facilityId}) because it has existing booking or maintenance records."];
-=======
+        }
+    }
+
+    /**
      * Process 3.4: Cancel Facility Booking & Release Equipment Holds
      */
     public function cancelBooking(string $bookingId, string $userId, bool $isAdmin = false): array {
@@ -934,13 +938,10 @@ class BookingService {
                 $this->db->rollBack();
             }
             return ['success' => false, 'message' => 'Error cancelling booking: ' . $e->getMessage()];
->>>>>>> bdc6b9a47fbc71591881709ec34261549cbd0d99
         }
     }
 
     /**
-<<<<<<< HEAD
-=======
      * Process 3.2: Retrieve bookings with rich filters (search, status, date, role)
      */
     public function getFilteredBookings(array $filters = [], ?string $userId = null): array {
@@ -1004,7 +1005,6 @@ class BookingService {
     }
 
     /**
->>>>>>> bdc6b9a47fbc71591881709ec34261549cbd0d99
      * Generate inline SVG QR Code placeholder representation
      */
     public static function generateSvgQrCode(string $data, int $size = 180): string {

@@ -234,7 +234,6 @@ assertTest('UF CheckInTime audit timestamp logged', !empty($checkedInRow['CheckI
 $dupQr = $bookingService->processQrCheckIn($qrTestId);
 assertTest('UF Duplicate QR Check-in caught idempotently', $dupQr['already'] === true);
 
-<<<<<<< HEAD
 // 3. Test 15-Minute No-Show Auto-Release Engine & 3-Strike 3-Day Penalty
 $prevUserState = $db->query("SELECT BookingBanUntil, StrikeResetAt FROM user WHERE UserID = 'A240112'")->fetch();
 $db->exec("UPDATE user SET BookingBanUntil = NULL, StrikeResetAt = NULL WHERE UserID = 'A240112'");
@@ -244,22 +243,6 @@ $insOvd = $db->prepare("INSERT INTO booking (BookingID, UserID, FacilityID, Book
 foreach ($overdueIds as $oid) {
     $insOvd->execute([$oid]);
 }
-=======
-// 3. Test 15-Minute No-Show Auto-Release Engine & 3-Strike Penalty
-$prevBanStmt = $db->query("SELECT BookingBanUntil FROM user WHERE UserID = 'A240112'");
-$prevBan = $prevBanStmt->fetchColumn();
-$prevResetStmt = $db->query("SELECT StrikeResetAt FROM user WHERE UserID = 'A240112'");
-$prevReset = $prevResetStmt->fetchColumn();
-
-// Clean penalty state for test
-$db->exec("UPDATE user SET BookingBanUntil = NULL, StrikeResetAt = NULL WHERE UserID = 'A240112'");
-
-$overdueTestId = 'BK-OVD9';
-$db->exec("DELETE FROM booking WHERE BookingID IN ('{$overdueTestId}', 'BK-NS1', 'BK-NS2')");
-$db->exec("INSERT INTO booking (BookingID, UserID, FacilityID, BookingDate, StartTime, EndTime, Purpose, BookingStatus) VALUES ('BK-NS1', 'A240112', 'FAC-01', CURDATE(), '08:00:00', '09:00:00', 'Prior NoShow 1', 'No-Show'), ('BK-NS2', 'A240112', 'FAC-02', CURDATE(), '09:00:00', '10:00:00', 'Prior NoShow 2', 'No-Show')");
-$db->prepare("INSERT INTO booking (BookingID, UserID, FacilityID, BookingDate, StartTime, EndTime, Purpose, BookingStatus, CheckInTime) VALUES (?, 'A240112', 'FAC-05', CURDATE(), SUBTIME(CURTIME(), '00:25:00'), ADDTIME(CURTIME(), '01:00:00'), 'Overdue Test', 'Confirmed', NULL)")
-   ->execute([$overdueTestId]);
->>>>>>> bdc6b9a47fbc71591881709ec34261549cbd0d99
 
 $autoReleaseRes = $bookingService->runNoShowAutoRelease();
 assertTest('UF 15-Min Auto-Release Engine execution', $autoReleaseRes['success'] === true);
@@ -268,7 +251,6 @@ assertTest('UF Overdue booking auto-released as No-Show', in_array('BK-OVD9', $a
 $overdueRow = $bookingService->getBookingById('BK-OVD9');
 assertTest('UF DB verification: Status is No-Show', $overdueRow['BookingStatus'] === 'No-Show');
 
-<<<<<<< HEAD
 $penaltyStatus = $bookingService->getUserPenaltyStatus('A240112');
 assertTest('UF 3-Strike No-Show triggers 3-day BookingBanUntil', $penaltyStatus['no_show_count'] >= 3 && $penaltyStatus['is_banned'] === true);
 
@@ -276,14 +258,6 @@ assertTest('UF 3-Strike No-Show triggers 3-day BookingBanUntil', $penaltyStatus[
 $db->exec("DELETE FROM booking WHERE BookingID IN ('{$qrTestId}', 'BK-OVD9', 'BK-OVD9B', 'BK-OVD9C')");
 $db->prepare("UPDATE user SET BookingBanUntil = ?, StrikeResetAt = ? WHERE UserID = 'A240112'")
    ->execute([$prevUserState['BookingBanUntil'] ?? null, $prevUserState['StrikeResetAt'] ?? null]);
-=======
-// 4. Test 3-Strike No-Show 3-Day Booking Penalty
-$penaltyStatus = $bookingService->getUserPenaltyStatus('A240112');
-assertTest('UF 3-Strike No-Show triggers 3-day BookingBanUntil', $penaltyStatus['no_show_count'] >= 3 && $penaltyStatus['is_banned'] === true);
-
-// Cleanup (restore original ban state)
-$bookingService->clearUserPenalty('A240112');
-$db->exec("DELETE FROM booking WHERE BookingID IN ('{$qrTestId}', '{$overdueTestId}', 'BK-NS1', 'BK-NS2')");
 
 // -----------------------------------------------------------------
 // 11. SHIVENDRA - MODULE 3: Booking Validation & Creation (3.1)
@@ -296,12 +270,12 @@ $db->exec("DELETE FROM booking WHERE Purpose LIKE 'AMCS2194 Test%' OR Purpose LI
 
 // Test capacity rejection
 $overCapBooking = [
-    'FacilityID'  => 'FAC-01', // Library Room 1, Capacity 6
+    'FacilityID'  => 'FAC-03', // Badminton Court 1, Capacity 4
     'UserID'      => 'A240112',
     'BookingDate' => date('Y-m-d', strtotime('+1 day')),
     'StartTime'   => '14:00',
     'EndTime'     => '16:00',
-    'PartySize'   => 12, // Exceeds 6
+    'PartySize'   => 12, // Exceeds 4
     'Purpose'     => 'Study session',
 ];
 $capRes = $bookingService->createBookingWithValidation($overCapBooking);
@@ -309,7 +283,7 @@ assertTest('3.1 Party Size Exceeding Capacity Rejected', $capRes['success'] === 
 
 // Test past date rejection
 $pastBooking = [
-    'FacilityID'  => 'FAC-01',
+    'FacilityID'  => 'FAC-03',
     'UserID'      => 'A240112',
     'BookingDate' => '2020-01-01',
     'StartTime'   => '10:00',
@@ -423,7 +397,6 @@ assertTest('3.4 Booking Status Updated to Cancelled in DB', $cancelledRow['Booki
 // Cleanup
 $db->exec("DELETE FROM equipment WHERE BookingID IN (SELECT BookingID FROM booking WHERE Purpose LIKE 'AMCS2194 Test%' OR Purpose LIKE 'Conflicting match%')");
 $db->exec("DELETE FROM booking WHERE BookingID = '{$testShivBookingId}' OR Purpose LIKE 'AMCS2194 Test%' OR Purpose LIKE 'Conflicting match%'");
->>>>>>> bdc6b9a47fbc71591881709ec34261549cbd0d99
 
 echo "\n========================================================\n";
 echo "TEST RESULTS: {$passed} PASSED, {$failed} FAILED\n";

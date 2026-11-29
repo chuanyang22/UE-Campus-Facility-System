@@ -71,15 +71,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'quick_book') {
-<<<<<<< HEAD
+        AuthService::requireLogin('index.php#facility-directory');
         if ($isAdmin) {
             AuthService::setFlash('danger', 'Administrators manage facilities and do not make bookings.');
             header('Location: index.php#facility-directory');
             exit;
         }
-=======
-        AuthService::requireLogin('index.php#facility-directory');
->>>>>>> bdc6b9a47fbc71591881709ec34261549cbd0d99
         $facId = trim((string)($_POST['facility_id'] ?? ''));
         $bDate = trim((string)($_POST['booking_date'] ?? date('Y-m-d')));
         $sTime = trim((string)($_POST['start_time'] ?? date('H:i'))) . ':00';
@@ -169,7 +166,6 @@ require_once __DIR__ . '/includes/header.php';
         <div class="hero-quick-actions">
             <div style="font-size: 0.8rem; color: #64748b; text-transform: uppercase; font-weight: 700; margin-bottom: 0.6rem;"><?= htmlspecialchars(t('quick_actions')) ?></div>
             <div style="display: flex; flex-direction: column; gap: 0.55rem;">
-<<<<<<< HEAD
                 <?php if ($isAdmin): ?>
                     <a href="modules/maintenance/index.php" class="btn btn-primary-blue" style="font-size: 0.88rem; text-align: left; padding: 0.55rem 0.9rem;">
                         <?= htmlspecialchars(t('srv_ticket_log')) ?> &rarr;
@@ -180,22 +176,13 @@ require_once __DIR__ . '/includes/header.php';
                     <a href="modules/maintenance/report.php" class="btn btn-cancel" style="font-size: 0.85rem; text-align: left; padding: 0.5rem 0.9rem;">
                         <?= htmlspecialchars(t('btn_report_defect')) ?>
                     </a>
-                <?php else: ?>
-=======
-                <?php if ($isLoggedIn): ?>
->>>>>>> bdc6b9a47fbc71591881709ec34261549cbd0d99
+                <?php elseif ($isLoggedIn): ?>
                     <a href="modules/maintenance/report.php" class="btn btn-primary-blue" style="font-size: 0.88rem; text-align: left; padding: 0.55rem 0.9rem;">
                         <?= htmlspecialchars(t('btn_report_defect')) ?>
                     </a>
                     <a href="modules/feedback/completed.php" class="btn btn-outline-blue" style="font-size: 0.88rem; text-align: left; padding: 0.55rem 0.9rem;">
                         <?= htmlspecialchars(t('btn_rate_completed')) ?>
                     </a>
-<<<<<<< HEAD
-                    <a href="modules/feedback/index.php" class="btn btn-cancel" style="font-size: 0.85rem; text-align: left; padding: 0.5rem 0.9rem;">
-                        <?= htmlspecialchars(t('btn_view_reviews')) ?>
-                    </a>
-                <?php endif; ?>
-=======
                 <?php else: ?>
                     <a href="modules/user/login.php" class="btn btn-primary-blue" style="font-size: 0.88rem; text-align: left; padding: 0.55rem 0.9rem;">
                         Sign In / Register to Book &rarr;
@@ -204,7 +191,6 @@ require_once __DIR__ . '/includes/header.php';
                 <a href="modules/feedback/index.php" class="btn btn-cancel" style="font-size: 0.85rem; text-align: left; padding: 0.5rem 0.9rem;">
                     <?= htmlspecialchars(t('btn_view_reviews')) ?>
                 </a>
->>>>>>> bdc6b9a47fbc71591881709ec34261549cbd0d99
             </div>
         </div>
     </div>
@@ -589,21 +575,15 @@ require_once __DIR__ . '/includes/header.php';
                             &#9940; <?= htmlspecialchars(t('ban_btn_disabled')) ?>
                         </button>
                     <?php elseif ($isAvailable): ?>
-<<<<<<< HEAD
-                        <a href="facility_details.php?group=<?= urlencode($card['group_param']) ?>" class="btn btn-primary-blue" style="flex: 1; padding: 0.5rem 0.75rem; font-size: 0.85rem; font-weight: 600;">
-                            <?= htmlspecialchars(t('btn_quick_book')) ?>
-                        </a>
-=======
                         <?php if ($isLoggedIn): ?>
-                            <button type="button" onclick="openQuickBookModal('<?= htmlspecialchars($f['FacilityID'], ENT_QUOTES) ?>', '<?= htmlspecialchars($f['FacilityName'], ENT_QUOTES) ?>')" class="btn btn-primary-blue" style="flex: 1; padding: 0.5rem 0.75rem; font-size: 0.85rem; font-weight: 600;">
+                            <a href="facility_details.php?group=<?= urlencode($card['group_param']) ?>" class="btn btn-primary-blue" style="flex: 1; padding: 0.5rem 0.75rem; font-size: 0.85rem; font-weight: 600;">
                                 <?= htmlspecialchars(t('btn_quick_book')) ?>
-                            </button>
+                            </a>
                         <?php else: ?>
-                            <a href="modules/user/login.php?redirect=<?= urlencode('index.php?book_facility=' . $f['FacilityID'] . '#facility-directory') ?>" class="btn btn-primary-blue" style="flex: 1; padding: 0.5rem 0.75rem; font-size: 0.85rem; font-weight: 600; text-align: center;">
+                            <a href="modules/user/login.php?redirect=<?= urlencode('facility_details.php?group=' . $card['group_param']) ?>" class="btn btn-primary-blue" style="flex: 1; padding: 0.5rem 0.75rem; font-size: 0.85rem; font-weight: 600; text-align: center;">
                                 <?= htmlspecialchars(t('btn_quick_book')) ?>
                             </a>
                         <?php endif; ?>
->>>>>>> bdc6b9a47fbc71591881709ec34261549cbd0d99
                     <?php else: ?>
                         <button type="button" disabled class="btn btn-cancel" style="flex: 1; padding: 0.5rem 0.75rem; font-size: 0.85rem; cursor: not-allowed; opacity: 0.6;">
                             <?= htmlspecialchars(t('btn_locked_maint')) ?>
