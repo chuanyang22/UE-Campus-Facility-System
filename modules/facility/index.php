@@ -17,6 +17,16 @@ $facilityService = new FacilityService();
 $isLoggedIn      = AuthService::isLoggedIn();
 $isAdmin         = AuthService::isAdmin();
 
+// Allow Admins to pick a venue on behalf of a selected user (?for_user_id=...)
+$forUser = null;
+$requestedForUserId = trim((string)($_GET['for_user_id'] ?? ''));
+if ($isAdmin && $requestedForUserId !== '') {
+    $uStmt = getDB()->prepare('SELECT UserID, FullName FROM user WHERE UserID = ? LIMIT 1');
+    $uStmt->execute([$requestedForUserId]);
+    $forUser = $uStmt->fetch() ?: null;
+}
+$forUserQuery = $forUser ? '&for_user_id=' . urlencode($forUser['UserID']) : '';
+
 $filters = [
     'search'       => $_GET['search'] ?? '',
     'category'     => $_GET['category'] ?? '',
@@ -38,13 +48,25 @@ require_once __DIR__ . '/../../includes/header.php';
     </div>
     <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
         <a href="floor_plan.php" class="btn btn-outline-blue">&#128506; Interactive Floor Plan</a>
-        <?php if ($isAdmin): ?>
+        <?php if ($isAdmin && !$forUser): ?>
             <a href="manage.php?mode=create" class="btn btn-primary-blue">+ Add New Facility</a>
         <?php endif; ?>
     </div>
 </div>
 
-<?php if ($isAdmin): ?>
+<?php if ($forUser): ?>
+    <div style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; border-radius: 10px; padding: 0.9rem 1.2rem; margin-bottom: 1.25rem; font-size: 0.92rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+        <div>
+            <strong>Admin Assisted Booking:</strong> Select a venue below to book on behalf of
+            <strong><?= htmlspecialchars($forUser['FullName']) ?> (<?= htmlspecialchars($forUser['UserID']) ?>)</strong>.
+        </div>
+        <a href="../booking/index.php?user_id=<?= urlencode($forUser['UserID']) ?>" class="btn btn-outline-blue" style="padding: 0.35rem 0.75rem; font-size: 0.82rem; background: #fff;">
+            ← Back to User Bookings
+        </a>
+    </div>
+<?php endif; ?>
+
+<?php if ($isAdmin && !$forUser): ?>
     <!-- 4 Stat Metric Counters (Admin Only) -->
     <div class="stat-row-4">
         <div class="stat-box">
@@ -202,13 +224,13 @@ require_once __DIR__ . '/../../includes/header.php';
 
                 <!-- Action Controls -->
                 <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                    <?php if ($isAdmin): ?>
+                    <?php if ($isAdmin && !$forUser): ?>
                         <a href="manage.php?id=<?= urlencode($card['facility_id']) ?>" class="btn btn-outline-blue" style="flex: 1; padding: 0.5rem 0.75rem; font-size: 0.85rem; font-weight: 600;">
                             Manage / Edit
                         </a>
                     <?php elseif ($isAvailable): ?>
                         <?php if ($isLoggedIn): ?>
-                            <a href="../../facility_details.php?group=<?= urlencode($card['group_param']) ?>" class="btn btn-primary-blue" style="flex: 1; padding: 0.5rem 0.75rem; font-size: 0.85rem; font-weight: 600;">
+                            <a href="../../facility_details.php?group=<?= urlencode($card['group_param']) ?><?= htmlspecialchars($forUserQuery) ?>" class="btn btn-primary-blue" style="flex: 1; padding: 0.5rem 0.75rem; font-size: 0.85rem; font-weight: 600;">
                                 Book Now
                             </a>
                         <?php else: ?>

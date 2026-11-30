@@ -32,10 +32,25 @@ $filters = [
     'category' => trim((string)($_GET['category'] ?? 'ALL')),
 ];
 
-// Admins can see all bookings; Students see their own
-$targetUserId = $isAdmin && isset($_GET['view_all']) && $_GET['view_all'] === '1' ? null : $currentUser['UserID'];
+// Admins can inspect a specific user (?user_id=...) or all bookings (?view_all=1); Students see their own
+$managedUser = null;
+$requestedUserId = trim((string)($_GET['user_id'] ?? ''));
+if ($isAdmin && $requestedUserId !== '') {
+    $uStmt = getDB()->prepare('SELECT UserID, FullName FROM user WHERE UserID = ? LIMIT 1');
+    $uStmt->execute([$requestedUserId]);
+    $managedUser = $uStmt->fetch() ?: null;
+}
+
+if ($managedUser) {
+    $targetUserId = $managedUser['UserID'];
+} elseif ($isAdmin && isset($_GET['view_all']) && $_GET['view_all'] === '1') {
+    $targetUserId = null;
+} else {
+    $targetUserId = $currentUser['UserID'];
+}
+
 $bookings     = $bookingService->getFilteredBookings($filters, $targetUserId);
-$penaltyInfo  = $bookingService->getUserPenaltyStatus($currentUser['UserID']);
+$penaltyInfo  = $bookingService->getUserPenaltyStatus($targetUserId ?? $currentUser['UserID']);
 
 // Calculate summary stats
 $todayDate     = date('Y-m-d');
@@ -71,7 +86,11 @@ require_once __DIR__ . '/../../includes/header.php';
 <!-- Header with Action Buttons -->
 <div class="page-header-row">
     <div>
-        <h1 class="page-title"><?= htmlspecialchars(t('nav_my_bookings')) ?></h1>
+        <?php if ($managedUser): ?>
+            <h1 class="page-title">Bookings &mdash; <?= htmlspecialchars($managedUser['FullName']) ?> (<?= htmlspecialchars($managedUser['UserID']) ?>)</h1>
+        <?php else: ?>
+            <h1 class="page-title"><?= htmlspecialchars(t('nav_my_bookings')) ?></h1>
+        <?php endif; ?>
     </div>
     <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
         <?php if ($penaltyInfo['is_banned']): ?>
@@ -79,16 +98,22 @@ require_once __DIR__ . '/../../includes/header.php';
                 ⚠️ Booking Suspended (3-Day Penalty)
             </span>
         <?php else: ?>
-            <a href="create.php" class="btn btn-primary-blue" style="height: 40px; padding: 0 1.2rem; font-size: 0.9rem; border-radius: 8px; font-weight: 600; box-sizing: border-box;">
-                + Book Facility
+            <a href="../facility/index.php<?= $managedUser ? '?for_user_id=' . urlencode($managedUser['UserID']) : '' ?>" class="btn btn-primary-blue" style="height: 40px; padding: 0 1.2rem; font-size: 0.9rem; border-radius: 8px; font-weight: 600; box-sizing: border-box;">
+                <?= $managedUser ? '+ Book for ' . htmlspecialchars($managedUser['UserID']) : '+ Book Facility' ?>
             </a>
         <?php endif; ?>
         <a href="../equipment/index.php" class="btn btn-outline-blue" style="height: 40px; padding: 0 1.2rem; font-size: 0.9rem; border-radius: 8px; font-weight: 600; gap: 0.4rem; box-sizing: border-box;">
             📦 Equipment
         </a>
-        <a href="../../index.php" class="btn btn-cancel" style="height: 40px; padding: 0 1.2rem; font-size: 0.9rem; border-radius: 8px; font-weight: 600; box-sizing: border-box;">
-            ← Home
-        </a>
+        <?php if ($managedUser): ?>
+            <a href="../user/index.php" class="btn btn-cancel" style="height: 40px; padding: 0 1.2rem; font-size: 0.9rem; border-radius: 8px; font-weight: 600; box-sizing: border-box;">
+                ← User Accounts
+            </a>
+        <?php else: ?>
+            <a href="../../index.php" class="btn btn-cancel" style="height: 40px; padding: 0 1.2rem; font-size: 0.9rem; border-radius: 8px; font-weight: 600; box-sizing: border-box;">
+                ← Home
+            </a>
+        <?php endif; ?>
     </div>
 </div>
 

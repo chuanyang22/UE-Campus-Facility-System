@@ -254,6 +254,16 @@ require_once __DIR__ . '/../../includes/header.php';
                     <div><span style="color: var(--text-muted);">Completed Sessions:</span> <strong><?= $summary['completed_bookings'] ?></strong></div>
                     <div><span style="color: var(--text-muted);">No-Show Strikes:</span> <strong><?= $summary['no_show_count'] ?> / 3</strong></div>
                 </div>
+                <?php if ($user['UserRole'] !== 'Admin'): ?>
+                    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid var(--border-color);">
+                        <a href="../booking/index.php?user_id=<?= urlencode($user['UserID']) ?>" class="btn btn-outline-blue" style="flex: 1; font-size: 0.84rem; padding: 0.45rem 0.75rem; text-align: center;">
+                            View Bookings
+                        </a>
+                        <a href="../facility/index.php?for_user_id=<?= urlencode($user['UserID']) ?>" class="btn btn-primary-blue" style="flex: 1; font-size: 0.84rem; padding: 0.45rem 0.75rem; text-align: center;">
+                            + Book for User
+                        </a>
+                    </div>
+                <?php endif; ?>
             </div>
 
             <div class="ui-card" style="margin-bottom: 0; border-color: #fecaca; background-color: #fef2f2;">

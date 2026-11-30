@@ -102,7 +102,7 @@ require_once __DIR__ . '/../../includes/header.php';
                     <th>Phone No</th>
                     <th>Role</th>
                     <th>Account Status</th>
-                    <th style="white-space: nowrap; width: 140px;">Action</th>
+                    <th style="white-space: nowrap; width: 220px;">Action</th>
                 </tr>
             </thead>
             <tbody>
@@ -135,9 +135,16 @@ require_once __DIR__ . '/../../includes/header.php';
                             <td><span class="pill-badge <?= $roleBadge ?>"><?= htmlspecialchars($u['UserRole']) ?></span></td>
                             <td><span class="pill-badge <?= $statusBadge ?>"><?= htmlspecialchars($u['AccountStatus']) ?></span></td>
                             <td>
-                                <a href="manage.php?id=<?= urlencode($u['UserID']) ?>" class="btn btn-outline-blue" style="padding: 0.35rem 0.75rem; font-size: 0.82rem;">
-                                    Manage / Edit
-                                </a>
+                                <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+                                    <a href="manage.php?id=<?= urlencode($u['UserID']) ?>" class="btn btn-outline-blue" style="padding: 0.35rem 0.75rem; font-size: 0.82rem;">
+                                        Manage / Edit
+                                    </a>
+                                    <?php if ($u['UserRole'] !== 'Admin'): ?>
+                                        <a href="../booking/index.php?user_id=<?= urlencode($u['UserID']) ?>" class="btn btn-primary-blue" style="padding: 0.35rem 0.75rem; font-size: 0.82rem;">
+                                            Bookings
+                                        </a>
+                                    <?php endif; ?>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>

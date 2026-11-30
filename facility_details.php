@@ -18,9 +18,20 @@ if (AuthService::isTechnician()) {
     exit;
 }
 
+// Allow Admins to book on behalf of a selected user (?for_user_id=...)
+$forUser = null;
+$requestedForUserId = trim((string)($_REQUEST['for_user_id'] ?? ''));
+if ($isAdmin && $requestedForUserId !== '') {
+    $uStmt = getDB()->prepare('SELECT UserID, FullName FROM user WHERE UserID = ? LIMIT 1');
+    $uStmt->execute([$requestedForUserId]);
+    $forUser = $uStmt->fetch() ?: null;
+}
+$forUserQuery  = $forUser ? '&for_user_id=' . urlencode($forUser['UserID']) : '';
+$bookingUserId = $forUser ? $forUser['UserID'] : $currentUser['UserID'];
+
 // Handle booking submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'quick_book') {
-    if ($isAdmin) {
+    if ($isAdmin && !$forUser) {
         AuthService::setFlash('danger', 'Administrators manage facilities and do not make bookings.');
         header('Location: index.php#facility-directory');
         exit;
@@ -31,16 +42,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'quick
     $sTime = trim((string)($_POST['start_time'] ?? '08:00')) . ':00';
     $eTime = trim((string)($_POST['end_time'] ?? '09:00')) . ':00';
 
-    $res = $bookingService->createQuickBooking($currentUser['UserID'], $facId, $bDate, $sTime, $eTime, 'Campus Facility Session');
+    $res = $bookingService->createQuickBooking($bookingUserId, $facId, $bDate, $sTime, $eTime, 'Campus Facility Session');
     AuthService::setFlash($res['success'] ? 'success' : 'danger', $res['message']);
 
     if ($res['success']) {
-        header('Location: index.php#my-reservations');
+        if ($forUser) {
+            header('Location: modules/booking/index.php?user_id=' . urlencode($forUser['UserID']));
+        } else {
+            header('Location: modules/booking/index.php');
+        }
         exit;
     }
 
     $redirectGroup = trim((string)($_POST['group_name'] ?? ''));
-    header('Location: facility_details.php?group=' . urlencode($redirectGroup) . '&facility_id=' . urlencode($facId) . '&date=' . urlencode($bDate));
+    header('Location: facility_details.php?group=' . urlencode($redirectGroup) . '&facility_id=' . urlencode($facId) . '&date=' . urlencode($bDate) . $forUserQuery);
     exit;
 }
 
@@ -125,8 +140,8 @@ if ($selectedDate < $todayDate || $selectedDate > $maxDate) {
 }
 
 $bookedSlots     = $bookingService->getBookedSlotsForFacilityDate($selectedFacility['FacilityID'], $selectedDate);
-$userBookedSlots = $isAdmin ? [] : $bookingService->getUserBookedSlotsForDate($currentUser['UserID'], $selectedDate);
-$penaltyStatus   = $bookingService->getUserPenaltyStatus($currentUser['UserID']);
+$userBookedSlots = ($isAdmin && !$forUser) ? [] : $bookingService->getUserBookedSlotsForDate($bookingUserId, $selectedDate);
+$penaltyStatus   = $bookingService->getUserPenaltyStatus($bookingUserId);
 
 // Aggregate reviews across all units in this group
 $totalReviews = 0;
@@ -204,7 +219,7 @@ $isSports = ($selectedFacility['Category'] === 'Sports');
                         $isCurrent = ($u['FacilityID'] === $selectedFacility['FacilityID']);
                         $uAvail = ($u['AvailabilityStatus'] === 'Available');
                     ?>
-                        <a href="facility_details.php?group=<?= urlencode($groupTitle) ?>&amp;facility_id=<?= urlencode($u['FacilityID']) ?>&amp;date=<?= urlencode($selectedDate) ?>"
+                        <a href="facility_details.php?group=<?= urlencode($groupTitle) ?>&amp;facility_id=<?= urlencode($u['FacilityID']) ?>&amp;date=<?= urlencode($selectedDate) ?><?= htmlspecialchars($forUserQuery) ?>"
                            class="btn <?= $isCurrent ? 'btn-primary-blue' : 'btn-cancel' ?>"
                            style="padding: 0.75rem 0.9rem; display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 0.2rem; border: 1.5px solid <?= $isCurrent ? 'var(--primary-blue)' : (!$uAvail ? '#fca5a5' : 'var(--border-color)') ?>; <?= !$uAvail && !$isCurrent ? 'opacity: 0.8;' : '' ?>">
                             <span style="font-weight: 700; font-size: 0.92rem;"><?= htmlspecialchars($u['FacilityName']) ?></span>
@@ -234,7 +249,7 @@ $isSports = ($selectedFacility['Category'] === 'Sports');
                         $dDisp = date('d M', strtotime("+{$dc['offset']} days"));
                         $isDateSelected = ($selectedDate === $dVal);
                 ?>
-                    <a href="facility_details.php?group=<?= urlencode($groupTitle) ?>&amp;facility_id=<?= urlencode($selectedFacility['FacilityID']) ?>&amp;date=<?= urlencode($dVal) ?>"
+                    <a href="facility_details.php?group=<?= urlencode($groupTitle) ?>&amp;facility_id=<?= urlencode($selectedFacility['FacilityID']) ?>&amp;date=<?= urlencode($dVal) ?><?= htmlspecialchars($forUserQuery) ?>"
                        class="btn <?= $isDateSelected ? 'btn-primary-blue' : 'btn-cancel' ?>"
                        style="padding: 0.6rem 0.5rem; display: flex; flex-direction: column; align-items: center; line-height: 1.25;">
                         <span style="font-weight: 700; font-size: 0.88rem;"><?= htmlspecialchars($dc['tag']) ?></span>
@@ -326,13 +341,22 @@ $isSports = ($selectedFacility['Category'] === 'Sports');
             <?php endif; ?>
         </div>
 
-        <!-- Confirm Booking Form (Students/Users Only) -->
-        <?php if (!$isAdmin && $isSelectedAvailable): ?>
+        <!-- Confirm Booking Form (Users, or Admin Assisting a User) -->
+        <?php if ((!$isAdmin || $forUser) && $isSelectedAvailable): ?>
+            <?php if ($forUser): ?>
+                <div style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; border-radius: 10px; padding: 0.75rem 1rem; margin-bottom: 1rem; font-size: 0.88rem;">
+                    <strong>Admin Assisted Booking:</strong> Booking on behalf of
+                    <strong><?= htmlspecialchars($forUser['FullName']) ?> (<?= htmlspecialchars($forUser['UserID']) ?>)</strong>.
+                </div>
+            <?php endif; ?>
             <form method="POST" action="facility_details.php" style="border-top: 1px solid var(--border-color); padding-top: 1.15rem;">
                 <input type="hidden" name="action" value="quick_book">
                 <input type="hidden" name="facility_id" value="<?= htmlspecialchars($selectedFacility['FacilityID']) ?>">
                 <input type="hidden" name="booking_date" value="<?= htmlspecialchars($selectedDate) ?>">
                 <input type="hidden" name="group_name" value="<?= htmlspecialchars($groupTitle) ?>">
+                <?php if ($forUser): ?>
+                    <input type="hidden" name="for_user_id" value="<?= htmlspecialchars($forUser['UserID']) ?>">
+                <?php endif; ?>
                 <input type="hidden" name="start_time" id="fdStartHidden" value="">
                 <input type="hidden" name="end_time" id="fdEndHidden" value="">
 

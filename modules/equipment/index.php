@@ -117,13 +117,13 @@ require_once __DIR__ . '/../../includes/header.php';
         <p class="page-subtitle">Request, monitor and inspect complimentary sports gear and AV equipment reserved for campus facilities.</p>
     </div>
     <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
-        <a href="borrow.php" class="btn btn-primary-blue" style="font-weight: 600;">
+        <a href="borrow.php" class="btn btn-primary-blue" style="height: 40px; padding: 0 1.2rem; font-size: 0.9rem; border-radius: 8px; font-weight: 600; box-sizing: border-box;">
             + Request Equipment
         </a>
-        <a href="../booking/index.php" class="btn btn-outline-blue" style="font-weight: 500;">
+        <a href="../booking/index.php" class="btn btn-outline-blue" style="height: 40px; padding: 0 1.2rem; font-size: 0.9rem; border-radius: 8px; font-weight: 600; gap: 0.4rem; box-sizing: border-box;">
             📅 Facility Bookings
         </a>
-        <a href="../../index.php" class="btn btn-cancel" style="font-weight: 500;">
+        <a href="../../index.php" class="btn btn-cancel" style="height: 40px; padding: 0 1.2rem; font-size: 0.9rem; border-radius: 8px; font-weight: 600; box-sizing: border-box;">
             ← Home
         </a>
     </div>

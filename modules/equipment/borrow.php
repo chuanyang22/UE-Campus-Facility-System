@@ -93,7 +93,7 @@ require_once __DIR__ . '/../../includes/header.php';
             <p style="font-size: 0.95rem; margin-bottom: 1.25rem;">
                 Complimentary equipment must be tied to a confirmed facility reservation (e.g. Badminton Court or Discussion Room).
             </p>
-            <a href="../booking/create.php" class="btn btn-primary-blue" style="font-weight: 600;">
+            <a href="../facility/index.php" class="btn btn-primary-blue" style="font-weight: 600;">
                 + Book a Campus Facility First
             </a>
         </div>
