@@ -13,6 +13,25 @@ class MailService {
         return trim(GMAIL_USER) !== '' && trim(GMAIL_APP_PASS) !== '';
     }
 
+    /**
+     * Remap decoy/campus test emails to a real inbox if configured in EMAIL_REMAP
+     * or EMAIL_REMAP_CATCHALL (Hide My Email style).
+     */
+    public static function resolveRecipientEmail(string $toEmail): string {
+        $normalized = strtolower(trim($toEmail));
+        if (defined('EMAIL_REMAP') && is_array(EMAIL_REMAP)) {
+            foreach (EMAIL_REMAP as $decoy => $real) {
+                if (strtolower(trim((string)$decoy)) === $normalized && trim((string)$real) !== '') {
+                    return trim((string)$real);
+                }
+            }
+        }
+        if (defined('EMAIL_REMAP_CATCHALL') && trim((string)EMAIL_REMAP_CATCHALL) !== '') {
+            return trim((string)EMAIL_REMAP_CATCHALL);
+        }
+        return trim($toEmail);
+    }
+
     public static function sendPasswordResetEmail(string $toEmail, string $toName, string $resetUrl): array {
         $subject = 'Reset Your Password — UE Campus Facility System';
         $html = "
@@ -62,6 +81,10 @@ class MailService {
 
         $user = trim(GMAIL_USER);
         $pass = str_replace(' ', '', trim(GMAIL_APP_PASS));
+        $actualToEmail = self::resolveRecipientEmail($toEmail);
+        if (strcasecmp($actualToEmail, trim($toEmail)) !== 0) {
+            $subject .= " [For: {$toEmail}]";
+        }
 
         $socket = @stream_socket_client('tcp://smtp.gmail.com:587', $errno, $errstr, 12);
         if (!$socket) {
@@ -107,12 +130,12 @@ class MailService {
         }
 
         $cmd("MAIL FROM:<{$user}>");
-        $cmd("RCPT TO:<{$toEmail}>");
+        $cmd("RCPT TO:<{$actualToEmail}>");
         $cmd('DATA');
 
         $headers = [
             'From: ' . GMAIL_FROM_NAME . " <{$user}>",
-            "To: {$toName} <{$toEmail}>",
+            "To: {$toName} <{$actualToEmail}>",
             "Subject: =?UTF-8?B?" . base64_encode($subject) . "?=",
             'MIME-Version: 1.0',
             'Content-Type: text/html; charset=UTF-8',
@@ -126,6 +149,6 @@ class MailService {
             return ['sent' => false, 'configured' => true, 'error' => 'Send failed: ' . trim($dataResp)];
         }
 
-        return ['sent' => true, 'configured' => true, 'error' => ''];
+        return ['sent' => true, 'configured' => true, 'error' => '', 'delivered_to' => $actualToEmail];
     }
 }
