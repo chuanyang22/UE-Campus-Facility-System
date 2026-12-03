@@ -23,6 +23,8 @@ define('GMAIL_FROM_NAME', 'UE Campus Facility System');
 define('EMAIL_REMAP', [
     'a240112@student.campus.edu' => 'teechuanyang0322@gmail.com',
     'singwee@student.campus.edu' => 'singweetie@gmail.com',
+    'admin.s0012@campus.edu'     => 'tiesw-wm25@student.tarc.edu.my',
+    'hafiz.tech@campus.edu'      => 'fkingdogshitgame@gmail.com'
 ]);
 
 /**

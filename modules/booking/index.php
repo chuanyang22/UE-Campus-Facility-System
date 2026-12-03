@@ -434,9 +434,9 @@ function resetBookingFilters() {
     const c = document.getElementById('filterCategory');
     const d = document.getElementById('filterDate');
     if (s) s.value = '';
-    if (st) st.value = 'ALL';
-    if (c) c.value = 'ALL';
-    if (d) d.value = '';
+    if (st) { st.value = 'ALL'; st.dispatchEvent(new Event('change')); }
+    if (c) { c.value = 'ALL'; c.dispatchEvent(new Event('change')); }
+    if (d) { d.value = ''; d.dispatchEvent(new Event('change')); }
     applyBookingFilters();
 }
 </script>

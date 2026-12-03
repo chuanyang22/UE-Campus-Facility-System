@@ -116,6 +116,7 @@ function initUeToast(toastEl) {
 document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('#ueToastContainer .ue-toast').forEach(initUeToast);
     initUeCustomSelects();
+    initUeCustomDates();
 });
 
 function initUeCustomSelects() {
@@ -201,9 +202,294 @@ function initUeCustomSelects() {
     });
 
     document.addEventListener('click', function () {
-        document.querySelectorAll('.ue-select-wrap.is-open').forEach(function (w) {
+        document.querySelectorAll('.ue-select-wrap.is-open, .ue-date-wrap.is-open').forEach(function (w) {
             w.classList.remove('is-open');
         });
+    });
+}
+
+function initUeCustomDates() {
+    var months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    var weekdays = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+
+    document.querySelectorAll('input[type="date"].form-control').forEach(function (inp) {
+        if (inp.dataset.ueDateEnhanced === '1') return;
+        inp.dataset.ueDateEnhanced = '1';
+
+        var wrap = document.createElement('div');
+        wrap.className = 'ue-date-wrap';
+
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ue-date-btn';
+
+        var lbl = document.createElement('span');
+        var icon = document.createElement('span');
+        icon.innerHTML = '&#128197;';
+        icon.style.opacity = '0.75';
+        btn.appendChild(lbl);
+        btn.appendChild(icon);
+
+        var popup = document.createElement('div');
+        popup.className = 'ue-date-popup';
+
+        var now = new Date();
+        var todayYMD = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+        var viewYear = now.getFullYear();
+        var viewMonth = now.getMonth();
+        var viewMode = 'days'; // 'days' | 'months' | 'years'
+        var yearPageStart = Math.floor(viewYear / 12) * 12;
+
+        function formatDisplay(ymd) {
+            if (!ymd) return 'Select date';
+            var p = ymd.split('-');
+            if (p.length !== 3) return ymd;
+            return p[2] + ' ' + months[parseInt(p[1], 10) - 1].slice(0, 3) + ' ' + p[0];
+        }
+
+        function syncLabel() {
+            var val = inp.value || '';
+            lbl.textContent = formatDisplay(val);
+            btn.classList.toggle('is-placeholder', !val);
+        }
+
+        function setDateValue(ymd) {
+            inp.value = ymd;
+            syncLabel();
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+            inp.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        function renderCal() {
+            popup.innerHTML = '';
+
+            var header = document.createElement('div');
+            header.className = 'ue-date-header';
+
+            var prevBtn = document.createElement('button');
+            prevBtn.type = 'button';
+            prevBtn.className = 'ue-date-nav-btn';
+            prevBtn.innerHTML = '&lsaquo;';
+            prevBtn.onclick = function (e) {
+                e.stopPropagation();
+                if (viewMode === 'days') {
+                    viewMonth--;
+                    if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+                } else if (viewMode === 'months') {
+                    viewYear--;
+                } else {
+                    yearPageStart -= 12;
+                }
+                renderCal();
+            };
+
+            var mLabel = document.createElement('div');
+            mLabel.className = 'ue-date-month-label';
+
+            if (viewMode === 'days') {
+                var mBtn = document.createElement('button');
+                mBtn.type = 'button';
+                mBtn.className = 'ue-date-title-btn';
+                mBtn.textContent = months[viewMonth];
+                mBtn.onclick = function (e) {
+                    e.stopPropagation();
+                    viewMode = 'months';
+                    renderCal();
+                };
+
+                var yBtn = document.createElement('button');
+                yBtn.type = 'button';
+                yBtn.className = 'ue-date-title-btn';
+                yBtn.textContent = String(viewYear);
+                yBtn.onclick = function (e) {
+                    e.stopPropagation();
+                    yearPageStart = Math.floor(viewYear / 12) * 12;
+                    viewMode = 'years';
+                    renderCal();
+                };
+
+                mLabel.appendChild(mBtn);
+                mLabel.appendChild(yBtn);
+            } else if (viewMode === 'months') {
+                var yOnlyBtn = document.createElement('button');
+                yOnlyBtn.type = 'button';
+                yOnlyBtn.className = 'ue-date-title-btn';
+                yOnlyBtn.textContent = String(viewYear);
+                yOnlyBtn.onclick = function (e) {
+                    e.stopPropagation();
+                    yearPageStart = Math.floor(viewYear / 12) * 12;
+                    viewMode = 'years';
+                    renderCal();
+                };
+                mLabel.appendChild(yOnlyBtn);
+            } else {
+                var rangeSpan = document.createElement('span');
+                rangeSpan.textContent = yearPageStart + ' – ' + (yearPageStart + 11);
+                mLabel.appendChild(rangeSpan);
+            }
+
+            var nextBtn = document.createElement('button');
+            nextBtn.type = 'button';
+            nextBtn.className = 'ue-date-nav-btn';
+            nextBtn.innerHTML = '&rsaquo;';
+            nextBtn.onclick = function (e) {
+                e.stopPropagation();
+                if (viewMode === 'days') {
+                    viewMonth++;
+                    if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+                } else if (viewMode === 'months') {
+                    viewYear++;
+                } else {
+                    yearPageStart += 12;
+                }
+                renderCal();
+            };
+
+            header.appendChild(prevBtn);
+            header.appendChild(mLabel);
+            header.appendChild(nextBtn);
+            popup.appendChild(header);
+
+            if (viewMode === 'years') {
+                var yGrid = document.createElement('div');
+                yGrid.className = 'ue-date-grid-3';
+                for (var y = yearPageStart; y < yearPageStart + 12; y++) {
+                    (function (yr) {
+                        var cell = document.createElement('button');
+                        cell.type = 'button';
+                        cell.className = 'ue-date-cell-btn' + (yr === viewYear ? ' is-selected' : '');
+                        cell.textContent = String(yr);
+                        cell.onclick = function (e) {
+                            e.stopPropagation();
+                            viewYear = yr;
+                            viewMode = 'months';
+                            renderCal();
+                        };
+                        yGrid.appendChild(cell);
+                    })(y);
+                }
+                popup.appendChild(yGrid);
+            } else if (viewMode === 'months') {
+                var mGrid = document.createElement('div');
+                mGrid.className = 'ue-date-grid-3';
+                months.forEach(function (mName, mIdx) {
+                    var cell = document.createElement('button');
+                    cell.type = 'button';
+                    cell.className = 'ue-date-cell-btn' + (mIdx === viewMonth ? ' is-selected' : '');
+                    cell.textContent = mName.slice(0, 3);
+                    cell.onclick = function (e) {
+                        e.stopPropagation();
+                        viewMonth = mIdx;
+                        viewMode = 'days';
+                        renderCal();
+                    };
+                    mGrid.appendChild(cell);
+                });
+                popup.appendChild(mGrid);
+            } else {
+                var wdRow = document.createElement('div');
+                wdRow.className = 'ue-date-weekdays';
+                weekdays.forEach(function (w) {
+                    var s = document.createElement('span');
+                    s.textContent = w;
+                    wdRow.appendChild(s);
+                });
+                popup.appendChild(wdRow);
+
+                var grid = document.createElement('div');
+                grid.className = 'ue-date-grid';
+
+                var firstDay = new Date(viewYear, viewMonth, 1).getDay();
+                var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+                var prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
+
+                for (var i = firstDay - 1; i >= 0; i--) {
+                    var dPrev = document.createElement('button');
+                    dPrev.type = 'button';
+                    dPrev.className = 'ue-date-day is-outside';
+                    dPrev.textContent = String(prevMonthDays - i);
+                    dPrev.disabled = true;
+                    grid.appendChild(dPrev);
+                }
+
+                for (var d = 1; d <= daysInMonth; d++) {
+                    (function (dayNum) {
+                        var ymd = viewYear + '-' + String(viewMonth + 1).padStart(2, '0') + '-' + String(dayNum).padStart(2, '0');
+                        var dBtn = document.createElement('button');
+                        dBtn.type = 'button';
+                        dBtn.className = 'ue-date-day';
+                        if (ymd === todayYMD) dBtn.classList.add('is-today');
+                        if (inp.value === ymd) dBtn.classList.add('is-selected');
+                        dBtn.textContent = String(dayNum);
+                        dBtn.onclick = function (e) {
+                            e.stopPropagation();
+                            setDateValue(ymd);
+                            wrap.classList.remove('is-open');
+                        };
+                        grid.appendChild(dBtn);
+                    })(d);
+                }
+
+                popup.appendChild(grid);
+            }
+
+            var footer = document.createElement('div');
+            footer.className = 'ue-date-footer';
+
+            var clrBtn = document.createElement('button');
+            clrBtn.type = 'button';
+            clrBtn.className = 'ue-date-foot-btn';
+            clrBtn.textContent = 'Clear';
+            clrBtn.onclick = function (e) {
+                e.stopPropagation();
+                setDateValue('');
+                wrap.classList.remove('is-open');
+            };
+
+            var tdBtn = document.createElement('button');
+            tdBtn.type = 'button';
+            tdBtn.className = 'ue-date-foot-btn';
+            tdBtn.textContent = 'Today';
+            tdBtn.onclick = function (e) {
+                e.stopPropagation();
+                viewYear = now.getFullYear();
+                viewMonth = now.getMonth();
+                viewMode = 'days';
+                setDateValue(todayYMD);
+                wrap.classList.remove('is-open');
+            };
+
+            footer.appendChild(clrBtn);
+            footer.appendChild(tdBtn);
+            popup.appendChild(footer);
+        }
+
+        btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var willOpen = !wrap.classList.contains('is-open');
+            document.querySelectorAll('.ue-select-wrap.is-open, .ue-date-wrap.is-open').forEach(function (w) {
+                w.classList.remove('is-open');
+            });
+            if (willOpen) {
+                if (inp.value) {
+                    var p = inp.value.split('-');
+                    if (p.length === 3) {
+                        viewYear = parseInt(p[0], 10);
+                        viewMonth = parseInt(p[1], 10) - 1;
+                    }
+                }
+                viewMode = 'days';
+                renderCal();
+                wrap.classList.add('is-open');
+            }
+        });
+
+        inp.addEventListener('change', syncLabel);
+        inp.style.display = 'none';
+        inp.parentNode.insertBefore(wrap, inp.nextSibling);
+        wrap.appendChild(btn);
+        wrap.appendChild(popup);
+        syncLabel();
     });
 }
 </script>
