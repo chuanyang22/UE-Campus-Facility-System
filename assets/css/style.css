@@ -183,6 +183,12 @@ body {
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
+/* Hide Microsoft Edge's built-in password reveal icon so it doesn't duplicate our custom eye button */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+    display: none;
+}
+
 .form-control.is-invalid, .form-select.is-invalid {
     border-color: var(--danger-red);
     background-color: #fffaf0;

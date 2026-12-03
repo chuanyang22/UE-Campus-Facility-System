@@ -9,8 +9,8 @@
 
 declare(strict_types=1);
 
-define('GMAIL_USER', 'singweetie@gmail.com');        // Sender Gmail address
-define('GMAIL_APP_PASS', '');                        // Paste 16-char Google App Password for singweetie@gmail.com
+define('GMAIL_USER', 'teechuanyang0322@gmail.com');        // Sender Gmail address
+define('GMAIL_APP_PASS', 'cgcc vxjw npzi fdab');        // 16-char Google App Password
 define('GMAIL_FROM_NAME', 'UE Campus Facility System');
 
 /**
@@ -18,10 +18,10 @@ define('GMAIL_FROM_NAME', 'UE Campus Facility System');
  * Map any campus/decoy email address to a real inbox so password resets
  * and 2FA codes deliver to your real email without creating new accounts.
  * Example:
- *   'a240112@campus.edu.my' => 'your.real.email@gmail.com',
+ *   'a240112@student.campus.edu' => 'your.real.email@gmail.com',
  */
 define('EMAIL_REMAP', [
-    'a240112@campus.edu.my'     => 'teechuanyang0322@gmail.com',
+    'a240112@student.campus.edu' => 'teechuanyang0322@gmail.com',
     'singwee@student.campus.edu' => 'singweetie@gmail.com',
 ]);
 

@@ -69,7 +69,7 @@ $db->query("UPDATE facility SET AvailabilityStatus = 'Available' WHERE FacilityI
 
 $criticalDefect = [
     'FacilityID'       => 'FAC-02',
-    'ReportedByUserID' => 'U1001',
+    'ReportedByUserID' => 'A240112',
     'IssueTitle'       => 'Ceiling Water Leakage Hazard',
     'IssueDescription' => 'Severe ceiling water leak above electrical socket board near window.',
     'UrgencyLevel'     => 'Critical',
