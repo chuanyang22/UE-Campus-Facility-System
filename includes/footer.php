@@ -30,6 +30,14 @@ function toggleUeSidebar() {
     var isCollapsed = root.classList.toggle('sidebar-collapsed-init');
     localStorage.setItem('ue_sidebar_collapsed', isCollapsed ? '1' : '0');
 }
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('#appSidebar .sidebar-link').forEach(function (link) {
+        link.addEventListener('click', function () {
+            document.documentElement.classList.add('sidebar-collapsed-init');
+            localStorage.setItem('ue_sidebar_collapsed', '1');
+        });
+    });
+});
 function updateSidebarScrollPos() {
     var sidebar = document.getElementById('appSidebar');
     if (!sidebar) return;

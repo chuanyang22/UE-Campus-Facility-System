@@ -1146,12 +1146,12 @@ input[type="password"]::-ms-clear {
     transform: translateY(0) scaleY(1);
     opacity: 1;
     pointer-events: auto;
-    transition: transform 0.2s ease, opacity 0.18s ease;
+    transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.36s ease;
     overflow: hidden;
 }
 
 .sidebar-collapsed-init .app-sidebar {
-    transform: translateY(-10px) scaleY(0.92);
+    transform: translateY(-16px) scaleY(0.92);
     opacity: 0;
     pointer-events: none;
 }
