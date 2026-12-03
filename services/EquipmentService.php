@@ -370,8 +370,8 @@ class EquipmentService {
         string $conditionNotes,
         bool $isAdmin = false
     ): array {
-        if (!$isAdmin && !AuthService::isMaintenanceStaff()) {
-            return ['success' => false, 'message' => 'Unauthorized: Only Facility Staff or Administrators can inspect equipment returns.'];
+        if (!$isAdmin && !AuthService::isAdmin()) {
+            return ['success' => false, 'message' => 'Unauthorized: Only Facility Administrators can inspect equipment returns.'];
         }
 
         $loan = $this->getLoanById($equipmentId);

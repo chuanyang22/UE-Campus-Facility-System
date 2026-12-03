@@ -156,9 +156,6 @@ $isTechnician = $isLoggedIn && ($currentUser['UserRole'] ?? '') === 'Technician'
                 <a href="<?= $baseUrl ?>modules/maintenance/index.php" class="sidebar-link <?= $activeNav === 'maintenance' ? 'active' : '' ?>">
                     <span>&#128295;</span> <?= htmlspecialchars(t('nav_maintenance')) ?>
                 </a>
-                <a href="<?= $baseUrl ?>modules/equipment/index.php" class="sidebar-link <?= $activeNav === 'equipment' ? 'active' : '' ?>">
-                    <span>&#127890;</span> <?= htmlspecialchars(t('nav_equipment')) ?>
-                </a>
                 <a href="<?= $baseUrl ?>modules/user/profile.php" class="sidebar-link <?= $activeNav === 'profile' ? 'active' : '' ?>">
                     <span>&#128100;</span> <?= htmlspecialchars(t('nav_profile')) ?>
                 </a>
@@ -171,6 +168,9 @@ $isTechnician = $isLoggedIn && ($currentUser['UserRole'] ?? '') === 'Technician'
                 </a>
                 <a href="<?= $baseUrl ?>modules/facility/index.php" class="sidebar-link <?= $activeNav === 'facility_dir' ? 'active' : '' ?>">
                     <span>&#128214;</span> <?= htmlspecialchars(t('nav_facility_dir')) ?>
+                </a>
+                <a href="<?= $baseUrl ?>modules/booking/index.php?view_all=1" class="sidebar-link <?= $activeNav === 'bookings' ? 'active' : '' ?>">
+                    <span>&#128197;</span> Bookings
                 </a>
                 <a href="<?= $baseUrl ?>modules/equipment/index.php" class="sidebar-link <?= $activeNav === 'equipment' ? 'active' : '' ?>">
                     <span>&#127890;</span> <?= htmlspecialchars(t('nav_equipment')) ?>

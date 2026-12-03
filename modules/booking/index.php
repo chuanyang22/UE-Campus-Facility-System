@@ -13,6 +13,8 @@ require_once __DIR__ . '/../../services/BookingService.php';
 $pageTitle = 'Central Facility Booking Management';
 $activeNav = 'bookings';
 
+AuthService::requireLogin('modules/booking/index.php');
+
 $bookingService = new BookingService();
 $currentUser    = AuthService::getCurrentUser();
 $isAdmin        = AuthService::isAdmin();
@@ -32,7 +34,7 @@ $filters = [
     'category' => trim((string)($_GET['category'] ?? 'ALL')),
 ];
 
-// Admins can inspect a specific user (?user_id=...) or all bookings (?view_all=1); Students see their own
+// Admins manage all bookings (or inspect a specific user via ?user_id=...); Users see their own
 $managedUser = null;
 $requestedUserId = trim((string)($_GET['user_id'] ?? ''));
 if ($isAdmin && $requestedUserId !== '') {
@@ -43,7 +45,7 @@ if ($isAdmin && $requestedUserId !== '') {
 
 if ($managedUser) {
     $targetUserId = $managedUser['UserID'];
-} elseif ($isAdmin && isset($_GET['view_all']) && $_GET['view_all'] === '1') {
+} elseif ($isAdmin) {
     $targetUserId = null;
 } else {
     $targetUserId = $currentUser['UserID'];
@@ -88,16 +90,19 @@ require_once __DIR__ . '/../../includes/header.php';
     <div>
         <?php if ($managedUser): ?>
             <h1 class="page-title">Bookings &mdash; <?= htmlspecialchars($managedUser['FullName']) ?> (<?= htmlspecialchars($managedUser['UserID']) ?>)</h1>
+        <?php elseif ($isAdmin): ?>
+            <h1 class="page-title">Manage Campus Bookings</h1>
+            <p class="page-subtitle">Oversee active, upcoming, and historical facility reservations across campus.</p>
         <?php else: ?>
             <h1 class="page-title"><?= htmlspecialchars(t('nav_my_bookings')) ?></h1>
         <?php endif; ?>
     </div>
     <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
-        <?php if ($penaltyInfo['is_banned']): ?>
+        <?php if ($penaltyInfo['is_banned'] && !$isAdmin): ?>
             <span class="badge badge-high" style="padding: 0.55rem 0.9rem;">
                 ⚠️ Booking Suspended (3-Day Penalty)
             </span>
-        <?php else: ?>
+        <?php elseif (!$isAdmin || $managedUser): ?>
             <a href="../facility/index.php<?= $managedUser ? '?for_user_id=' . urlencode($managedUser['UserID']) : '' ?>" class="btn btn-primary-blue" style="height: 40px; padding: 0 1.2rem; font-size: 0.9rem; border-radius: 8px; font-weight: 600; box-sizing: border-box;">
                 <?= $managedUser ? '+ Book for ' . htmlspecialchars($managedUser['UserID']) : '+ Book Facility' ?>
             </a>
@@ -368,7 +373,7 @@ function renderBookingCard(array $b, bool $isAdmin, array $currentUser): void {
                     View Pass / Receipt
                 </a>
                 
-                <?php if (in_array($status, ['Confirmed', 'Checked-In'], true)): ?>
+                <?php if (!$isAdmin && in_array($status, ['Confirmed', 'Checked-In'], true)): ?>
                     <a href="../equipment/borrow.php?booking_id=<?= urlencode($b['BookingID']) ?>" class="btn btn-outline-blue" style="font-size: 0.85rem; padding: 0.45rem 0.9rem; background: #faf5ff; color: #6b21a8; border-color: #d8b4fe;">
                         + Equipment
                     </a>

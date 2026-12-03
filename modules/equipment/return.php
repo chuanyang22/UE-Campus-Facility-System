@@ -13,8 +13,15 @@ require_once __DIR__ . '/../../services/EquipmentService.php';
 $pageTitle = 'Equipment Return & Condition Inspection';
 $activeNav = 'equipment';
 
-if (!AuthService::isMaintenanceStaff()) {
-    AuthService::setFlash('danger', 'Unauthorized: Only Facility Staff or Administrators can inspect equipment returns.');
+AuthService::requireLogin('modules/equipment/index.php');
+
+if (AuthService::isTechnician()) {
+    header('Location: ../maintenance/index.php');
+    exit;
+}
+
+if (!AuthService::isAdmin()) {
+    AuthService::setFlash('danger', 'Unauthorized: Only Facility Administrators can inspect equipment returns.');
     header('Location: index.php');
     exit;
 }

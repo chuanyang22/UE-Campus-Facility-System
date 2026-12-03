@@ -10,6 +10,13 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../services/BookingService.php';
 
+AuthService::requireLogin('modules/booking/index.php');
+
+if (AuthService::isTechnician()) {
+    header('Location: ../maintenance/index.php');
+    exit;
+}
+
 $bookingId = trim((string)($_GET['id'] ?? $_POST['id'] ?? ''));
 $service   = new BookingService();
 $currentUser = AuthService::getCurrentUser();

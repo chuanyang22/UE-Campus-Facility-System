@@ -14,16 +14,26 @@ require_once __DIR__ . '/../../services/EquipmentService.php';
 $pageTitle = 'Request Complimentary Equipment';
 $activeNav = 'equipment';
 
+AuthService::requireLogin('modules/equipment/borrow.php');
+
+if (AuthService::isTechnician()) {
+    header('Location: ../maintenance/index.php');
+    exit;
+}
+
 $bookingService = new BookingService();
 $eqService      = new EquipmentService();
 $currentUser    = AuthService::getCurrentUser();
 $isAdmin        = AuthService::isAdmin();
 
+if ($isAdmin) {
+    AuthService::setFlash('danger', 'Administrators manage equipment inventory and do not submit personal equipment borrow requests.');
+    header('Location: index.php');
+    exit;
+}
+
 // Eligible bookings for this user (Confirmed or Checked-In)
-$targetUserId = $isAdmin && isset($_GET['all_users']) ? '' : $currentUser['UserID'];
-$activeBookings = $targetUserId !== '' 
-    ? $bookingService->getUserBookings($targetUserId, true)
-    : $bookingService->getFilteredBookings(['status' => 'Confirmed']);
+$activeBookings = $bookingService->getUserBookings($currentUser['UserID'], true);
 
 $preselectedBookingId = trim((string)($_GET['booking_id'] ?? ''));
 $preselectedCategory  = trim((string)($_GET['category'] ?? ''));
