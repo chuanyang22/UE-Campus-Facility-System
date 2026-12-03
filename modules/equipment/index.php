@@ -113,8 +113,8 @@ require_once __DIR__ . '/../../includes/header.php';
 <!-- Header with Action Buttons -->
 <div class="page-header-row">
     <div>
-        <h1 class="page-title">Complimentary Equipment Loans &amp; Inventory</h1>
-        <p class="page-subtitle">Request, monitor and inspect complimentary sports gear and AV equipment reserved for campus facilities.</p>
+        <h1 class="page-title">Complimentary Equipment Borrowing &amp; Inventory</h1>
+        <p class="page-subtitle">Borrow complimentary sports gear and AV equipment for your facility bookings at no charge (fees only apply if damaged or lost).</p>
     </div>
     <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
         <a href="borrow.php" class="btn btn-primary-blue" style="height: 40px; padding: 0 1.2rem; font-size: 0.9rem; border-radius: 8px; font-weight: 600; box-sizing: border-box;">
@@ -133,12 +133,12 @@ require_once __DIR__ . '/../../includes/header.php';
 <div class="eq-stats-grid">
     <div class="eq-stat-card" style="border-top: 3px solid #2563eb;">
         <div class="eq-stat-top">
-            <span class="eq-stat-label">Total Loan Records</span>
+            <span class="eq-stat-label">Total Borrow Records</span>
             <span style="font-size: 0.75rem; font-weight: 600; color: #2563eb; background: #eff6ff; padding: 2px 8px; border-radius: 999px;">All</span>
         </div>
         <div class="eq-stat-num stat-blue"><?= (int)$stats['total'] ?></div>
         <div class="eq-stat-sub">
-            <?= $viewAll ? 'All campus facility loans' : 'Your personal loans' ?>
+            <?= $viewAll ? 'All campus borrowed items' : 'Your personal borrowed items' ?>
         </div>
     </div>
 
@@ -172,7 +172,7 @@ require_once __DIR__ . '/../../includes/header.php';
 
 <!-- Filters Bar -->
 <div class="eq-filter-card">
-    <form method="GET" action="index.php" class="eq-filter-form">
+    <form method="GET" action="index.php" class="eq-filter-form" onsubmit="return false;" style="align-items: flex-end;">
         <?php if ($isStaff): ?>
             <input type="hidden" name="view_all" value="<?= $viewAll ? '1' : '0' ?>">
         <?php endif; ?>
@@ -180,13 +180,15 @@ require_once __DIR__ . '/../../includes/header.php';
         <div class="eq-filter-field" style="flex: 2.2; min-width: 220px;">
             <label class="form-label" for="filterSearch" style="margin-bottom: 0; font-size: 0.82rem; font-weight: 600;">Search Equipment</label>
             <input type="text" id="filterSearch" name="search" class="form-control"
-                   placeholder="Item name, loan ref (EQ-...), booking ID, borrower..."
+                   style="height: 42px; box-sizing: border-box;"
+                   oninput="applyEquipmentFilters()"
+                   placeholder="Item name, borrow ref (EQ-...), booking ID, borrower..."
                    value="<?= htmlspecialchars($filters['search']) ?>">
         </div>
 
         <div class="eq-filter-field" style="flex: 1.2; min-width: 155px;">
             <label class="form-label" for="filterCategory" style="margin-bottom: 0; font-size: 0.82rem; font-weight: 600;">Category</label>
-            <select id="filterCategory" name="category" class="form-select">
+            <select id="filterCategory" name="category" class="form-select" onchange="applyEquipmentFilters()">
                 <option value="ALL" <?= $filters['category'] === 'ALL' ? 'selected' : '' ?>>All Categories</option>
                 <option value="Sports Gear" <?= $filters['category'] === 'Sports Gear' ? 'selected' : '' ?>>Sports Gear</option>
                 <option value="AV Accessories" <?= $filters['category'] === 'AV Accessories' ? 'selected' : '' ?>>AV Accessories</option>
@@ -195,8 +197,8 @@ require_once __DIR__ . '/../../includes/header.php';
         </div>
 
         <div class="eq-filter-field" style="flex: 1.2; min-width: 150px;">
-            <label class="form-label" for="filterStatus" style="margin-bottom: 0; font-size: 0.82rem; font-weight: 600;">Loan Status</label>
-            <select id="filterStatus" name="status" class="form-select">
+            <label class="form-label" for="filterStatus" style="margin-bottom: 0; font-size: 0.82rem; font-weight: 600;">Borrow Status</label>
+            <select id="filterStatus" name="status" class="form-select" onchange="applyEquipmentFilters()">
                 <option value="ALL" <?= $filters['status'] === 'ALL' ? 'selected' : '' ?>>All Statuses</option>
                 <option value="Borrowed" <?= $filters['status'] === 'Borrowed' ? 'selected' : '' ?>>Borrowed (Active)</option>
                 <option value="Returned" <?= $filters['status'] === 'Returned' ? 'selected' : '' ?>>Returned</option>
@@ -206,8 +208,7 @@ require_once __DIR__ . '/../../includes/header.php';
         </div>
 
         <div class="eq-filter-actions">
-            <button type="submit" class="btn btn-primary-blue" style="padding: 0.55rem 1.05rem;">Filter</button>
-            <a href="index.php" class="btn btn-cancel" style="padding: 0.55rem 0.95rem;">Reset</a>
+            <button type="button" onclick="resetEquipmentFilters()" class="btn btn-cancel" style="height: 42px; padding: 0 1.15rem; box-sizing: border-box;">Reset</button>
         </div>
     </form>
 </div>
@@ -217,10 +218,10 @@ require_once __DIR__ . '/../../includes/header.php';
     <div style="padding: 1.15rem 1.5rem; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
         <div>
             <h3 style="margin: 0; font-size: 1.1rem; font-weight: 700; color: var(--text-color);">
-                Equipment Custody &amp; Loan Log (<?= count($loans) ?> records)
+                Equipment Custody &amp; Borrow Log (<span id="eqLoanCount"><?= count($loans) ?></span> records)
             </h3>
             <p style="margin: 0.2rem 0 0 0; font-size: 0.84rem; color: var(--text-muted);">
-                Showing <?= $viewAll ? 'all active and past equipment loans campus-wide' : 'your personal borrowed items' ?>.
+                Showing <?= $viewAll ? 'all active and past borrowed equipment campus-wide' : 'your personal borrowed items' ?>.
             </p>
         </div>
 
@@ -228,11 +229,11 @@ require_once __DIR__ . '/../../includes/header.php';
             <div>
                 <?php if ($viewAll): ?>
                     <a href="index.php?view_all=0" class="btn btn-outline-blue" style="font-size: 0.82rem; padding: 0.35rem 0.75rem;">
-                        👤 View Only My Loans
+                        👤 View Only My Borrowed Items
                     </a>
                 <?php else: ?>
                     <a href="index.php?view_all=1" class="btn btn-outline-blue" style="font-size: 0.82rem; padding: 0.35rem 0.75rem; background: #eff6ff;">
-                        🌐 View All Campus Loans
+                        🌐 View All Campus Borrowed Items
                     </a>
                 <?php endif; ?>
             </div>
@@ -242,7 +243,7 @@ require_once __DIR__ . '/../../includes/header.php';
     <?php if (empty($loans)): ?>
         <div style="padding: 3rem 1.5rem; text-align: center; color: var(--text-muted);">
             <div style="font-size: 2.25rem; margin-bottom: 0.5rem;">📦</div>
-            <p style="font-size: 1.02rem; margin-bottom: 1rem;">No equipment loan records match your current filters.</p>
+            <p style="font-size: 1.02rem; margin-bottom: 1rem;">No equipment borrow records match your current filters.</p>
             <a href="borrow.php" class="btn btn-primary-blue">Request Complimentary Equipment</a>
         </div>
     <?php else: ?>
@@ -250,7 +251,7 @@ require_once __DIR__ . '/../../includes/header.php';
             <table class="table-custom">
                 <thead>
                     <tr>
-                        <th style="width: 100px;">Loan Ref</th>
+                        <th style="width: 100px;">Borrow Ref</th>
                         <th>Equipment Item</th>
                         <th>Category</th>
                         <th style="text-align: center; width: 60px;">Qty</th>
@@ -268,8 +269,20 @@ require_once __DIR__ . '/../../includes/header.php';
                         if ($loan['BorrowStatus'] === 'Returned') $statusClass = 'badge-completed';
                         elseif ($loan['BorrowStatus'] === 'Damaged') $statusClass = 'badge-high';
                         elseif ($loan['BorrowStatus'] === 'Lost') $statusClass = 'badge-critical';
+                        $loanSearch = strtolower(trim(
+                            ($loan['EquipmentID'] ?? '') . ' ' .
+                            ($loan['ItemName'] ?? '') . ' ' .
+                            ($loan['Category'] ?? '') . ' ' .
+                            ($loan['BookingID'] ?? '') . ' ' .
+                            ($loan['FacilityName'] ?? '') . ' ' .
+                            ($loan['BorrowerName'] ?? '') . ' ' .
+                            ($loan['UserID'] ?? '')
+                        ));
                         ?>
-                        <tr>
+                        <tr class="eq-loan-row"
+                            data-search="<?= htmlspecialchars($loanSearch) ?>"
+                            data-category="<?= htmlspecialchars($loan['Category'] ?? '') ?>"
+                            data-status="<?= htmlspecialchars($loan['BorrowStatus'] ?? '') ?>">
                             <td>
                                 <strong style="color: #2563eb;"><?= htmlspecialchars($loan['EquipmentID']) ?></strong>
                             </td>
@@ -386,5 +399,43 @@ require_once __DIR__ . '/../../includes/header.php';
         </div>
     <?php endforeach; ?>
 </div>
+
+<script>
+function applyEquipmentFilters() {
+    var keyword  = (document.getElementById('filterSearch')?.value || '').trim().toLowerCase();
+    var category = document.getElementById('filterCategory')?.value || 'ALL';
+    var status   = document.getElementById('filterStatus')?.value || 'ALL';
+
+    var visibleCount = 0;
+    document.querySelectorAll('.eq-loan-row').forEach(function (row) {
+        var matchSearch   = !keyword || (row.getAttribute('data-search') || '').includes(keyword);
+        var matchCategory = (category === 'ALL') || (row.getAttribute('data-category') === category);
+        var matchStatus   = (status === 'ALL') || (row.getAttribute('data-status') === status);
+
+        var show = matchSearch && matchCategory && matchStatus;
+        row.style.display = show ? '' : 'none';
+        if (show) visibleCount++;
+    });
+
+    var countEl = document.getElementById('eqLoanCount');
+    if (countEl) countEl.textContent = visibleCount;
+}
+
+function resetEquipmentFilters() {
+    var s  = document.getElementById('filterSearch');
+    var c  = document.getElementById('filterCategory');
+    var st = document.getElementById('filterStatus');
+    if (s) s.value = '';
+    if (c) {
+        c.value = 'ALL';
+        c.dispatchEvent(new Event('change'));
+    }
+    if (st) {
+        st.value = 'ALL';
+        st.dispatchEvent(new Event('change'));
+    }
+    applyEquipmentFilters();
+}
+</script>
 
 <?php require_once __DIR__ . '/../../includes/footer.php'; ?>

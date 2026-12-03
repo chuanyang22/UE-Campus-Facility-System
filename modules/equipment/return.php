@@ -68,7 +68,7 @@ require_once __DIR__ . '/../../includes/header.php';
     <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1.25rem 1.5rem; margin-bottom: 1.5rem;">
         <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
             <div>
-                <span style="font-size: 0.8rem; font-weight: 700; color: #2563eb; text-transform: uppercase;">LOAN RECORD</span>
+                <span style="font-size: 0.8rem; font-weight: 700; color: #2563eb; text-transform: uppercase;">BORROW RECORD</span>
                 <h3 style="margin: 0; font-size: 1.3rem; color: #1e293b;">
                     <?= htmlspecialchars($loan['ItemName']) ?>
                 </h3>

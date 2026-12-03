@@ -173,9 +173,9 @@ require_once __DIR__ . '/../../includes/header.php';
                 <?php endif; ?>
             </div>
 
-            <!-- Loan Policy Banner -->
+            <!-- Borrowing Policy Banner -->
             <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.9rem 1.15rem; margin-bottom: 1.75rem; font-size: 0.85rem; color: #475569;">
-                <strong>Loan Terms:</strong> Complimentary equipment is issued for the duration of your facility session only and must be returned to the campus sports / library counter upon session end in good condition.
+                <strong>Borrowing Terms:</strong> Equipment is completely <strong>free to borrow</strong> for the duration of your facility session and must be returned to the campus counter in good condition. Charges only apply if items are damaged or lost.
             </div>
 
             <!-- Submit Actions -->

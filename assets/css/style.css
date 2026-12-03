@@ -1115,6 +1115,93 @@ input[type="password"]::-ms-clear {
 .ue-toast-success .ue-toast-progress { background-color: #10b981; }
 .ue-toast-danger .ue-toast-progress  { background-color: #ef4444; }
 .ue-toast-info .ue-toast-progress    { background-color: #3b82f6; }
+
+/* Custom Rounded Dropdowns (replaces native .form-select popups) */
+.ue-select-wrap {
+    position: relative;
+    width: 100%;
+}
+.ue-select-btn {
+    width: 100%;
+    min-height: 42px;
+    padding: 0.55rem 0.85rem;
+    font-size: 0.92rem;
+    font-family: inherit;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background-color: #ffffff;
+    color: var(--text-heading);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    cursor: pointer;
+    text-align: left;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.ue-select-btn:focus,
+.ue-select-wrap.is-open .ue-select-btn {
+    border-color: var(--primary-blue);
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+.ue-select-caret {
+    font-size: 0.78rem;
+    opacity: 0.65;
+    flex-shrink: 0;
+    transition: transform 0.18s ease;
+}
+.ue-select-wrap.is-open .ue-select-caret {
+    transform: rotate(180deg);
+}
+.ue-select-menu {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    min-width: 100%;
+    max-height: 240px;
+    overflow-y: auto;
+    background: var(--nav-bg, #ffffff);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+    z-index: 960;
+    padding: 0.35rem;
+}
+.ue-select-wrap.is-open .ue-select-menu {
+    display: block;
+}
+.ue-select-item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 0.5rem 0.75rem;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.88rem;
+    font-family: inherit;
+    cursor: pointer;
+    background: transparent;
+    color: var(--text-heading, #0f172a);
+    font-weight: 500;
+    transition: background-color 0.15s ease;
+}
+.ue-select-item:hover {
+    background-color: rgba(37, 99, 235, 0.08);
+}
+.ue-select-item.is-active {
+    background-color: #2563eb;
+    color: #ffffff;
+    font-weight: 700;
+}
+[data-theme="dark"] .ue-select-btn {
+    background-color: #1e293b;
+    border-color: #334155;
+    color: #f1f5f9;
+}
 [data-theme="dark"] #qrModal > div {
     background: #1e293b !important;
     color: #f1f5f9 !important;
@@ -1133,6 +1220,7 @@ input[type="password"]::-ms-clear {
 
 .app-sidebar {
     width: 235px;
+    max-height: 540px;
     background-color: var(--nav-bg);
     border: 1px solid var(--border-color);
     border-radius: 22px;
@@ -1146,14 +1234,33 @@ input[type="password"]::-ms-clear {
     transform: translateY(0) scaleY(1);
     opacity: 1;
     pointer-events: auto;
-    transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.36s ease;
+    transition: max-height 0.45s cubic-bezier(0.22, 1, 0.36, 1), padding 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, border-color 0.25s ease;
     overflow: hidden;
 }
 
 .sidebar-collapsed-init .app-sidebar {
-    transform: translateY(-16px) scaleY(0.92);
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-color: transparent;
+    transform: translateY(-4px) scaleY(0.75);
     opacity: 0;
     pointer-events: none;
+    transition: max-height 0.45s cubic-bezier(0.22, 1, 0.36, 1), padding 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease 0.16s, border-color 0.28s ease 0.16s;
+}
+
+.page-scrolled .app-sidebar {
+    transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+}
+
+.page-scrolled.sidebar-collapsed-init .app-sidebar {
+    max-height: 540px;
+    padding: 0.9rem 0.8rem;
+    border-color: var(--border-color);
+    transform: translateX(-120%);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease 0.12s;
 }
 
 .sidebar-nav {

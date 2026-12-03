@@ -16,9 +16,40 @@ $activeNav = 'floor_plan';
 $facilityService = new FacilityService();
 $isLoggedIn      = AuthService::isLoggedIn();
 
-$targetDate = trim((string)($_GET['date'] ?? date('Y-m-d')));
-$startTime  = trim((string)($_GET['start_time'] ?? '10:00'));
-$endTime    = trim((string)($_GET['end_time'] ?? '12:00'));
+$todayDate  = date('Y-m-d');
+$maxDate    = date('Y-m-d', strtotime('+2 days'));
+$targetDate = trim((string)($_GET['date'] ?? $todayDate));
+if ($targetDate < $todayDate || $targetDate > $maxDate) {
+    $targetDate = $todayDate;
+}
+
+$nowMins      = ((int)date('H')) * 60 + (int)date('i');
+$nextSlotMins = (int)(ceil($nowMins / 30) * 30);
+$earliestMin  = ($targetDate === $todayDate) ? max(8 * 60, $nextSlotMins) : 8 * 60;
+if ($earliestMin > 20 * 60 + 30) {
+    $earliestMin = 20 * 60 + 30;
+}
+
+$toMins = static function (string $hhmm): int {
+    $parts = explode(':', $hhmm);
+    return count($parts) >= 2 ? ((int)$parts[0] * 60 + (int)$parts[1]) : -1;
+};
+$toHHMM = static function (int $mins): string {
+    return sprintf('%02d:%02d', intdiv($mins, 60), $mins % 60);
+};
+$toLabel = static function (int $mins): string {
+    return date('g:i A', strtotime('1970-01-01 ' . sprintf('%02d:%02d:00', intdiv($mins, 60), $mins % 60)));
+};
+
+$reqStartMins = isset($_GET['start_time']) ? $toMins(trim((string)$_GET['start_time'])) : -1;
+$startMins    = ($reqStartMins >= $earliestMin && $reqStartMins <= 20 * 60 + 30) ? $reqStartMins : $earliestMin;
+
+$reqEndMins = isset($_GET['end_time']) ? $toMins(trim((string)$_GET['end_time'])) : -1;
+$minEndMins = min(21 * 60, $startMins + 30);
+$endMins    = ($reqEndMins >= $minEndMins && $reqEndMins <= 21 * 60) ? $reqEndMins : min(21 * 60, $startMins + 120);
+
+$startTime  = $toHHMM($startMins);
+$endTime    = $toHHMM($endMins);
 $zoneFilter = trim((string)($_GET['zone'] ?? 'ALL'));
 
 $floorData = $facilityService->getFloorPlanData($targetDate, $startTime, $endTime);
@@ -121,23 +152,111 @@ require_once __DIR__ . '/../../includes/header.php';
 </div>
 
 <!-- Time Window & Zone Filter Bar -->
-<div class="ui-card" style="padding: 1.25rem 1.5rem;">
-    <form method="GET" class="filter-bar-row" style="margin-bottom: 0;">
-        <div style="flex: 1; min-width: 150px;">
-            <label for="fpDate" style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.25rem;">Target Date</label>
-            <input type="date" id="fpDate" name="date" class="form-control" value="<?= htmlspecialchars($targetDate) ?>" required>
+<style>
+.fp-popup-menu {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    max-height: 220px;
+    overflow-y: auto;
+    background: var(--nav-bg, #fff);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+    z-index: 950;
+    padding: 0.35rem;
+}
+.fp-popup-item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 0.5rem 0.75rem;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.88rem;
+    font-family: inherit;
+    cursor: pointer;
+    background: transparent;
+    color: var(--text-heading, #0f172a);
+    font-weight: 500;
+    transition: background-color 0.15s ease;
+}
+.fp-popup-item:hover {
+    background-color: rgba(37, 99, 235, 0.08);
+}
+.fp-popup-item.is-active {
+    background-color: #2563eb;
+    color: #ffffff;
+    font-weight: 700;
+}
+</style>
+<div class="ui-card" style="padding: 1.25rem 1.5rem; overflow: visible;">
+    <form method="GET" class="filter-bar-row" style="margin-bottom: 0; align-items: flex-end; overflow: visible;">
+        <div style="flex: 1.25; min-width: 185px; position: relative;">
+            <label style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.25rem;">Target Date</label>
+            <input type="hidden" id="fpDate" name="date" value="<?= htmlspecialchars($targetDate) ?>">
+            <?php
+                $dateChoices = [
+                    ['offset' => 0, 'prefix' => 'Today'],
+                    ['offset' => 1, 'prefix' => 'Tomorrow'],
+                    ['offset' => 2, 'prefix' => date('D', strtotime('+2 days'))],
+                ];
+                $selectedDateLabel = '';
+                foreach ($dateChoices as &$dcRef) {
+                    $dcRef['val'] = date('Y-m-d', strtotime("+{$dcRef['offset']} days"));
+                    $dcRef['lbl'] = $dcRef['prefix'] . ' (' . date('d M Y', strtotime($dcRef['val'])) . ')';
+                    if ($targetDate === $dcRef['val']) {
+                        $selectedDateLabel = $dcRef['lbl'];
+                    }
+                }
+                unset($dcRef);
+            ?>
+            <button type="button" id="fpDateBtn" onclick="toggleFpPopup('date', event)" class="form-control"
+                    style="height: 42px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left;">
+                <span id="fpDateLabel"><?= htmlspecialchars($selectedDateLabel) ?></span>
+                <span style="opacity: 0.65; font-size: 0.78rem;">&#9662;</span>
+            </button>
+            <div id="fpDatePopup" class="fp-popup-menu">
+                <?php foreach ($dateChoices as $dc): ?>
+                    <button type="button"
+                            class="fp-popup-item <?= $targetDate === $dc['val'] ? 'is-active' : '' ?>"
+                            data-date-val="<?= htmlspecialchars($dc['val']) ?>"
+                            onclick="selectFpDate('<?= htmlspecialchars($dc['val'], ENT_QUOTES) ?>', '<?= htmlspecialchars($dc['lbl'], ENT_QUOTES) ?>', event)">
+                        <?= htmlspecialchars($dc['lbl']) ?>
+                    </button>
+                <?php endforeach; ?>
+            </div>
         </div>
-        <div style="flex: 1; min-width: 130px;">
-            <label for="fpStart" style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.25rem;">Start Time</label>
-            <input type="time" id="fpStart" name="start_time" class="form-control" value="<?= htmlspecialchars($startTime) ?>" required>
+
+        <!-- Start Time Scrollable Popup -->
+        <div style="flex: 1; min-width: 140px; position: relative;">
+            <label style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.25rem;">Start Time</label>
+            <input type="hidden" id="fpStart" name="start_time" value="<?= htmlspecialchars($startTime) ?>">
+            <button type="button" id="fpStartBtn" onclick="toggleFpPopup('start', event)" class="form-control"
+                    style="height: 42px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left;">
+                <span id="fpStartLabel"><?= htmlspecialchars($toLabel($startMins)) ?></span>
+                <span style="opacity: 0.65; font-size: 0.9rem;">&#128339;</span>
+            </button>
+            <div id="fpStartPopup" class="fp-popup-menu"></div>
         </div>
-        <div style="flex: 1; min-width: 130px;">
-            <label for="fpEnd" style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.25rem;">End Time</label>
-            <input type="time" id="fpEnd" name="end_time" class="form-control" value="<?= htmlspecialchars($endTime) ?>" required>
+
+        <!-- End Time Scrollable Popup -->
+        <div style="flex: 1; min-width: 140px; position: relative;">
+            <label style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.25rem;">End Time</label>
+            <input type="hidden" id="fpEnd" name="end_time" value="<?= htmlspecialchars($endTime) ?>">
+            <button type="button" id="fpEndBtn" onclick="toggleFpPopup('end', event)" class="form-control"
+                    style="height: 42px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left;">
+                <span id="fpEndLabel"><?= htmlspecialchars($toLabel($endMins)) ?></span>
+                <span style="opacity: 0.65; font-size: 0.9rem;">&#128339;</span>
+            </button>
+            <div id="fpEndPopup" class="fp-popup-menu"></div>
         </div>
+
         <div style="flex: 1.3; min-width: 180px;">
             <label for="fpZone" style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.25rem;">Building Zone</label>
-            <select id="fpZone" name="zone" class="form-select">
+            <select id="fpZone" name="zone" class="form-select" style="height: 42px; box-sizing: border-box;">
                 <option value="ALL" <?= $zoneFilter === 'ALL' ? 'selected' : '' ?>>All Campus Zones</option>
                 <?php foreach ($zoneOptions as $zOpt): ?>
                     <option value="<?= htmlspecialchars($zOpt) ?>" <?= $zoneFilter === $zOpt ? 'selected' : '' ?>>
@@ -147,7 +266,7 @@ require_once __DIR__ . '/../../includes/header.php';
             </select>
         </div>
         <div style="display: flex; align-items: flex-end;">
-            <button type="submit" class="btn btn-primary-blue" style="height: 40px;">Check Live Map</button>
+            <button type="submit" class="btn btn-primary-blue" style="height: 42px; padding: 0 1.2rem; box-sizing: border-box;">Check Live Map</button>
         </div>
     </form>
 </div>
@@ -320,6 +439,121 @@ function openFloorPreview(data) {
 function closeFloorPreview() {
     document.getElementById('floorPreviewModal').style.display = 'none';
 }
+
+var fpTodayStr = <?= json_encode($todayDate) ?>;
+var fpStartMins = <?= (int)$startMins ?>;
+var fpEndMins   = <?= (int)$endMins ?>;
+
+function fpMinsToHHMM(mins) {
+    var h = Math.floor(mins / 60);
+    var m = mins % 60;
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+}
+
+function fpMinsToLabel(mins) {
+    var h24 = Math.floor(mins / 60);
+    var m   = mins % 60;
+    var ap  = h24 >= 12 ? 'PM' : 'AM';
+    var h12 = h24 % 12;
+    if (h12 === 0) h12 = 12;
+    return h12 + ':' + (m < 10 ? '0' : '') + m + ' ' + ap;
+}
+
+function getFpMinStartMins() {
+    var dateEl = document.getElementById('fpDate');
+    if (dateEl && dateEl.value === fpTodayStr) {
+        var now = new Date();
+        var nowMins = now.getHours() * 60 + now.getMinutes();
+        var nextSlot = Math.ceil(nowMins / 30) * 30;
+        return Math.min(20 * 60 + 30, Math.max(8 * 60, nextSlot));
+    }
+    return 8 * 60;
+}
+
+function renderFpTimePopups() {
+    var minStart = getFpMinStartMins();
+    if (fpStartMins < minStart) fpStartMins = minStart;
+    var minEnd = Math.min(21 * 60, fpStartMins + 30);
+    if (fpEndMins < minEnd) fpEndMins = Math.min(21 * 60, fpStartMins + 120);
+    if (fpEndMins > 21 * 60) fpEndMins = 21 * 60;
+
+    document.getElementById('fpStart').value = fpMinsToHHMM(fpStartMins);
+    document.getElementById('fpStartLabel').textContent = fpMinsToLabel(fpStartMins);
+    document.getElementById('fpEnd').value = fpMinsToHHMM(fpEndMins);
+    document.getElementById('fpEndLabel').textContent = fpMinsToLabel(fpEndMins);
+
+    var startPopup = document.getElementById('fpStartPopup');
+    var endPopup   = document.getElementById('fpEndPopup');
+    startPopup.innerHTML = '';
+    endPopup.innerHTML   = '';
+
+    for (var m = minStart; m <= 20 * 60 + 30; m += 30) {
+        (function (slotMins) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'fp-popup-item' + (slotMins === fpStartMins ? ' is-active' : '');
+            btn.textContent = fpMinsToLabel(slotMins);
+            btn.onclick = function (e) {
+                e.stopPropagation();
+                fpStartMins = slotMins;
+                renderFpTimePopups();
+                closeFpPopups();
+            };
+            startPopup.appendChild(btn);
+        })(m);
+    }
+
+    for (var em = minEnd; em <= 21 * 60; em += 30) {
+        (function (slotMins) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'fp-popup-item' + (slotMins === fpEndMins ? ' is-active' : '');
+            btn.textContent = fpMinsToLabel(slotMins);
+            btn.onclick = function (e) {
+                e.stopPropagation();
+                fpEndMins = slotMins;
+                renderFpTimePopups();
+                closeFpPopups();
+            };
+            endPopup.appendChild(btn);
+        })(em);
+    }
+}
+
+function closeFpPopups() {
+    ['fpDatePopup', 'fpStartPopup', 'fpEndPopup'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+    });
+}
+
+function toggleFpPopup(which, ev) {
+    if (ev) ev.stopPropagation();
+    if (which === 'start' || which === 'end') {
+        renderFpTimePopups();
+    }
+    var targetId = which === 'date' ? 'fpDatePopup' : (which === 'start' ? 'fpStartPopup' : 'fpEndPopup');
+    var target = document.getElementById(targetId);
+    var willOpen = target && (target.style.display === 'none' || target.style.display === '');
+    closeFpPopups();
+    if (target && willOpen) {
+        target.style.display = 'block';
+    }
+}
+
+function selectFpDate(val, label, ev) {
+    if (ev) ev.stopPropagation();
+    document.getElementById('fpDate').value = val;
+    document.getElementById('fpDateLabel').textContent = label;
+    document.querySelectorAll('#fpDatePopup .fp-popup-item').forEach(function (item) {
+        item.classList.toggle('is-active', item.getAttribute('data-date-val') === val);
+    });
+    renderFpTimePopups();
+    closeFpPopups();
+}
+
+document.addEventListener('click', closeFpPopups);
+document.addEventListener('DOMContentLoaded', renderFpTimePopups);
 </script>
 
 <?php require_once __DIR__ . '/../../includes/footer.php'; ?>

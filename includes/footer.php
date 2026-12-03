@@ -115,7 +115,97 @@ function initUeToast(toastEl) {
 
 document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('#ueToastContainer .ue-toast').forEach(initUeToast);
+    initUeCustomSelects();
 });
+
+function initUeCustomSelects() {
+    document.querySelectorAll('select.form-select').forEach(function (sel) {
+        if (sel.dataset.ueEnhanced === '1') return;
+        sel.dataset.ueEnhanced = '1';
+
+        var wrap = document.createElement('div');
+        wrap.className = 'ue-select-wrap';
+
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ue-select-btn';
+
+        var lbl = document.createElement('span');
+        lbl.style.overflow = 'hidden';
+        lbl.style.textOverflow = 'ellipsis';
+        lbl.style.whiteSpace = 'nowrap';
+
+        var caret = document.createElement('span');
+        caret.className = 'ue-select-caret';
+        caret.innerHTML = '&#9662;';
+
+        btn.appendChild(lbl);
+        btn.appendChild(caret);
+
+        var menu = document.createElement('div');
+        menu.className = 'ue-select-menu';
+
+        function syncFromSelect() {
+            var opt = sel.options[sel.selectedIndex];
+            lbl.textContent = opt ? opt.text : '';
+            menu.querySelectorAll('.ue-select-item').forEach(function (item) {
+                item.classList.toggle('is-active', item.dataset.val === sel.value);
+            });
+        }
+
+        function buildOptions() {
+            menu.innerHTML = '';
+            Array.prototype.forEach.call(sel.options, function (opt) {
+                var item = document.createElement('button');
+                item.type = 'button';
+                item.className = 'ue-select-item' + (opt.value === sel.value ? ' is-active' : '');
+                item.dataset.val = opt.value;
+                item.textContent = opt.text;
+                if (opt.disabled) {
+                    item.disabled = true;
+                    item.style.opacity = '0.5';
+                    item.style.cursor = 'not-allowed';
+                }
+                item.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    if (sel.value !== opt.value) {
+                        sel.value = opt.value;
+                        sel.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                    syncFromSelect();
+                    wrap.classList.remove('is-open');
+                });
+                menu.appendChild(item);
+            });
+            syncFromSelect();
+        }
+
+        btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var willOpen = !wrap.classList.contains('is-open');
+            document.querySelectorAll('.ue-select-wrap.is-open').forEach(function (w) {
+                w.classList.remove('is-open');
+            });
+            if (willOpen) {
+                syncFromSelect();
+                wrap.classList.add('is-open');
+            }
+        });
+
+        sel.addEventListener('change', syncFromSelect);
+        sel.style.display = 'none';
+        sel.parentNode.insertBefore(wrap, sel.nextSibling);
+        wrap.appendChild(btn);
+        wrap.appendChild(menu);
+        buildOptions();
+    });
+
+    document.addEventListener('click', function () {
+        document.querySelectorAll('.ue-select-wrap.is-open').forEach(function (w) {
+            w.classList.remove('is-open');
+        });
+    });
+}
 </script>
 <script src="<?= $baseUrl ?>assets/js/app.js"></script>
 </body>
