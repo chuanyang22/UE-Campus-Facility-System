@@ -219,9 +219,14 @@ $isTechnician = $isLoggedIn && ($currentUser['UserRole'] ?? '') === 'Technician'
     <div class="app-content">
         <main class="main-wrapper">
 
-<?php if ($flash): ?>
-    <div style="background-color: <?= $flash['type'] === 'success' ? '#ecfdf5' : ($flash['type'] === 'danger' ? '#fef2f2' : '#eff6ff') ?>; border: 1px solid <?= $flash['type'] === 'success' ? '#a7f3d0' : ($flash['type'] === 'danger' ? '#fecdd3' : '#bfdbfe') ?>; color: <?= $flash['type'] === 'success' ? '#065f46' : ($flash['type'] === 'danger' ? '#991b1b' : '#1e40af') ?>; border-radius: 8px; padding: 0.85rem 1.25rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; font-size: 0.92rem;">
-        <div><?= htmlspecialchars($flash['message']) ?></div>
-        <button type="button" onclick="this.parentElement.style.display='none'" style="background:none; border:none; cursor:pointer; font-size:1.1rem; color:inherit; font-weight:bold;">&times;</button>
+<div id="ueToastContainer" class="ue-toast-container">
+<?php if ($flash):
+    $toastVariant = $flash['type'] === 'success' ? 'success' : ($flash['type'] === 'danger' ? 'danger' : 'info');
+?>
+    <div class="ue-toast ue-toast-<?= $toastVariant ?>" role="alert">
+        <div class="ue-toast-msg"><?= htmlspecialchars($flash['message']) ?></div>
+        <button type="button" class="ue-toast-close" aria-label="Close">&times;</button>
+        <div class="ue-toast-progress"></div>
     </div>
 <?php endif; ?>
+</div>

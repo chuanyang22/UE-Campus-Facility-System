@@ -191,7 +191,8 @@ INSERT INTO `user` (`UserID`, `FullName`, `CampusEmail`, `PhoneNo`, `UserRole`, 
 ('U1002', 'Sarah Lee', 'sarahlee@student.campus.edu', '013-8899776', 'Student', 'Active', '$2y$10$e8wFwO4q49tX6iV0v3cQyeC.kR11GfZo23YhZz6Lqm8.W4E2Z9jKm'),
 ('U1003', 'Dr. Farhan Azman', 'farhan@staff.campus.edu', '017-4455661', 'Staff', 'Active', '$2y$10$e8wFwO4q49tX6iV0v3cQyeC.kR11GfZo23YhZz6Lqm8.W4E2Z9jKm'),
 ('U1004', 'Admin Facilities', 'admin@campus.edu', '019-9988770', 'Admin', 'Active', '$2y$10$e8wFwO4q49tX6iV0v3cQyeC.kR11GfZo23YhZz6Lqm8.W4E2Z9jKm'),
-('T0001', 'Encik Hafiz Rahman', 'hafiz.tech@campus.edu', '012-7788990', 'Technician', 'Active', '$2y$10$e8wFwO4q49tX6iV0v3cQyeC.kR11GfZo23YhZz6Lqm8.W4E2Z9jKm');
+('T0001', 'Encik Hafiz Rahman', 'hafiz.tech@campus.edu', '012-7788990', 'Technician', 'Active', '$2y$10$e8wFwO4q49tX6iV0v3cQyeC.kR11GfZo23YhZz6Lqm8.W4E2Z9jKm'),
+('A240113', 'Tie Sing Wee', 'singwee@student.campus.edu', '012-8877665', 'Student', 'Active', '$2y$10$u.NV4QjZL9f6rYpx.xaVqu9.XRif5o8yxa93iZtXlk.W5fEGOGpee');
 
 --
 -- Indexes for dumped tables

@@ -1002,6 +1002,113 @@ body {
     background: rgba(239, 68, 68, 0.2);
     border-color: #dc2626;
 }
+
+/* Floating Toast Notifications */
+.ue-toast-container {
+    position: fixed;
+    top: 76px;
+    right: 20px;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    width: min(430px, calc(100vw - 32px));
+    pointer-events: none;
+}
+
+@keyframes ueToastIn {
+    from {
+        opacity: 0;
+        transform: translateX(24px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+.ue-toast {
+    pointer-events: auto;
+    position: relative;
+    overflow: hidden;
+    border-radius: 12px;
+    padding: 0.9rem 1.15rem 1.1rem;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    font-weight: 500;
+    border: 1px solid transparent;
+    animation: ueToastIn 0.25s ease-out forwards;
+}
+
+.ue-toast.is-closing {
+    opacity: 0;
+    transform: translateX(24px);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.ue-toast-success {
+    background-color: #ecfdf5;
+    border-color: #a7f3d0;
+    color: #065f46;
+}
+.ue-toast-danger {
+    background-color: #fef2f2;
+    border-color: #fecdd3;
+    color: #991b1b;
+}
+.ue-toast-info {
+    background-color: #eff6ff;
+    border-color: #bfdbfe;
+    color: #1e40af;
+}
+
+[data-theme="dark"] .ue-toast-success {
+    background-color: #064e3b;
+    border-color: #059669;
+    color: #d1fae5;
+}
+[data-theme="dark"] .ue-toast-danger {
+    background-color: #7f1d1d;
+    border-color: #dc2626;
+    color: #fee2e2;
+}
+[data-theme="dark"] .ue-toast-info {
+    background-color: #1e3a8a;
+    border-color: #3b82f6;
+    color: #dbeafe;
+}
+
+.ue-toast-close {
+    background: none;
+    border: none;
+    color: inherit;
+    font-size: 1.25rem;
+    line-height: 1;
+    font-weight: 700;
+    cursor: pointer;
+    opacity: 0.7;
+    padding: 0 0.15rem;
+    flex-shrink: 0;
+}
+.ue-toast-close:hover {
+    opacity: 1;
+}
+
+.ue-toast-progress {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 4px;
+    width: 100%;
+}
+.ue-toast-success .ue-toast-progress { background-color: #10b981; }
+.ue-toast-danger .ue-toast-progress  { background-color: #ef4444; }
+.ue-toast-info .ue-toast-progress    { background-color: #3b82f6; }
 [data-theme="dark"] #qrModal > div {
     background: #1e293b !important;
     color: #f1f5f9 !important;

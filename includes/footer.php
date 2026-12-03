@@ -65,6 +65,49 @@ function toggleUeTheme() {
     updateThemeBtnIcon();
 }
 document.addEventListener('DOMContentLoaded', updateThemeBtnIcon);
+
+function initUeToast(toastEl) {
+    if (!toastEl || toastEl.dataset.toastInit === '1') return;
+    toastEl.dataset.toastInit = '1';
+
+    var msgEl = toastEl.querySelector('.ue-toast-msg');
+    var barEl = toastEl.querySelector('.ue-toast-progress');
+    var closeBtn = toastEl.querySelector('.ue-toast-close');
+    var msgLen = msgEl ? (msgEl.textContent || '').trim().length : 0;
+    var duration = Math.max(5000, 3000 + msgLen * 50);
+
+    var closed = false;
+    var timerId = null;
+
+    function closeToast() {
+        if (closed) return;
+        closed = true;
+        if (timerId) clearTimeout(timerId);
+        toastEl.classList.add('is-closing');
+        setTimeout(function () {
+            if (toastEl.parentNode) toastEl.parentNode.removeChild(toastEl);
+        }, 260);
+    }
+
+    if (closeBtn) {
+        closeBtn.addEventListener('click', closeToast);
+    }
+
+    if (barEl) {
+        requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+                barEl.style.transition = 'width ' + duration + 'ms linear';
+                barEl.style.width = '0%';
+            });
+        });
+    }
+
+    timerId = setTimeout(closeToast, duration);
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('#ueToastContainer .ue-toast').forEach(initUeToast);
+});
 </script>
 <script src="<?= $baseUrl ?>assets/js/app.js"></script>
 </body>

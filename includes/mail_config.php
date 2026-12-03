@@ -9,8 +9,8 @@
 
 declare(strict_types=1);
 
-define('GMAIL_USER', 'teechuanyang0322@gmail.com');        // e.g. 'youraccount@gmail.com'
-define('GMAIL_APP_PASS', 'cgcc vxjw npzi fdab');    // e.g. 'abcd efgh ijkl mnop' (16-char App Password)
+define('GMAIL_USER', 'singweetie@gmail.com');        // Sender Gmail address
+define('GMAIL_APP_PASS', '');                        // Paste 16-char Google App Password for singweetie@gmail.com
 define('GMAIL_FROM_NAME', 'UE Campus Facility System');
 
 /**
@@ -21,7 +21,8 @@ define('GMAIL_FROM_NAME', 'UE Campus Facility System');
  *   'a240112@campus.edu.my' => 'your.real.email@gmail.com',
  */
 define('EMAIL_REMAP', [
-    'a240112@campus.edu.my' => 'teechuanyang0322@gmail.com',
+    'a240112@campus.edu.my'     => 'teechuanyang0322@gmail.com',
+    'singwee@student.campus.edu' => 'singweetie@gmail.com',
 ]);
 
 /**
