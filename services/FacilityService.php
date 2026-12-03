@@ -21,6 +21,7 @@ class FacilityService {
         try {
             $this->db->exec("ALTER TABLE facility ADD COLUMN IF NOT EXISTS HasAircond TINYINT(1) NOT NULL DEFAULT 1");
             $this->db->exec("ALTER TABLE facility ADD COLUMN IF NOT EXISTS OperatingHours VARCHAR(50) NOT NULL DEFAULT '08:00 - 21:00'");
+            $this->db->exec("ALTER TABLE facility ADD COLUMN IF NOT EXISTS FloorZone VARCHAR(100) DEFAULT NULL");
         } catch (Throwable $e) {}
     }
 
@@ -42,7 +43,7 @@ class FacilityService {
      * 2.2 Search & Filter Facility Catalog (FR-2.2)
      */
     public function getFacilities(array $filters = []): array {
-        $sql = 'SELECT FacilityID, FacilityName, Category, LocationBlock, Capacity, AvailabilityStatus, HasAircond, OperatingHours
+        $sql = 'SELECT FacilityID, FacilityName, Category, LocationBlock, Capacity, AvailabilityStatus, HasAircond, OperatingHours, FloorZone
                 FROM facility
                 WHERE 1=1';
         $params = [];
@@ -89,7 +90,7 @@ class FacilityService {
 
     public function getFacilityById(string $facilityId): ?array {
         $stmt = $this->db->prepare(
-            'SELECT FacilityID, FacilityName, Category, LocationBlock, Capacity, AvailabilityStatus, HasAircond, OperatingHours
+            'SELECT FacilityID, FacilityName, Category, LocationBlock, Capacity, AvailabilityStatus, HasAircond, OperatingHours, FloorZone
              FROM facility
              WHERE FacilityID = ?
              LIMIT 1'
@@ -371,6 +372,25 @@ class FacilityService {
         }
 
         return $errors;
+    }
+
+    public function moveFacilityToZone(string $facilityId, string $zoneName): array {
+        $existing = $this->getFacilityById($facilityId);
+        if (!$existing) {
+            return ['success' => false, 'message' => "Facility '{$facilityId}' not found."];
+        }
+        $zoneName = trim($zoneName);
+        if ($zoneName === '' || mb_strlen($zoneName) > 100) {
+            return ['success' => false, 'message' => 'Building zone name must be between 1 and 100 characters.'];
+        }
+
+        $stmt = $this->db->prepare('UPDATE facility SET FloorZone = ? WHERE FacilityID = ?');
+        $stmt->execute([$zoneName, $facilityId]);
+
+        return [
+            'success' => true,
+            'message' => "Moved {$existing['FacilityName']} ({$facilityId}) to '{$zoneName}'.",
+        ];
     }
 
     private function facilityNameExists(string $name, ?string $excludeId): bool {

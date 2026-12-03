@@ -15,6 +15,30 @@ $activeNav = 'floor_plan';
 
 $facilityService = new FacilityService();
 $isLoggedIn      = AuthService::isLoggedIn();
+$isAdmin         = AuthService::isAdmin();
+
+// Handle Admin Move Facility to Zone POST
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'move_zone') {
+    if (!$isAdmin) {
+        AuthService::setFlash('danger', 'Administrator access is required to move facilities.');
+    } else {
+        $fid        = trim((string)($_POST['facility_id'] ?? ''));
+        $targetZone = trim((string)($_POST['target_zone'] ?? ''));
+        if ($targetZone === '__CUSTOM__') {
+            $targetZone = trim((string)($_POST['custom_zone'] ?? ''));
+        }
+        $res = $facilityService->moveFacilityToZone($fid, $targetZone);
+        AuthService::setFlash($res['success'] ? 'success' : 'danger', $res['message']);
+    }
+    $qs = http_build_query([
+        'date'       => $_POST['date'] ?? date('Y-m-d'),
+        'start_time' => $_POST['start_time'] ?? '08:00',
+        'end_time'   => $_POST['end_time'] ?? '10:00',
+        'zone'       => $_POST['current_filter_zone'] ?? 'ALL',
+    ]);
+    header('Location: floor_plan.php?' . $qs);
+    exit;
+}
 
 $todayDate  = date('Y-m-d');
 $maxDate    = date('Y-m-d', strtotime('+2 days'));
@@ -60,6 +84,11 @@ $floorData = $facilityService->getFloorPlanData($targetDate, $startTime, $endTim
  * any new LocationBlock automatically creates its own Building Zone!
  */
 function resolveBuildingZone(array $fac): string {
+    $customZone = trim((string)($fac['FloorZone'] ?? ''));
+    if ($customZone !== '') {
+        return $customZone;
+    }
+
     $block = trim((string)($fac['LocationBlock'] ?? ''));
     $lower = strtolower($block);
 
@@ -293,15 +322,23 @@ require_once __DIR__ . '/../../includes/header.php';
         </div>
     </div>
 
+    <?php if ($isAdmin): ?>
+        <div style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; border-radius: 8px; padding: 0.65rem 1rem; margin-bottom: 1rem; font-size: 0.85rem; display: flex; align-items: center; gap: 0.5rem;">
+            <strong>Admin Layout Mode:</strong> Drag any room or court directly into another Building Zone box (or click it) to move it.
+        </div>
+    <?php endif; ?>
+
     <div style="overflow-x: auto; border: 1px solid var(--border-color); border-radius: 12px; background: var(--body-bg); padding: 0.75rem;">
-        <svg viewBox="0 0 <?= $svgWidth ?> <?= $svgHeight ?>" style="width: 100%; max-width: <?= $svgWidth ?>px; margin: 0 auto; height: auto; display: block;" xmlns="http://www.w3.org/2000/svg">
+        <svg id="campusFloorSvg" viewBox="0 0 <?= $svgWidth ?> <?= $svgHeight ?>" style="width: 100%; max-width: <?= $svgWidth ?>px; margin: 0 auto; height: auto; display: block; user-select: none;" xmlns="http://www.w3.org/2000/svg">
             <?php foreach ($zoneBoxes as $zb):
                 $zx = $marginX + ($zb['col'] * ($zoneWidth + $zoneGapX));
                 $zy = $rowYOffsets[$zb['row']];
                 $zh = $rowHeights[$zb['row']];
             ?>
                 <!-- Building Zone Box -->
-                <rect x="<?= $zx ?>" y="<?= $zy ?>" width="<?= $zoneWidth ?>" height="<?= $zh ?>" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2" />
+                <rect class="svg-zone-box" data-zone-name="<?= htmlspecialchars($zb['name']) ?>"
+                      x="<?= $zx ?>" y="<?= $zy ?>" width="<?= $zoneWidth ?>" height="<?= $zh ?>" rx="14"
+                      fill="#ffffff" stroke="#cbd5e1" stroke-width="2" />
                 <text x="<?= $zx + 22 ?>" y="<?= $zy + 34 ?>" font-family="Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#0f172a">
                     <?= htmlspecialchars(mb_strimwidth($zb['name'], 0, 42, '...')) ?>
                 </text>
@@ -322,6 +359,7 @@ require_once __DIR__ . '/../../includes/header.php';
                         'name'        => $f['FacilityName'],
                         'category'    => $f['Category'],
                         'block'       => $f['LocationBlock'],
+                        'zone'        => $zb['name'],
                         'capacity'    => (int)$f['Capacity'],
                         'aircond'     => ((int)$f['HasAircond'] === 1) ? 'Yes' : 'No',
                         'hours'       => $f['OperatingHours'],
@@ -329,7 +367,11 @@ require_once __DIR__ . '/../../includes/header.php';
                         'live_label'  => $f['live_label'],
                     ], JSON_UNESCAPED_UNICODE), ENT_QUOTES);
                 ?>
-                    <g class="svg-room-node" onclick="openFloorPreview(<?= $payload ?>)" style="cursor: pointer;">
+                    <g class="svg-room-node"
+                       data-facility-id="<?= htmlspecialchars($f['FacilityID']) ?>"
+                       data-current-zone="<?= htmlspecialchars($zb['name']) ?>"
+                       onclick="if (!window.__svgJustDragged) openFloorPreview(<?= $payload ?>)"
+                       style="cursor: <?= $isAdmin ? 'grab' : 'pointer' ?>;">
                         <rect x="<?= $rx ?>" y="<?= $ry ?>" width="<?= $roomW ?>" height="<?= $roomH ?>" rx="10"
                               fill="<?= $colors['fill'] ?>" stroke="<?= $colors['stroke'] ?>" stroke-width="2.5" />
                         <text x="<?= $rx + 14 ?>" y="<?= $ry + 26 ?>" font-family="Segoe UI, sans-serif" font-size="13" font-weight="800" fill="<?= $colors['text'] ?>">
@@ -395,6 +437,44 @@ require_once __DIR__ . '/../../includes/header.php';
                 Proceed to Book &rarr;
             </a>
         </div>
+
+        <?php if ($isAdmin): ?>
+            <form method="POST" id="fpModalMoveForm" style="margin-top: 1.15rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">
+                <input type="hidden" name="action" value="move_zone">
+                <input type="hidden" name="facility_id" id="fpMoveFacilityId" value="">
+                <input type="hidden" name="date" value="<?= htmlspecialchars($targetDate) ?>">
+                <input type="hidden" name="start_time" value="<?= htmlspecialchars($startTime) ?>">
+                <input type="hidden" name="end_time" value="<?= htmlspecialchars($endTime) ?>">
+                <input type="hidden" name="current_filter_zone" value="<?= htmlspecialchars($zoneFilter) ?>">
+
+                <label for="fpMoveZoneSelect" style="display: block; font-size: 0.82rem; font-weight: 700; color: var(--text-heading); margin-bottom: 0.4rem;">
+                    Move to Building Zone (Admin)
+                </label>
+                <div style="display: flex; gap: 0.5rem;">
+                    <select id="fpMoveZoneSelect" name="target_zone" class="form-select" style="flex: 1;" onchange="toggleCustomZoneInput(this.value)">
+                        <?php foreach ($zoneOptions as $zOpt): ?>
+                            <option value="<?= htmlspecialchars($zOpt) ?>"><?= htmlspecialchars($zOpt) ?></option>
+                        <?php endforeach; ?>
+                        <option value="__CUSTOM__">+ New Building Zone...</option>
+                    </select>
+                    <button type="submit" class="btn btn-dark" style="white-space: nowrap;">Move</button>
+                </div>
+                <input type="text" id="fpCustomZoneInput" name="custom_zone" class="form-control"
+                       placeholder="Enter new building zone name..."
+                       style="display: none; margin-top: 0.5rem;">
+            </form>
+
+            <!-- Hidden form for SVG Drag-and-Drop -->
+            <form method="POST" id="fpDragMoveForm" style="display: none;">
+                <input type="hidden" name="action" value="move_zone">
+                <input type="hidden" name="facility_id" id="fpDragFacilityId" value="">
+                <input type="hidden" name="target_zone" id="fpDragTargetZone" value="">
+                <input type="hidden" name="date" value="<?= htmlspecialchars($targetDate) ?>">
+                <input type="hidden" name="start_time" value="<?= htmlspecialchars($startTime) ?>">
+                <input type="hidden" name="end_time" value="<?= htmlspecialchars($endTime) ?>">
+                <input type="hidden" name="current_filter_zone" value="<?= htmlspecialchars($zoneFilter) ?>">
+            </form>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -433,12 +513,124 @@ function openFloorPreview(data) {
         bookBtn.style.display = 'none';
     }
 
+    var moveFacInput = document.getElementById('fpMoveFacilityId');
+    var moveSel      = document.getElementById('fpMoveZoneSelect');
+    if (moveFacInput && moveSel) {
+        moveFacInput.value = data.id;
+        moveSel.value      = data.zone || '';
+        toggleCustomZoneInput(moveSel.value);
+    }
+
     document.getElementById('floorPreviewModal').style.display = 'flex';
+}
+
+function toggleCustomZoneInput(val) {
+    var inp = document.getElementById('fpCustomZoneInput');
+    if (inp) {
+        inp.style.display = (val === '__CUSTOM__') ? 'block' : 'none';
+        inp.required = (val === '__CUSTOM__');
+    }
 }
 
 function closeFloorPreview() {
     document.getElementById('floorPreviewModal').style.display = 'none';
 }
+
+<?php if ($isAdmin): ?>
+// Admin SVG Drag-and-Drop between Building Zones
+(function() {
+    var svg = document.getElementById('campusFloorSvg');
+    if (!svg) return;
+
+    var dragNode = null;
+    var startPt  = null;
+    var hasMoved = false;
+    var zones    = Array.prototype.slice.call(svg.querySelectorAll('.svg-zone-box'));
+
+    function clientToSvg(clientX, clientY) {
+        var pt = svg.createSVGPoint();
+        pt.x = clientX;
+        pt.y = clientY;
+        return pt.matrixTransform(svg.getScreenCTM().inverse());
+    }
+
+    function findZoneAt(svgX, svgY) {
+        for (var i = 0; i < zones.length; i++) {
+            var z = zones[i];
+            var x = parseFloat(z.getAttribute('x'));
+            var y = parseFloat(z.getAttribute('y'));
+            var w = parseFloat(z.getAttribute('width'));
+            var h = parseFloat(z.getAttribute('height'));
+            if (svgX >= x && svgX <= x + w && svgY >= y && svgY <= y + h) {
+                return z;
+            }
+        }
+        return null;
+    }
+
+    svg.querySelectorAll('.svg-room-node').forEach(function(node) {
+        node.addEventListener('pointerdown', function(e) {
+            if (e.button !== 0) return;
+            dragNode = node;
+            startPt  = clientToSvg(e.clientX, e.clientY);
+            hasMoved = false;
+            window.__svgJustDragged = false;
+            node.setPointerCapture(e.pointerId);
+        });
+
+        node.addEventListener('pointermove', function(e) {
+            if (!dragNode) return;
+            var cur = clientToSvg(e.clientX, e.clientY);
+            var dx = cur.x - startPt.x;
+            var dy = cur.y - startPt.y;
+            if (!hasMoved && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
+                hasMoved = true;
+                window.__svgJustDragged = true;
+                dragNode.style.cursor = 'grabbing';
+                dragNode.style.opacity = '0.85';
+                svg.appendChild(dragNode); // bring to front
+            }
+            if (hasMoved) {
+                dragNode.setAttribute('transform', 'translate(' + dx + ',' + dy + ')');
+                var hovered = findZoneAt(cur.x, cur.y);
+                zones.forEach(function(z) {
+                    var isTarget = (hovered === z && z.getAttribute('data-zone-name') !== dragNode.getAttribute('data-current-zone'));
+                    z.setAttribute('stroke', isTarget ? '#2563eb' : '#cbd5e1');
+                    z.setAttribute('stroke-width', isTarget ? '3' : '2');
+                    z.setAttribute('stroke-dasharray', isTarget ? '6 4' : '');
+                });
+            }
+        });
+
+        node.addEventListener('pointerup', function(e) {
+            if (!dragNode) return;
+            var cur = clientToSvg(e.clientX, e.clientY);
+            var targetZoneEl = hasMoved ? findZoneAt(cur.x, cur.y) : null;
+            var targetZone   = targetZoneEl ? targetZoneEl.getAttribute('data-zone-name') : null;
+            var currentZone  = dragNode.getAttribute('data-current-zone');
+            var fid          = dragNode.getAttribute('data-facility-id');
+
+            dragNode.removeAttribute('transform');
+            dragNode.style.cursor = 'grab';
+            dragNode.style.opacity = '1';
+            zones.forEach(function(z) {
+                z.setAttribute('stroke', '#cbd5e1');
+                z.setAttribute('stroke-width', '2');
+                z.removeAttribute('stroke-dasharray');
+            });
+            dragNode = null;
+
+            if (hasMoved && targetZone && targetZone !== currentZone) {
+                document.getElementById('fpDragFacilityId').value = fid;
+                document.getElementById('fpDragTargetZone').value = targetZone;
+                document.getElementById('fpDragMoveForm').submit();
+            } else if (hasMoved) {
+                setTimeout(function() { window.__svgJustDragged = false; }, 50);
+            }
+        });
+    });
+})();
+<?php endif; ?>
 
 var fpTodayStr = <?= json_encode($todayDate) ?>;
 var fpStartMins = <?= (int)$startMins ?>;

@@ -362,6 +362,8 @@ class UserService {
             }
             if (strlen($newPassword) < 6) {
                 $errors['NewPassword'] = 'New password must be at least 6 characters long.';
+            } elseif ($existingHash && password_verify($newPassword, (string)$existingHash)) {
+                $errors['NewPassword'] = 'New password cannot be the same as your current password.';
             } elseif ($newPassword !== $confirmPassword) {
                 $errors['ConfirmPassword'] = 'New password confirmation does not match.';
             } else {
@@ -652,7 +654,7 @@ class UserService {
         }
         $tokenHash = hash('sha256', $rawToken);
         $stmt = $this->db->prepare(
-            'SELECT pr.UserID, pr.ExpiresAt, u.FullName, u.CampusEmail
+            'SELECT pr.UserID, pr.ExpiresAt, u.FullName, u.CampusEmail, u.PasswordHash
              FROM password_resets pr
              JOIN user u ON pr.UserID = u.UserID
              WHERE pr.TokenHash = ? AND pr.ExpiresAt >= NOW()
@@ -673,6 +675,9 @@ class UserService {
         }
         if (strlen($newPassword) < 6) {
             return ['success' => false, 'message' => 'New password must be at least 6 characters long.'];
+        }
+        if (!empty($record['PasswordHash']) && password_verify($newPassword, (string)$record['PasswordHash'])) {
+            return ['success' => false, 'message' => 'New password cannot be the same as your old password. Please choose a different password.'];
         }
         if ($newPassword !== $confirmPassword) {
             return ['success' => false, 'message' => 'Password confirmation does not match.'];
