@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $form = [
-        'UserID'          => strtoupper(trim((string)($_POST['UserID'] ?? ''))),
+        'UserID'          => trim((string)($_POST['UserID'] ?? '')),
         'FullName'        => trim((string)($_POST['FullName'] ?? '')),
         'CampusEmail'     => strtolower(trim((string)($_POST['CampusEmail'] ?? ''))),
         'PhoneNo'         => trim((string)($_POST['PhoneNo'] ?? '')),
@@ -68,28 +68,28 @@ require_once __DIR__ . '/../../includes/header.php';
 
 <div class="page-header-row">
     <div>
-        <h1 class="page-title">Register a New Campus Account</h1>
-        <p class="page-subtitle">Follow the simple steps below to create your account and start booking campus facilities.</p>
+        <h1 class="page-title">Register</h1>
+        <p class="page-subtitle">Create a Student or Staff account to book campus facilities.</p>
     </div>
     <div>
         <a href="../../index.php" class="btn btn-cancel">&larr; Back to Home</a>
     </div>
 </div>
 
-<div class="ui-card" style="max-width: 780px; margin: 0 auto;">
-    <!-- Clear Mode Switcher Tabs -->
+<div class="ui-card" style="max-width: 680px; margin: 0 auto;">
+    <!-- Mode Switcher Tabs -->
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 1.5rem; background: var(--body-bg); padding: 0.35rem; border-radius: 10px; border: 1px solid var(--border-color);">
         <a href="login.php" class="btn btn-cancel" style="text-align: center; font-weight: 600; background: transparent;">
-            Sign In (Existing User)
+            Sign In
         </a>
         <a href="register.php" class="btn btn-primary-blue" style="text-align: center; font-weight: 700;">
-            Register New Account
+            Register
         </a>
     </div>
 
     <?php if (!empty($errors)): ?>
         <div class="alert-banner-red" style="margin-bottom: 1.25rem; padding: 0.85rem 1rem; border-radius: 8px;">
-            <strong>Please check the highlighted fields below:</strong>
+            <strong>Please check the highlighted fields:</strong>
             <ul style="margin: 0.4rem 0 0 1.2rem; font-size: 0.88rem;">
                 <?php foreach ($errors as $err): ?>
                     <li><?= htmlspecialchars($err) ?></li>
@@ -101,71 +101,71 @@ require_once __DIR__ . '/../../includes/header.php';
     <form method="POST" novalidate>
         <div class="form-grid-2col">
             <div class="form-group">
-                <label for="UserID">1. Student or Staff ID *</label>
+                <label for="UserID">Student / Staff ID *</label>
                 <input type="text" id="UserID" name="UserID"
                        class="form-control <?= isset($errors['UserID']) ? 'is-invalid' : '' ?>"
-                       placeholder="e.g. A240200 or S0105" maxlength="10"
+                       placeholder="e.g. A11111" maxlength="6"
                        value="<?= htmlspecialchars($form['UserID']) ?>" required>
-                <small style="color: <?= isset($errors['UserID']) ? 'var(--danger-red)' : 'var(--text-muted)' ?>; margin-top: 0.3rem; font-size: 0.82rem;">
-                    <?= isset($errors['UserID']) ? htmlspecialchars($errors['UserID']) : '3–10 letters/numbers with no spaces (e.g. A240200).' ?>
-                </small>
+                <?php if (isset($errors['UserID'])): ?>
+                    <small style="color: var(--danger-red); margin-top: 0.25rem; font-size: 0.82rem;"><?= htmlspecialchars($errors['UserID']) ?></small>
+                <?php endif; ?>
             </div>
 
             <div class="form-group">
-                <label for="UserRole">2. Who Are You? *</label>
+                <label for="UserRole">Role *</label>
                 <select id="UserRole" name="UserRole" class="form-select <?= isset($errors['UserRole']) ? 'is-invalid' : '' ?>">
                     <option value="Student" <?= $form['UserRole'] === 'Student' ? 'selected' : '' ?>>Student</option>
-                    <option value="Staff" <?= $form['UserRole'] === 'Staff' ? 'selected' : '' ?>>Staff / Lecturer</option>
+                    <option value="Staff" <?= $form['UserRole'] === 'Staff' ? 'selected' : '' ?>>Staff</option>
                 </select>
-                <small style="color: <?= isset($errors['UserRole']) ? 'var(--danger-red)' : 'var(--text-muted)' ?>; margin-top: 0.3rem; font-size: 0.82rem;">
-                    <?= isset($errors['UserRole']) ? htmlspecialchars($errors['UserRole']) : 'Select Student if you are studying, or Staff if you teach/work here.' ?>
-                </small>
+                <?php if (isset($errors['UserRole'])): ?>
+                    <small style="color: var(--danger-red); margin-top: 0.25rem; font-size: 0.82rem;"><?= htmlspecialchars($errors['UserRole']) ?></small>
+                <?php endif; ?>
             </div>
         </div>
 
         <div class="form-group">
-            <label for="FullName">3. Your Full Name *</label>
+            <label for="FullName">Full Name *</label>
             <input type="text" id="FullName" name="FullName"
                    class="form-control <?= isset($errors['FullName']) ? 'is-invalid' : '' ?>"
                    placeholder="e.g. Tee Chuan Yang" maxlength="100"
                    value="<?= htmlspecialchars($form['FullName']) ?>" required>
-            <small style="color: <?= isset($errors['FullName']) ? 'var(--danger-red)' : 'var(--text-muted)' ?>; margin-top: 0.3rem; font-size: 0.82rem;">
-                <?= isset($errors['FullName']) ? htmlspecialchars($errors['FullName']) : 'Enter your full name as printed on your student or staff ID card.' ?>
-            </small>
+            <?php if (isset($errors['FullName'])): ?>
+                <small style="color: var(--danger-red); margin-top: 0.25rem; font-size: 0.82rem;"><?= htmlspecialchars($errors['FullName']) ?></small>
+            <?php endif; ?>
         </div>
 
         <div class="form-grid-2col">
             <div class="form-group">
-                <label for="CampusEmail">4. Campus Email Address *</label>
+                <label for="CampusEmail">Campus Email *</label>
                 <input type="email" id="CampusEmail" name="CampusEmail"
                        class="form-control <?= isset($errors['CampusEmail']) ? 'is-invalid' : '' ?>"
-                       placeholder="e.g. name@student.campus.edu" maxlength="100"
+                       placeholder="e.g. abc@student.campus.edu" maxlength="100"
                        value="<?= htmlspecialchars($form['CampusEmail']) ?>" required>
-                <small style="color: <?= isset($errors['CampusEmail']) ? 'var(--danger-red)' : 'var(--text-muted)' ?>; margin-top: 0.3rem; font-size: 0.82rem;">
-                    <?= isset($errors['CampusEmail']) ? htmlspecialchars($errors['CampusEmail']) : 'Use a valid email format like name@student.campus.edu.' ?>
-                </small>
+                <?php if (isset($errors['CampusEmail'])): ?>
+                    <small style="color: var(--danger-red); margin-top: 0.25rem; font-size: 0.82rem;"><?= htmlspecialchars($errors['CampusEmail']) ?></small>
+                <?php endif; ?>
             </div>
 
             <div class="form-group">
-                <label for="PhoneNo">5. Mobile Phone Number *</label>
+                <label for="PhoneNo">Phone Number *</label>
                 <input type="text" id="PhoneNo" name="PhoneNo"
                        class="form-control <?= isset($errors['PhoneNo']) ? 'is-invalid' : '' ?>"
                        placeholder="e.g. 012-3456789" maxlength="15"
                        value="<?= htmlspecialchars($form['PhoneNo']) ?>" required>
-                <small style="color: <?= isset($errors['PhoneNo']) ? 'var(--danger-red)' : 'var(--text-muted)' ?>; margin-top: 0.3rem; font-size: 0.82rem;">
-                    <?= isset($errors['PhoneNo']) ? htmlspecialchars($errors['PhoneNo']) : '8–15 digits (e.g. 012-3456789) for booking & maintenance alerts.' ?>
-                </small>
+                <?php if (isset($errors['PhoneNo'])): ?>
+                    <small style="color: var(--danger-red); margin-top: 0.25rem; font-size: 0.82rem;"><?= htmlspecialchars($errors['PhoneNo']) ?></small>
+                <?php endif; ?>
             </div>
         </div>
 
         <div class="form-grid-2col">
             <div class="form-group">
-                <label for="Password">6. Create a Password *</label>
+                <label for="Password">Password *</label>
                 <div style="position: relative; display: flex; align-items: center;">
                     <input type="password" id="Password" name="Password"
                            class="form-control <?= isset($errors['Password']) ? 'is-invalid' : '' ?>"
                            style="padding-right: 2.75rem; width: 100%;"
-                           placeholder="At least 6 characters" required>
+                           placeholder="Min 6 characters" required>
                     <button type="button" onclick="toggleRegEye('Password', this)"
                             aria-label="Show or hide password"
                             style="position: absolute; right: 0.65rem; background: none; border: none; cursor: pointer; color: var(--text-muted); padding: 0.25rem; display: flex; align-items: center;">
@@ -175,18 +175,18 @@ require_once __DIR__ . '/../../includes/header.php';
                         </svg>
                     </button>
                 </div>
-                <small style="color: <?= isset($errors['Password']) ? 'var(--danger-red)' : 'var(--text-muted)' ?>; margin-top: 0.3rem; font-size: 0.82rem;">
-                    <?= isset($errors['Password']) ? htmlspecialchars($errors['Password']) : 'Must be at least 6 characters long.' ?>
-                </small>
+                <?php if (isset($errors['Password'])): ?>
+                    <small style="color: var(--danger-red); margin-top: 0.25rem; font-size: 0.82rem;"><?= htmlspecialchars($errors['Password']) ?></small>
+                <?php endif; ?>
             </div>
 
             <div class="form-group">
-                <label for="ConfirmPassword">7. Re-type Password to Confirm *</label>
+                <label for="ConfirmPassword">Confirm Password *</label>
                 <div style="position: relative; display: flex; align-items: center;">
                     <input type="password" id="ConfirmPassword" name="ConfirmPassword"
                            class="form-control <?= isset($errors['ConfirmPassword']) ? 'is-invalid' : '' ?>"
                            style="padding-right: 2.75rem; width: 100%;"
-                           placeholder="Type the same password again" required>
+                           placeholder="Repeat password" required>
                     <button type="button" onclick="toggleRegEye('ConfirmPassword', this)"
                             aria-label="Show or hide confirm password"
                             style="position: absolute; right: 0.65rem; background: none; border: none; cursor: pointer; color: var(--text-muted); padding: 0.25rem; display: flex; align-items: center;">
@@ -196,9 +196,9 @@ require_once __DIR__ . '/../../includes/header.php';
                         </svg>
                     </button>
                 </div>
-                <small style="color: <?= isset($errors['ConfirmPassword']) ? 'var(--danger-red)' : 'var(--text-muted)' ?>; margin-top: 0.3rem; font-size: 0.82rem;">
-                    <?= isset($errors['ConfirmPassword']) ? htmlspecialchars($errors['ConfirmPassword']) : 'Must match the password you entered on the left.' ?>
-                </small>
+                <?php if (isset($errors['ConfirmPassword'])): ?>
+                    <small style="color: var(--danger-red); margin-top: 0.25rem; font-size: 0.82rem;"><?= htmlspecialchars($errors['ConfirmPassword']) ?></small>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -214,10 +214,10 @@ require_once __DIR__ . '/../../includes/header.php';
 
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-top: 1.25rem; flex-wrap: wrap;">
             <span style="font-size: 0.86rem; color: var(--text-muted);">
-                Already have an account? <a href="login.php" style="color: var(--primary-blue); font-weight: 700;">Sign in here &rarr;</a>
+                Already have an account? <a href="login.php" style="color: var(--primary-blue); font-weight: 700;">Sign in &rarr;</a>
             </span>
             <button type="submit" class="btn btn-primary-blue" style="padding: 0.65rem 1.5rem; font-weight: 700;">
-                Create Account &amp; Continue
+                Create Account
             </button>
         </div>
     </form>

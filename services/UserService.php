@@ -53,7 +53,7 @@ class UserService {
             ];
         }
 
-        $userId      = strtoupper(trim((string)$data['UserID']));
+        $userId      = trim((string)$data['UserID']);
         $fullName    = trim((string)$data['FullName']);
         $campusEmail = strtolower(trim((string)$data['CampusEmail']));
         $phoneNo     = trim((string)$data['PhoneNo']);
@@ -101,11 +101,15 @@ class UserService {
     private function validateRegistrationInput(array $data, bool $allowAdminRoles): array {
         $errors = [];
 
-        $userId = strtoupper(trim((string)($data['UserID'] ?? '')));
+        $userId = trim((string)($data['UserID'] ?? ''));
         if ($userId === '') {
             $errors['UserID'] = 'Student / Staff ID is required.';
-        } elseif (!preg_match('/^[A-Z0-9]{3,10}$/', $userId)) {
-            $errors['UserID'] = 'ID must be 3–10 alphanumeric characters (e.g., A240115 or S0020).';
+        } elseif (!preg_match('/^[A-Z]/', $userId)) {
+            $errors['UserID'] = 'ID must start with a capital letter (A–Z), e.g. A11111.';
+        } elseif (strlen($userId) > 6) {
+            $errors['UserID'] = 'ID cannot exceed 6 characters (e.g. A11111).';
+        } elseif (!preg_match('/^[A-Z][0-9]{1,5}$/', $userId)) {
+            $errors['UserID'] = 'Characters after the first capital letter must be digits only (0–9), e.g. A11111.';
         } elseif ($this->userIdExists($userId)) {
             $errors['UserID'] = "User ID '{$userId}' is already registered.";
         }
