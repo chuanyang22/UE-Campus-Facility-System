@@ -218,7 +218,7 @@ require_once __DIR__ . '/../../includes/header.php';
                 (<span id="eqLoanCount"><?= count($loans) ?></span> <?= count($loans) === 1 ? 'record' : 'records' ?>)
             </h3>
             <p style="margin: 0.2rem 0 0 0; font-size: 0.84rem; color: var(--text-muted);">
-                <?= $isAdmin ? 'All active and past complimentary equipment loans across campus.' : 'Equipment borrowed under your facility bookings.' ?>
+                <?= $isAdmin ? 'All active and past complimentary equipment borrow records across campus.' : 'Equipment borrowed under your facility bookings.' ?>
             </p>
         </div>
     </div>
@@ -238,16 +238,17 @@ require_once __DIR__ . '/../../includes/header.php';
             <table class="ui-table eq-table" style="width: 100%; table-layout: auto;">
                 <thead>
                     <tr>
-                        <th style="padding: 0.7rem 0.75rem; white-space: nowrap;">Ref</th>
-                        <th style="padding: 0.7rem 0.75rem;">Equipment Item</th>
-                        <th style="padding: 0.7rem 0.5rem; text-align: center;">Qty</th>
-                        <th style="padding: 0.7rem 0.75rem;">Booking &amp; Venue</th>
+                        <th style="padding: 0.8rem 1.1rem; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em;">Ref</th>
+                        <th style="padding: 0.8rem 1rem; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em;">Equipment Item</th>
+                        <th style="padding: 0.8rem 0.85rem; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em;">Category</th>
+                        <th style="padding: 0.8rem 0.6rem; text-align: center; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em;">Qty</th>
+                        <th style="padding: 0.8rem 1rem; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em;">Booking &amp; Venue</th>
                         <?php if ($isAdmin): ?>
-                            <th style="padding: 0.7rem 0.75rem;">Borrower</th>
+                            <th style="padding: 0.8rem 1rem; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em;">Borrower</th>
                         <?php endif; ?>
-                        <th style="padding: 0.7rem 0.75rem;">Status</th>
+                        <th style="padding: 0.8rem 0.85rem; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em;">Status</th>
                         <?php if ($isAdmin): ?>
-                            <th style="padding: 0.7rem 0.75rem; text-align: right;">Action</th>
+                            <th style="padding: 0.8rem 1.1rem; text-align: left; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em;">Action</th>
                         <?php endif; ?>
                     </tr>
                 </thead>
@@ -274,45 +275,45 @@ require_once __DIR__ . '/../../includes/header.php';
                             data-search="<?= htmlspecialchars($loanSearch) ?>"
                             data-category="<?= htmlspecialchars($loan['Category'] ?? '') ?>"
                             data-status="<?= htmlspecialchars($loan['BorrowStatus'] ?? '') ?>">
-                            <td style="padding: 0.75rem; white-space: nowrap;">
-                                <strong style="color: var(--primary-blue); font-size: 0.88rem;"><?= htmlspecialchars($loan['EquipmentID']) ?></strong>
+                            <td style="padding: 0.9rem 1.1rem; white-space: nowrap;">
+                                <strong style="color: var(--primary-blue); font-size: 0.9rem;"><?= htmlspecialchars($loan['EquipmentID']) ?></strong>
                             </td>
-                            <td style="padding: 0.75rem;">
-                                <div style="font-weight: 700; color: var(--text-color); font-size: 0.9rem;">
+                            <td style="padding: 0.9rem 1rem;">
+                                <div style="font-weight: 700; color: var(--text-color); font-size: 0.92rem;">
                                     <?= htmlspecialchars($loan['ItemName']) ?>
                                 </div>
-                                <div style="margin-top: 0.25rem;">
-                                    <span class="pill-badge pill-open" style="font-size: 0.72rem; padding: 0.15rem 0.5rem;">
-                                        <?= htmlspecialchars($loan['Category']) ?>
-                                    </span>
-                                </div>
                             </td>
-                            <td style="padding: 0.75rem 0.5rem; text-align: center; font-weight: 700; white-space: nowrap;">
+                            <td style="padding: 0.9rem 0.85rem; white-space: nowrap;">
+                                <span class="pill-badge pill-open" style="font-size: 0.75rem;">
+                                    <?= htmlspecialchars($loan['Category']) ?>
+                                </span>
+                            </td>
+                            <td style="padding: 0.9rem 0.6rem; text-align: center; font-weight: 700; white-space: nowrap;">
                                 <?= (int)$loan['BorrowedQty'] ?>
                             </td>
-                            <td style="padding: 0.75rem;">
+                            <td style="padding: 0.9rem 1rem;">
                                 <div>
-                                    <a href="../booking/receipt.php?id=<?= urlencode($loan['BookingID']) ?>" style="font-weight: 700; color: var(--primary-blue); text-decoration: none; font-size: 0.88rem;">
+                                    <a href="../booking/receipt.php?id=<?= urlencode($loan['BookingID']) ?>" style="font-weight: 700; color: var(--primary-blue); text-decoration: none; font-size: 0.9rem;">
                                         <?= htmlspecialchars($loan['BookingID']) ?>
                                     </a>
                                 </div>
-                                <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px;">
+                                <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">
                                     <?= htmlspecialchars($loan['FacilityName']) ?> &bull; <?= htmlspecialchars(date('d M Y', strtotime($loan['BookingDate']))) ?>
                                 </div>
                             </td>
                             <?php if ($isAdmin): ?>
-                                <td style="padding: 0.75rem;">
-                                    <div style="font-weight: 600; color: var(--text-color); font-size: 0.88rem;"><?= htmlspecialchars($loan['BorrowerName']) ?></div>
-                                    <div style="font-size: 0.76rem; color: var(--text-muted);"><?= htmlspecialchars($loan['UserID']) ?></div>
+                                <td style="padding: 0.9rem 1rem;">
+                                    <div style="font-weight: 600; color: var(--text-color); font-size: 0.9rem;"><?= htmlspecialchars($loan['BorrowerName']) ?></div>
+                                    <div style="font-size: 0.78rem; color: var(--text-muted);"><?= htmlspecialchars($loan['UserID']) ?></div>
                                 </td>
                             <?php endif; ?>
-                            <td style="padding: 0.75rem; white-space: nowrap;">
+                            <td style="padding: 0.9rem 0.85rem; white-space: nowrap;">
                                 <span class="pill-badge <?= $statusBadge ?>">
                                     <?= htmlspecialchars($loan['BorrowStatus']) ?>
                                 </span>
                             </td>
                             <?php if ($isAdmin): ?>
-                                <td style="padding: 0.75rem; text-align: right; white-space: nowrap;">
+                                <td style="padding: 0.9rem 1.1rem; text-align: left; white-space: nowrap;">
                                     <?php if ($loan['BorrowStatus'] === 'Borrowed'): ?>
                                         <a href="return.php?id=<?= urlencode($loan['EquipmentID']) ?>" class="btn btn-outline-blue" style="font-size: 0.78rem; padding: 0.35rem 0.7rem;">
                                             Inspect Return

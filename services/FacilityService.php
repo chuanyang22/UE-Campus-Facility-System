@@ -17,6 +17,15 @@ class FacilityService {
         $this->ensureSchemaReady();
     }
 
+    public static function formatOperatingHours(string $hours): string {
+        if (preg_match('/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/', trim($hours), $m)) {
+            $s = date('g:i A', strtotime('1970-01-01 ' . $m[1]));
+            $e = date('g:i A', strtotime('1970-01-01 ' . $m[2]));
+            return "{$s} – {$e}";
+        }
+        return $hours;
+    }
+
     private function ensureSchemaReady(): void {
         try {
             $this->db->exec("ALTER TABLE facility ADD COLUMN IF NOT EXISTS HasAircond TINYINT(1) NOT NULL DEFAULT 1");
@@ -161,7 +170,7 @@ class FacilityService {
         $locationBlock  = trim((string)$data['LocationBlock']);
         $capacity       = (int)$data['Capacity'];
         $hasAircond     = isset($data['HasAircond']) && (string)$data['HasAircond'] === '1' ? 1 : 0;
-        $operatingHours = trim((string)($data['OperatingHours'] ?? '08:00 - 22:00'));
+        $operatingHours = trim((string)($data['OperatingHours'] ?? '08:00 - 21:00'));
         $status         = trim((string)($data['AvailabilityStatus'] ?? 'Available'));
         $description    = trim((string)($data['Description'] ?? ''));
         $rules          = trim((string)($data['RulesGuidelines'] ?? ''));
@@ -218,7 +227,7 @@ class FacilityService {
         $locationBlock  = trim((string)$data['LocationBlock']);
         $capacity       = (int)$data['Capacity'];
         $hasAircond     = isset($data['HasAircond']) && (string)$data['HasAircond'] === '1' ? 1 : 0;
-        $operatingHours = trim((string)($data['OperatingHours'] ?? '08:00 - 22:00'));
+        $operatingHours = trim((string)($data['OperatingHours'] ?? '08:00 - 21:00'));
         $status         = trim((string)($data['AvailabilityStatus'] ?? 'Available'));
         $description    = trim((string)($data['Description'] ?? ''));
         $rules          = trim((string)($data['RulesGuidelines'] ?? ''));
@@ -391,7 +400,7 @@ class FacilityService {
 
         $hours = trim((string)($data['OperatingHours'] ?? ''));
         if ($hours === '' || mb_strlen($hours) > 50) {
-            $errors['OperatingHours'] = 'Operating hours are required (e.g., 08:00 - 22:00).';
+            $errors['OperatingHours'] = 'Operating hours are required (e.g., 08:00 - 21:00).';
         }
 
         $status = trim((string)($data['AvailabilityStatus'] ?? 'Available'));

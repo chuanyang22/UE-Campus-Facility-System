@@ -170,7 +170,7 @@ $isSports = ($selectedFacility['Category'] === 'Sports');
         <h1 class="page-title"><?= htmlspecialchars($groupTitle) ?></h1>
         <p class="page-subtitle">
             <?= htmlspecialchars($selectedFacility['Category']) ?> &bull; <?= htmlspecialchars($selectedFacility['LocationBlock']) ?>
-            &bull; <?= htmlspecialchars(t('lbl_capacity')) ?> <?= stripos($selectedFacility['FacilityName'], 'Badminton') !== false ? '2&ndash;6' : htmlspecialchars((string)$selectedFacility['Capacity']) ?> <?= htmlspecialchars(t('lbl_pax')) ?>
+            &bull; <?= htmlspecialchars(t('lbl_capacity')) ?> <?= htmlspecialchars((string)$selectedFacility['Capacity']) ?> <?= htmlspecialchars(t('lbl_pax')) ?>
         </p>
     </div>
     <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
@@ -413,7 +413,7 @@ $isSports = ($selectedFacility['Category'] === 'Sports');
             <h4 style="margin-bottom: 0.5rem;">&#128205; Selected Venue Details</h4>
             <div class="metadata-item"><strong>Venue:</strong> <?= htmlspecialchars($selectedFacility['FacilityName']) ?></div>
             <div class="metadata-item"><strong>Location:</strong> <?= htmlspecialchars($selectedFacility['LocationBlock']) ?></div>
-            <div class="metadata-item"><strong>Capacity:</strong> <?= stripos($selectedFacility['FacilityName'], 'Badminton') !== false ? '2&ndash;6' : htmlspecialchars((string)$selectedFacility['Capacity']) ?> pax</div>
+            <div class="metadata-item"><strong>Capacity:</strong> <?= htmlspecialchars((string)$selectedFacility['Capacity']) ?> pax</div>
             <div class="metadata-item">
                 <strong>Status:</strong>
                 <span class="pill-badge <?= $isSelectedAvailable ? 'pill-low' : 'pill-critical' ?>" style="margin-left: 0.25rem;">

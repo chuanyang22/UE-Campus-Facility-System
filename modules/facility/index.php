@@ -222,11 +222,11 @@ require_once __DIR__ . '/../../includes/header.php';
 
                     <!-- Capacity, Air-Cond & Operating Hours -->
                     <div style="display: flex; flex-wrap: wrap; gap: 0.65rem 1rem; align-items: center; font-size: 0.83rem; color: var(--text-body); margin-bottom: 1.2rem; border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); padding: 0.6rem 0;">
-                        <div><strong>Capacity:</strong> <?= stripos($card['display_name'], 'Badminton') !== false ? '2&ndash;6' : $card['capacity'] ?> pax</div>
+                        <div><strong>Capacity:</strong> <?= (int)$card['capacity'] ?> pax</div>
                         <div>&bull;</div>
                         <div><strong>Air-Cond:</strong> <?= $card['has_aircond'] ? 'Yes' : 'No' ?></div>
                         <div>&bull;</div>
-                        <div><strong>Hours:</strong> <?= htmlspecialchars($card['operating_hours']) ?></div>
+                        <div><strong>Hours:</strong> <?= htmlspecialchars(FacilityService::formatOperatingHours((string)$card['operating_hours'])) ?></div>
                     </div>
                 </div>
 

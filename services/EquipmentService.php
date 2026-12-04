@@ -18,13 +18,13 @@ class EquipmentService {
      */
     public const MASTER_CATALOG = [
         'Sports Gear' => [
-            'Badminton Racket Pair' => [
-                'name'     => 'Badminton Racket Pair',
+            'Badminton Racket' => [
+                'name'     => 'Badminton Racket',
                 'category' => 'Sports Gear',
-                'stock'    => 12,
-                'unit'     => 'pairs',
+                'stock'    => 24,
+                'unit'     => 'rackets',
                 'suitable' => 'Sports',
-                'desc'     => 'Two tournament-grade graphite badminton rackets with protective case.',
+                'desc'     => 'Tournament-grade graphite badminton racket with protective cover.',
             ],
             'Badminton Shuttlecock Tube (6 pcs)' => [
                 'name'     => 'Badminton Shuttlecock Tube (6 pcs)',

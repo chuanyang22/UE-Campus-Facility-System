@@ -77,7 +77,7 @@ CREATE TABLE `equipment` (
 INSERT INTO `equipment` (`EquipmentID`, `BookingID`, `ItemName`, `Category`, `BorrowedQty`, `BorrowStatus`, `ConditionOnReturn`) VALUES
 ('EQ-4001', 'BK-3001', 'Type-C to HDMI Converter', 'AV Accessories', 1, 'Returned', 'Good'),
 ('EQ-4002', 'BK-3001', 'Whiteboard Marker Set (4 colors)', 'Stationery', 1, 'Returned', 'Good'),
-('EQ-4003', 'BK-3002', 'Badminton Racket Pair', 'Sports Gear', 2, 'Borrowed', 'Pending Return');
+('EQ-4003', 'BK-3002', 'Badminton Racket', 'Sports Gear', 2, 'Borrowed', 'Pending Return');
 
 -- --------------------------------------------------------
 

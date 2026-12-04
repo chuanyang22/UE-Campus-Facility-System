@@ -118,6 +118,8 @@ class UserService {
         $email = strtolower(trim((string)($data['CampusEmail'] ?? '')));
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $errors['CampusEmail'] = 'Please enter a valid institutional email address.';
+        } elseif (!str_ends_with($email, '@student.campus.edu')) {
+            $errors['CampusEmail'] = 'Email must end with @student.campus.edu.';
         } elseif (mb_strlen($email) > 100) {
             $errors['CampusEmail'] = 'Email must not exceed 100 characters.';
         } elseif ($this->emailExists($email)) {

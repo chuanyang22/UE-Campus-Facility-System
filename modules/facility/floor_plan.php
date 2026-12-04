@@ -362,7 +362,7 @@ require_once __DIR__ . '/../../includes/header.php';
                         'zone'        => $zb['name'],
                         'capacity'    => (int)$f['Capacity'],
                         'aircond'     => ((int)$f['HasAircond'] === 1) ? 'Yes' : 'No',
-                        'hours'       => $f['OperatingHours'],
+                        'hours'       => FacilityService::formatOperatingHours((string)$f['OperatingHours']),
                         'live_state'  => $f['live_state'],
                         'live_label'  => $f['live_label'],
                     ], JSON_UNESCAPED_UNICODE), ENT_QUOTES);
