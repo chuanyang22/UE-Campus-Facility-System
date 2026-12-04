@@ -125,20 +125,6 @@ $penaltyStatus = $isLoggedIn ? $bookingService->getUserPenaltyStatus($currentUse
 require_once __DIR__ . '/includes/header.php';
 ?>
 
-<!-- Admin Quick Redirect Notice if logged in as Admin -->
-<?php if ($isAdmin): ?>
-    <div style="background-color: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.85rem 1.25rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
-        <div>
-            <strong style="color: #0f172a;">Administrator Session (<?= htmlspecialchars($currentUser['UserID']) ?>):</strong>
-            <span style="color: #475569; font-size: 0.9rem; margin-left: 0.25rem;">You are previewing the student booking portal. Access administrative management tools below:</span>
-        </div>
-        <div style="display: flex; gap: 0.5rem;">
-            <a href="modules/maintenance/index.php" class="btn btn-primary-blue" style="font-size: 0.82rem; padding: 0.4rem 0.85rem;">Maintenance Ticket Log &rarr;</a>
-            <a href="modules/feedback/edit.php" class="btn btn-cancel" style="font-size: 0.82rem; padding: 0.4rem 0.85rem;">Feedback Moderation &rarr;</a>
-        </div>
-    </div>
-<?php endif; ?>
-
 <!-- Hero Section: Campus Facility Booking Portal -->
 <div class="ui-card hero-banner-card">
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1.5rem;">
@@ -327,7 +313,6 @@ require_once __DIR__ . '/includes/header.php';
 <!-- ======================================================== -->
 <!-- UNIQUE FEATURE: 15-MINUTE NO-SHOW AUTO-RELEASE DEMO      -->
 <!-- ======================================================== -->
-<?php endif; ?>
 <div id="no-show-engine" class="ui-card auto-release-card">
     <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
         <div style="max-width: 750px;">
@@ -373,10 +358,97 @@ require_once __DIR__ . '/includes/header.php';
         </div>
     </div>
 </div>
+<?php endif; ?>
 
 <!-- ======================================================== -->
-<!-- SECTION 2: CAMPUS FACILITY BOOKING DIRECTORY             -->
+<!-- SECTION 2: ADMIN SHORTCUTS OR CAMPUS FACILITY DIRECTORY  -->
 <!-- ======================================================== -->
+<?php if ($isAdmin): ?>
+<div id="facility-directory" style="margin-bottom: 2.5rem;">
+    <div class="page-header-row" style="margin-bottom: 1.25rem;">
+        <div>
+            <h2 style="font-size: 1.4rem; font-weight: 800; color: var(--text-heading); margin-bottom: 0.2rem;">
+                Admin Management Shortcuts
+            </h2>
+            <p style="color: var(--text-muted); font-size: 0.9rem; margin: 0;">
+                Jump directly to any campus administration module.
+            </p>
+        </div>
+        <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
+            <a href="modules/facility/manage.php?mode=create" class="btn btn-primary-blue" style="padding: 0.45rem 0.95rem; font-size: 0.85rem; font-weight: 600;">
+                + Add Facility
+            </a>
+        </div>
+    </div>
+
+    <?php
+        $adminShortcuts = [
+            [
+                'icon'  => '&#127970;',
+                'title' => 'Facilities',
+                'desc'  => 'Add, edit, or delete campus venues, operating hours, descriptions, and rules.',
+                'href'  => 'modules/facility/index.php',
+                'cta'   => 'Manage Facilities',
+            ],
+            [
+                'icon'  => '&#128506;',
+                'title' => 'Campus Floor Plan',
+                'desc'  => 'Inspect live room availability and organize facilities across building zones.',
+                'href'  => 'modules/facility/floor_plan.php',
+                'cta'   => 'Open Floor Plan',
+            ],
+            [
+                'icon'  => '&#128101;',
+                'title' => 'User Accounts',
+                'desc'  => 'Manage campus users, inspect their bookings, and create assisted reservations.',
+                'href'  => 'modules/user/index.php',
+                'cta'   => 'Manage Users',
+            ],
+            [
+                'icon'  => '&#128295;',
+                'title' => 'Maintenance & Defects',
+                'desc'  => 'Review reported defects, approve emergency venue lockdowns, and track repairs.',
+                'href'  => 'modules/maintenance/index.php',
+                'cta'   => 'Open Maintenance',
+            ],
+            [
+                'icon'  => '&#127890;',
+                'title' => 'Equipment Inventory',
+                'desc'  => 'Monitor borrowed sports gear and AV equipment, stock levels, and returns.',
+                'href'  => 'modules/equipment/index.php',
+                'cta'   => 'View Equipment',
+            ],
+            [
+                'icon'  => '&#11088;',
+                'title' => 'Feedback & Reviews',
+                'desc'  => 'View verified facility ratings and post official administrator responses.',
+                'href'  => 'modules/feedback/index.php',
+                'cta'   => 'View Feedback',
+            ],
+        ];
+    ?>
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1.25rem;">
+        <?php foreach ($adminShortcuts as $sc): ?>
+            <div class="ui-card" style="margin: 0; padding: 1.45rem; display: flex; flex-direction: column; justify-content: space-between; border-radius: 12px;">
+                <div>
+                    <div style="font-size: 1.7rem; margin-bottom: 0.55rem;"><?= $sc['icon'] ?></div>
+                    <h3 style="font-size: 1.12rem; font-weight: 800; color: var(--text-heading); margin: 0 0 0.35rem 0;">
+                        <?= htmlspecialchars($sc['title']) ?>
+                    </h3>
+                    <p style="font-size: 0.86rem; color: var(--text-muted); margin: 0 0 1.2rem 0; line-height: 1.55;">
+                        <?= htmlspecialchars($sc['desc']) ?>
+                    </p>
+                </div>
+                <div>
+                    <a href="<?= htmlspecialchars($sc['href']) ?>" class="btn btn-primary-blue" style="width: 100%; padding: 0.55rem 0.9rem; font-size: 0.86rem; font-weight: 600; box-sizing: border-box;">
+                        <?= htmlspecialchars($sc['cta']) ?> &rarr;
+                    </a>
+                </div>
+            </div>
+        <?php endforeach; ?>
+    </div>
+</div>
+<?php else: ?>
 <div id="facility-directory" style="margin-bottom: 2.5rem;">
     <div class="page-header-row" style="margin-bottom: 1.25rem;">
         <div>
@@ -613,6 +685,7 @@ require_once __DIR__ . '/includes/header.php';
         No facilities match your search or category filter.
     </div>
 </div>
+<?php endif; ?>
 
 <!-- ======================================================== -->
 <!-- SECTION 3: QUICK SERVICES TILES                          -->

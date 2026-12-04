@@ -22,7 +22,29 @@ class FacilityService {
             $this->db->exec("ALTER TABLE facility ADD COLUMN IF NOT EXISTS HasAircond TINYINT(1) NOT NULL DEFAULT 1");
             $this->db->exec("ALTER TABLE facility ADD COLUMN IF NOT EXISTS OperatingHours VARCHAR(50) NOT NULL DEFAULT '08:00 - 21:00'");
             $this->db->exec("ALTER TABLE facility ADD COLUMN IF NOT EXISTS FloorZone VARCHAR(100) DEFAULT NULL");
+            $this->db->exec("ALTER TABLE facility ADD COLUMN IF NOT EXISTS Description TEXT DEFAULT NULL");
+            $this->db->exec("ALTER TABLE facility ADD COLUMN IF NOT EXISTS RulesGuidelines TEXT DEFAULT NULL");
         } catch (Throwable $e) {}
+    }
+
+    /**
+     * Default newline-separated Facility Rules & Guidelines for a category.
+     */
+    public static function getDefaultRulesText(string $category): string {
+        $lines = [
+            'Operating Hours: Daily from 8:00 AM to 9:00 PM (30-minute intervals).',
+            'Advance Window: Bookings are open for today and up to 2 days in advance.',
+            '15-Minute QR Check-In: You must scan your dynamic QR pass within 15 minutes of your start time, or the slot will be auto-released as No-Show.',
+            '3-Strike Policy: Missing 3 bookings without checking in results in a 3-day booking suspension.',
+        ];
+        if (strcasecmp(trim($category), 'Sports') === 0) {
+            $lines[] = 'Sports Attire: Non-marking sports shoes and proper athletic attire are mandatory on all courts.';
+            $lines[] = 'Equipment: Report any damaged nets, posts, or flooring immediately via Report Defect.';
+        } else {
+            $lines[] = 'Academic Etiquette: Keep noise levels low and leave tables/whiteboards clean after your session.';
+            $lines[] = 'No Food or Drinks: Only plain water in spill-proof bottles is permitted inside academic rooms.';
+        }
+        return implode("\n", $lines);
     }
 
     /**
@@ -43,7 +65,7 @@ class FacilityService {
      * 2.2 Search & Filter Facility Catalog (FR-2.2)
      */
     public function getFacilities(array $filters = []): array {
-        $sql = 'SELECT FacilityID, FacilityName, Category, LocationBlock, Capacity, AvailabilityStatus, HasAircond, OperatingHours, FloorZone
+        $sql = 'SELECT FacilityID, FacilityName, Category, LocationBlock, Capacity, AvailabilityStatus, HasAircond, OperatingHours, FloorZone, Description, RulesGuidelines
                 FROM facility
                 WHERE 1=1';
         $params = [];
@@ -90,7 +112,7 @@ class FacilityService {
 
     public function getFacilityById(string $facilityId): ?array {
         $stmt = $this->db->prepare(
-            'SELECT FacilityID, FacilityName, Category, LocationBlock, Capacity, AvailabilityStatus, HasAircond, OperatingHours, FloorZone
+            'SELECT FacilityID, FacilityName, Category, LocationBlock, Capacity, AvailabilityStatus, HasAircond, OperatingHours, FloorZone, Description, RulesGuidelines
              FROM facility
              WHERE FacilityID = ?
              LIMIT 1'
@@ -141,10 +163,12 @@ class FacilityService {
         $hasAircond     = isset($data['HasAircond']) && (string)$data['HasAircond'] === '1' ? 1 : 0;
         $operatingHours = trim((string)($data['OperatingHours'] ?? '08:00 - 22:00'));
         $status         = trim((string)($data['AvailabilityStatus'] ?? 'Available'));
+        $description    = trim((string)($data['Description'] ?? ''));
+        $rules          = trim((string)($data['RulesGuidelines'] ?? ''));
 
         $stmt = $this->db->prepare(
-            'INSERT INTO facility (FacilityID, FacilityName, Category, LocationBlock, Capacity, AvailabilityStatus, HasAircond, OperatingHours)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO facility (FacilityID, FacilityName, Category, LocationBlock, Capacity, AvailabilityStatus, HasAircond, OperatingHours, Description, RulesGuidelines)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $stmt->execute([
             $facilityId,
@@ -155,6 +179,8 @@ class FacilityService {
             $status,
             $hasAircond,
             $operatingHours,
+            $description !== '' ? $description : null,
+            $rules !== '' ? $rules : null,
         ]);
 
         return [
@@ -194,10 +220,12 @@ class FacilityService {
         $hasAircond     = isset($data['HasAircond']) && (string)$data['HasAircond'] === '1' ? 1 : 0;
         $operatingHours = trim((string)($data['OperatingHours'] ?? '08:00 - 22:00'));
         $status         = trim((string)($data['AvailabilityStatus'] ?? 'Available'));
+        $description    = trim((string)($data['Description'] ?? ''));
+        $rules          = trim((string)($data['RulesGuidelines'] ?? ''));
 
         $stmt = $this->db->prepare(
             'UPDATE facility
-             SET FacilityName = ?, Category = ?, LocationBlock = ?, Capacity = ?, AvailabilityStatus = ?, HasAircond = ?, OperatingHours = ?
+             SET FacilityName = ?, Category = ?, LocationBlock = ?, Capacity = ?, AvailabilityStatus = ?, HasAircond = ?, OperatingHours = ?, Description = ?, RulesGuidelines = ?
              WHERE FacilityID = ?'
         );
         $stmt->execute([
@@ -208,6 +236,8 @@ class FacilityService {
             $status,
             $hasAircond,
             $operatingHours,
+            $description !== '' ? $description : null,
+            $rules !== '' ? $rules : null,
             $facilityId,
         ]);
 
@@ -219,10 +249,10 @@ class FacilityService {
     }
 
     /**
-     * 2.4 Decommission / Archive Facility (FR-2.4)
-     * Blocks decommissioning if future active bookings exist (Activity Diagram 2.5).
+     * 2.4 Delete Facility
+     * Blocks deletion if future active bookings or linked history exist.
      */
-    public function decommissionFacility(string $facilityId): array {
+    public function deleteFacility(string $facilityId): array {
         $existing = $this->getFacilityById($facilityId);
         if (!$existing) {
             return [
@@ -231,14 +261,6 @@ class FacilityService {
             ];
         }
 
-        if ($existing['AvailabilityStatus'] === 'Closed') {
-            return [
-                'success' => false,
-                'message' => "Facility {$facilityId} is already Closed / Archived.",
-            ];
-        }
-
-        // Check future active bookings in BOOKING
         $stmt = $this->db->prepare(
             "SELECT COUNT(*) FROM booking
              WHERE FacilityID = ?
@@ -251,17 +273,23 @@ class FacilityService {
         if ($activeCount > 0) {
             return [
                 'success' => false,
-                'message' => "Cannot Archive: {$existing['FacilityName']} has {$activeCount} active upcoming booking(s).",
+                'message' => "Cannot delete: {$existing['FacilityName']} has {$activeCount} active upcoming booking(s).",
             ];
         }
 
-        $upd = $this->db->prepare("UPDATE facility SET AvailabilityStatus = 'Closed' WHERE FacilityID = ?");
-        $upd->execute([$facilityId]);
-
-        return [
-            'success' => true,
-            'message' => "Facility {$facilityId} ({$existing['FacilityName']}) has been decommissioned (Closed).",
-        ];
+        try {
+            $del = $this->db->prepare('DELETE FROM facility WHERE FacilityID = ?');
+            $del->execute([$facilityId]);
+            return [
+                'success' => true,
+                'message' => "Facility {$facilityId} ({$existing['FacilityName']}) deleted permanently.",
+            ];
+        } catch (PDOException $e) {
+            return [
+                'success' => false,
+                'message' => "Cannot delete {$existing['FacilityName']} ({$facilityId}) because it has existing booking or maintenance records.",
+            ];
+        }
     }
 
     public function getActiveBookingCount(string $facilityId): int {
@@ -371,7 +399,33 @@ class FacilityService {
             $errors['AvailabilityStatus'] = 'Invalid availability status.';
         }
 
+        $description = trim((string)($data['Description'] ?? ''));
+        if (mb_strlen($description) > 1000) {
+            $errors['Description'] = 'Facility description cannot exceed 1000 characters.';
+        }
+
+        $rules = trim((string)($data['RulesGuidelines'] ?? ''));
+        if (mb_strlen($rules) > 3000) {
+            $errors['RulesGuidelines'] = 'Facility rules & guidelines cannot exceed 3000 characters.';
+        }
+
         return $errors;
+    }
+
+    public static function resolveBuildingZoneName(array $fac): string {
+        $customZone = trim((string)($fac['FloorZone'] ?? ''));
+        if ($customZone !== '') {
+            return $customZone;
+        }
+        $block = trim((string)($fac['LocationBlock'] ?? ''));
+        $lower = strtolower($block);
+        if (str_contains($lower, 'library block a')) {
+            return 'Library Block A (Academic Rooms)';
+        }
+        if ($lower === 'sports complex hall 1' || $lower === 'outdoor sports zone') {
+            return 'Sports Complex & Outdoor Zone';
+        }
+        return $block !== '' ? $block : 'Other Campus Facilities';
     }
 
     public function moveFacilityToZone(string $facilityId, string $zoneName): array {
@@ -382,6 +436,26 @@ class FacilityService {
         $zoneName = trim($zoneName);
         if ($zoneName === '' || mb_strlen($zoneName) > 100) {
             return ['success' => false, 'message' => 'Building zone name must be between 1 and 100 characters.'];
+        }
+
+        $currentZone = self::resolveBuildingZoneName($existing);
+        if ($zoneName === $currentZone) {
+            return ['success' => false, 'message' => "{$existing['FacilityName']} is already in '{$zoneName}'."];
+        }
+
+        // Prevent leaving the source venue/zone empty (must keep at least 1 facility)
+        $allFacs = $this->getFacilities();
+        $sourceCount = 0;
+        foreach ($allFacs as $f) {
+            if (self::resolveBuildingZoneName($f) === $currentZone) {
+                $sourceCount++;
+            }
+        }
+        if ($sourceCount <= 1) {
+            return [
+                'success' => false,
+                'message' => "Cannot move {$existing['FacilityName']}: '{$currentZone}' must keep at least 1 facility.",
+            ];
         }
 
         $stmt = $this->db->prepare('UPDATE facility SET FloorZone = ? WHERE FacilityID = ?');

@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/services/BookingService.php';
+require_once __DIR__ . '/services/FacilityService.php';
 
 $bookingService = new BookingService();
 $currentUser    = AuthService::getCurrentUser();
@@ -384,18 +385,27 @@ $isSports = ($selectedFacility['Category'] === 'Sports');
     <div style="display: flex; flex-direction: column; gap: 1.25rem;">
         <div class="metadata-panel">
             <h4 style="margin-bottom: 0.75rem;">&#128220; Facility Rules &amp; Guidelines</h4>
+            <?php
+                $rawRules = trim((string)($selectedFacility['RulesGuidelines'] ?? ''));
+                if ($rawRules === '') {
+                    $rawRules = FacilityService::getDefaultRulesText((string)($selectedFacility['Category'] ?? ($isSports ? 'Sports' : 'Academic')));
+                }
+                $ruleLines = preg_split('/\r\n|\r|\n/', $rawRules) ?: [];
+            ?>
             <ul style="margin: 0; padding-left: 1.15rem; color: var(--text-body); font-size: 0.88rem; line-height: 1.75;">
-                <li><strong>Operating Hours:</strong> Daily from <strong>8:00 AM to 9:00 PM</strong> (30-minute intervals).</li>
-                <li><strong>Advance Window:</strong> Bookings are open for today and up to <strong>2 days in advance</strong>.</li>
-                <li><strong>15-Minute QR Check-In:</strong> You must scan your dynamic QR pass within <strong>15 minutes</strong> of your start time, or the slot will be auto-released as <em>No-Show</em>.</li>
-                <li><strong>3-Strike Policy:</strong> Missing <strong>3 bookings</strong> without checking in results in a <strong>3-day booking suspension</strong>.</li>
-                <?php if ($isSports): ?>
-                    <li><strong>Sports Attire:</strong> Non-marking sports shoes and proper athletic attire are mandatory on all courts.</li>
-                    <li><strong>Equipment:</strong> Report any damaged nets, posts, or flooring immediately via <em>Report Defect</em>.</li>
-                <?php else: ?>
-                    <li><strong>Academic Etiquette:</strong> Keep noise levels low and leave tables/whiteboards clean after your session.</li>
-                    <li><strong>No Food or Drinks:</strong> Only plain water in spill-proof bottles is permitted inside academic rooms.</li>
-                <?php endif; ?>
+                <?php foreach ($ruleLines as $line):
+                    $line = trim($line);
+                    if ($line === '') {
+                        continue;
+                    }
+                    $colonPos = strpos($line, ':');
+                ?>
+                    <?php if ($colonPos !== false && $colonPos > 0 && $colonPos < 60): ?>
+                        <li><strong><?= htmlspecialchars(substr($line, 0, $colonPos + 1)) ?></strong><?= htmlspecialchars(substr($line, $colonPos + 1)) ?></li>
+                    <?php else: ?>
+                        <li><?= htmlspecialchars($line) ?></li>
+                    <?php endif; ?>
+                <?php endforeach; ?>
             </ul>
         </div>
 
@@ -410,6 +420,13 @@ $isSports = ($selectedFacility['Category'] === 'Sports');
                     <?= $isSelectedAvailable ? htmlspecialchars(t('status_available')) : htmlspecialchars(t('status_maintenance')) ?>
                 </span>
             </div>
+            <?php $facDesc = trim((string)($selectedFacility['Description'] ?? '')); ?>
+            <?php if ($facDesc !== ''): ?>
+                <div class="metadata-item" style="margin-top: 0.55rem; padding-top: 0.55rem; border-top: 1px solid var(--border-color); line-height: 1.5;">
+                    <strong>Description:</strong><br>
+                    <span><?= nl2br(htmlspecialchars($facDesc)) ?></span>
+                </div>
+            <?php endif; ?>
         </div>
     </div>
 

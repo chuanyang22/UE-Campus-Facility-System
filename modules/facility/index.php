@@ -90,16 +90,18 @@ require_once __DIR__ . '/../../includes/header.php';
 
 <!-- Filter Bar Card -->
 <div class="ui-card" style="padding: 1.1rem 1.25rem; margin-bottom: 1.5rem;">
-    <form method="GET" style="display: flex; gap: 0.65rem; align-items: flex-end; flex-wrap: wrap;">
+    <form method="GET" onsubmit="return false;" style="display: flex; gap: 0.65rem; align-items: flex-end; flex-wrap: wrap;">
         <div style="flex: 2; min-width: 180px;">
             <label for="fSearch" style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.25rem;">Search</label>
             <input type="text" id="fSearch" name="search" class="form-control"
+                   style="height: 42px; box-sizing: border-box;"
+                   oninput="applyFacilityDirFilters()"
                    placeholder="ID, name, or block..."
                    value="<?= htmlspecialchars($filters['search']) ?>">
         </div>
         <div style="flex: 1; min-width: 105px;">
             <label for="fCategory" style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.25rem;">Category</label>
-            <select id="fCategory" name="category" class="form-select">
+            <select id="fCategory" name="category" class="form-select" onchange="applyFacilityDirFilters()">
                 <option value="">All</option>
                 <option value="Academic" <?= $filters['category'] === 'Academic' ? 'selected' : '' ?>>Academic</option>
                 <option value="Sports" <?= $filters['category'] === 'Sports' ? 'selected' : '' ?>>Sports</option>
@@ -107,7 +109,7 @@ require_once __DIR__ . '/../../includes/header.php';
         </div>
         <div style="flex: 1; min-width: 105px;">
             <label for="fCap" style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.25rem;">Min Capacity</label>
-            <select id="fCap" name="min_capacity" class="form-select">
+            <select id="fCap" name="min_capacity" class="form-select" onchange="applyFacilityDirFilters()">
                 <option value="">Any</option>
                 <option value="4" <?= $filters['min_capacity'] === '4' ? 'selected' : '' ?>>4+ pax</option>
                 <option value="6" <?= $filters['min_capacity'] === '6' ? 'selected' : '' ?>>6+ pax</option>
@@ -117,7 +119,7 @@ require_once __DIR__ . '/../../includes/header.php';
         </div>
         <div style="flex: 1; min-width: 105px;">
             <label for="fAircond" style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.25rem;">Air-Cond</label>
-            <select id="fAircond" name="aircond" class="form-select">
+            <select id="fAircond" name="aircond" class="form-select" onchange="applyFacilityDirFilters()">
                 <option value="">Any</option>
                 <option value="1" <?= $filters['aircond'] === '1' ? 'selected' : '' ?>>Yes (A/C)</option>
                 <option value="0" <?= $filters['aircond'] === '0' ? 'selected' : '' ?>>No (Open)</option>
@@ -125,16 +127,15 @@ require_once __DIR__ . '/../../includes/header.php';
         </div>
         <div style="flex: 1; min-width: 115px;">
             <label for="fStatus" style="display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.25rem;">Status</label>
-            <select id="fStatus" name="status" class="form-select">
+            <select id="fStatus" name="status" class="form-select" onchange="applyFacilityDirFilters()">
                 <option value="">All</option>
                 <option value="Available" <?= $filters['status'] === 'Available' ? 'selected' : '' ?>>Available</option>
                 <option value="Under Maintenance" <?= $filters['status'] === 'Under Maintenance' ? 'selected' : '' ?>>Maintenance</option>
                 <option value="Closed" <?= $filters['status'] === 'Closed' ? 'selected' : '' ?>>Closed</option>
             </select>
         </div>
-        <div style="display: flex; gap: 0.5rem; flex-shrink: 0;">
-            <button type="submit" class="btn btn-primary-blue" style="height: 40px; padding: 0 1.15rem; white-space: nowrap; font-weight: 600;">Filter</button>
-            <a href="index.php" class="btn btn-cancel" style="height: 40px; padding: 0 1rem; display: inline-flex; align-items: center; white-space: nowrap;">Reset</a>
+        <div style="display: flex; flex-shrink: 0;">
+            <button type="button" onclick="resetFacilityDirFilters()" class="btn btn-cancel" style="height: 42px; padding: 0 1.15rem; box-sizing: border-box; white-space: nowrap;">Reset</button>
         </div>
     </form>
 </div>
@@ -176,8 +177,15 @@ require_once __DIR__ . '/../../includes/header.php';
                     : 'color: #2563eb; background: #eff6ff;';
                 $statusBadge = $isAvailable ? 'pill-low' : ($isMaint ? 'pill-medium' : 'pill-critical');
                 $statusIcon  = $isAvailable ? '&#10003;' : ($isMaint ? '&#9888;' : '&#10005;');
+                $searchBlob  = strtolower(trim($card['facility_id'] . ' ' . $card['display_name'] . ' ' . $card['location'] . ' ' . $card['category']));
             ?>
-            <div class="ui-card" style="margin: 0; padding: 1.45rem; display: flex; flex-direction: column; justify-content: space-between; border-radius: 12px;">
+            <div class="ui-card fac-dir-card"
+                 data-search="<?= htmlspecialchars($searchBlob) ?>"
+                 data-category="<?= htmlspecialchars($card['category']) ?>"
+                 data-capacity="<?= (int)$card['capacity'] ?>"
+                 data-aircond="<?= $card['has_aircond'] ? '1' : '0' ?>"
+                 data-status="<?= htmlspecialchars($card['status_label']) ?>"
+                 style="margin: 0; padding: 1.45rem; display: flex; flex-direction: column; justify-content: space-between; border-radius: 12px;">
                 <div>
                     <!-- Top Category & Status Badges -->
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
@@ -251,6 +259,53 @@ require_once __DIR__ . '/../../includes/header.php';
             </div>
         <?php endforeach; ?>
     </div>
+    <div id="facDirEmptyMsg" class="ui-card" style="display: none; text-align: center; padding: 2.5rem; color: var(--text-muted); margin-top: 1.25rem;">
+        No facilities found matching your filter criteria.
+    </div>
 <?php endif; ?>
+
+<script>
+function applyFacilityDirFilters() {
+    var keyword  = (document.getElementById('fSearch')?.value || '').trim().toLowerCase();
+    var category = document.getElementById('fCategory')?.value || '';
+    var minCap   = parseInt(document.getElementById('fCap')?.value || '0', 10) || 0;
+    var aircond  = document.getElementById('fAircond')?.value || '';
+    var status   = document.getElementById('fStatus')?.value || '';
+
+    var visible = 0;
+    document.querySelectorAll('.fac-dir-card').forEach(function (card) {
+        var cSearch   = card.getAttribute('data-search') || '';
+        var cCategory = card.getAttribute('data-category') || '';
+        var cCap      = parseInt(card.getAttribute('data-capacity') || '0', 10) || 0;
+        var cAircond  = card.getAttribute('data-aircond') || '';
+        var cStatus   = card.getAttribute('data-status') || '';
+
+        var ok = (!keyword || cSearch.includes(keyword))
+            && (!category || cCategory === category)
+            && (!minCap || cCap >= minCap)
+            && (aircond === '' || cAircond === aircond)
+            && (!status || cStatus === status);
+
+        card.style.display = ok ? 'flex' : 'none';
+        if (ok) visible++;
+    });
+
+    var emptyEl = document.getElementById('facDirEmptyMsg');
+    if (emptyEl) emptyEl.style.display = (visible === 0) ? 'block' : 'none';
+}
+
+function resetFacilityDirFilters() {
+    var s = document.getElementById('fSearch');
+    if (s) s.value = '';
+    ['fCategory', 'fCap', 'fAircond', 'fStatus'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) {
+            el.value = '';
+            el.dispatchEvent(new Event('change'));
+        }
+    });
+    applyFacilityDirFilters();
+}
+</script>
 
 <?php require_once __DIR__ . '/../../includes/footer.php'; ?>

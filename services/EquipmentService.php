@@ -115,6 +115,42 @@ class EquipmentService {
 
     public function __construct(?PDO $db = null) {
         $this->db = $db ?? getDB();
+        $this->ensureCatalogTableReady();
+    }
+
+    private function ensureCatalogTableReady(): void {
+        try {
+            $this->db->exec(
+                "CREATE TABLE IF NOT EXISTS equipment_catalog (
+                    CatalogID INT AUTO_INCREMENT PRIMARY KEY,
+                    ItemName VARCHAR(120) NOT NULL UNIQUE,
+                    Category VARCHAR(60) NOT NULL,
+                    TotalStock INT NOT NULL DEFAULT 10,
+                    UnitLabel VARCHAR(30) NOT NULL DEFAULT 'units',
+                    SuitableFor VARCHAR(30) NOT NULL DEFAULT 'All',
+                    Description TEXT DEFAULT NULL
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+            );
+            $count = (int)$this->db->query("SELECT COUNT(*) FROM equipment_catalog")->fetchColumn();
+            if ($count === 0) {
+                $ins = $this->db->prepare(
+                    "INSERT INTO equipment_catalog (ItemName, Category, TotalStock, UnitLabel, SuitableFor, Description)
+                     VALUES (?, ?, ?, ?, ?, ?)"
+                );
+                foreach (self::MASTER_CATALOG as $catGroup => $items) {
+                    foreach ($items as $item) {
+                        $ins->execute([
+                            $item['name'],
+                            $item['category'],
+                            (int)$item['stock'],
+                            $item['unit'],
+                            $item['suitable'],
+                            $item['desc'],
+                        ]);
+                    }
+                }
+            }
+        } catch (Throwable $e) {}
     }
 
     /**
@@ -133,34 +169,60 @@ class EquipmentService {
     }
 
     /**
-     * Retrieve available equipment catalog, optionally filtered by venue suitability
+     * Retrieve available equipment catalog from DB, optionally filtered by venue suitability
      */
     public function getCatalog(?string $facilityCategory = null): array {
+        $rows = $this->db->query(
+            "SELECT CatalogID, ItemName, Category, TotalStock, UnitLabel, SuitableFor, Description
+             FROM equipment_catalog
+             ORDER BY Category ASC, ItemName ASC"
+        )->fetchAll();
+
         $result = [];
-        foreach (self::MASTER_CATALOG as $catGroup => $items) {
-            foreach ($items as $name => $item) {
-                if ($facilityCategory !== null && $facilityCategory !== '') {
-                    if ($facilityCategory === 'Sports' && $item['suitable'] === 'Academic') {
-                        continue;
-                    }
+        foreach ($rows as $row) {
+            if ($facilityCategory !== null && $facilityCategory !== '') {
+                if ($facilityCategory === 'Sports' && $row['SuitableFor'] === 'Academic') {
+                    continue;
                 }
-                $item['available_stock'] = $this->calculateAvailableStock($name);
-                $result[$catGroup][$name] = $item;
             }
+            $name = $row['ItemName'];
+            $catGroup = $row['Category'];
+            $result[$catGroup][$name] = [
+                'catalog_id'      => (int)$row['CatalogID'],
+                'name'            => $name,
+                'category'        => $catGroup,
+                'stock'           => (int)$row['TotalStock'],
+                'unit'            => $row['UnitLabel'],
+                'suitable'        => $row['SuitableFor'],
+                'desc'            => (string)($row['Description'] ?? ''),
+                'available_stock' => $this->calculateAvailableStock($name, (int)$row['TotalStock']),
+            ];
         }
         return $result;
     }
 
     /**
+     * Get all distinct equipment categories for filter and catalog dropdowns
+     */
+    public function getCatalogCategories(): array {
+        $rows = $this->db->query("SELECT DISTINCT Category FROM equipment_catalog ORDER BY Category ASC")->fetchAll(PDO::FETCH_COLUMN);
+        $defaults = ['Sports Gear', 'AV Accessories', 'Stationery'];
+        $merged = array_values(array_unique(array_merge($defaults, $rows ?: [])));
+        sort($merged);
+        return $merged;
+    }
+
+    /**
      * Calculate currently available (unloaned) stock for a specific item
      */
-    public function calculateAvailableStock(string $itemName): int {
-        $baseStock = 10;
-        foreach (self::MASTER_CATALOG as $group) {
-            if (isset($group[$itemName])) {
-                $baseStock = (int)$group[$itemName]['stock'];
-                break;
-            }
+    public function calculateAvailableStock(string $itemName, ?int $knownStock = null): int {
+        if ($knownStock !== null) {
+            $baseStock = $knownStock;
+        } else {
+            $cStmt = $this->db->prepare("SELECT TotalStock FROM equipment_catalog WHERE ItemName = ? LIMIT 1");
+            $cStmt->execute([$itemName]);
+            $foundStock = $cStmt->fetchColumn();
+            $baseStock = ($foundStock !== false) ? (int)$foundStock : 10;
         }
 
         $stmt = $this->db->prepare(
@@ -172,6 +234,128 @@ class EquipmentService {
         $currentlyBorrowed = (int)$stmt->fetchColumn();
 
         return max(0, $baseStock - $currentlyBorrowed);
+    }
+
+    /**
+     * Admin CRUD: Add a new item to the equipment catalog
+     */
+    public function addCatalogItem(array $data): array {
+        $name     = trim((string)($data['ItemName'] ?? ''));
+        $cat      = trim((string)($data['Category'] ?? ''));
+        $stock    = (int)($data['TotalStock'] ?? 0);
+        $unit     = trim((string)($data['UnitLabel'] ?? 'units'));
+        $suitable = trim((string)($data['SuitableFor'] ?? 'All'));
+        $desc     = trim((string)($data['Description'] ?? ''));
+
+        if ($name === '' || mb_strlen($name) > 120) {
+            return ['success' => false, 'message' => 'Equipment name is required (max 120 chars).'];
+        }
+        if ($cat === '' || mb_strlen($cat) > 60) {
+            return ['success' => false, 'message' => 'Category is required (max 60 chars).'];
+        }
+        if ($stock < 0 || $stock > 1000) {
+            return ['success' => false, 'message' => 'Total stock must be between 0 and 1000.'];
+        }
+        if ($unit === '') {
+            $unit = 'units';
+        }
+        if (!in_array($suitable, ['All', 'Sports', 'Academic'], true)) {
+            $suitable = 'All';
+        }
+
+        $dup = $this->db->prepare("SELECT 1 FROM equipment_catalog WHERE LOWER(ItemName) = LOWER(?) LIMIT 1");
+        $dup->execute([$name]);
+        if ($dup->fetchColumn()) {
+            return ['success' => false, 'message' => "Equipment '{$name}' already exists in the catalog."];
+        }
+
+        $stmt = $this->db->prepare(
+            "INSERT INTO equipment_catalog (ItemName, Category, TotalStock, UnitLabel, SuitableFor, Description)
+             VALUES (?, ?, ?, ?, ?, ?)"
+        );
+        $stmt->execute([$name, $cat, $stock, $unit, $suitable, $desc !== '' ? $desc : null]);
+
+        return ['success' => true, 'message' => "Added '{$name}' ({$stock} {$unit}) to '{$cat}'."];
+    }
+
+    /**
+     * Admin CRUD: Update an existing catalog item (name, category, stock, unit, suitability, description)
+     */
+    public function updateCatalogItem(int $catalogId, array $data): array {
+        $curStmt = $this->db->prepare("SELECT * FROM equipment_catalog WHERE CatalogID = ? LIMIT 1");
+        $curStmt->execute([$catalogId]);
+        $existing = $curStmt->fetch();
+        if (!$existing) {
+            return ['success' => false, 'message' => 'Catalog item not found.'];
+        }
+
+        $name     = trim((string)($data['ItemName'] ?? ''));
+        $cat      = trim((string)($data['Category'] ?? ''));
+        $stock    = (int)($data['TotalStock'] ?? 0);
+        $unit     = trim((string)($data['UnitLabel'] ?? 'units'));
+        $suitable = trim((string)($data['SuitableFor'] ?? 'All'));
+        $desc     = trim((string)($data['Description'] ?? ''));
+
+        if ($name === '' || mb_strlen($name) > 120) {
+            return ['success' => false, 'message' => 'Equipment name is required (max 120 chars).'];
+        }
+        if ($cat === '' || mb_strlen($cat) > 60) {
+            return ['success' => false, 'message' => 'Category is required (max 60 chars).'];
+        }
+        if ($stock < 0 || $stock > 1000) {
+            return ['success' => false, 'message' => 'Total stock must be between 0 and 1000.'];
+        }
+        if ($unit === '') {
+            $unit = 'units';
+        }
+        if (!in_array($suitable, ['All', 'Sports', 'Academic'], true)) {
+            $suitable = 'All';
+        }
+
+        $dup = $this->db->prepare("SELECT 1 FROM equipment_catalog WHERE LOWER(ItemName) = LOWER(?) AND CatalogID != ? LIMIT 1");
+        $dup->execute([$name, $catalogId]);
+        if ($dup->fetchColumn()) {
+            return ['success' => false, 'message' => "Another item named '{$name}' already exists."];
+        }
+
+        $stmt = $this->db->prepare(
+            "UPDATE equipment_catalog
+             SET ItemName = ?, Category = ?, TotalStock = ?, UnitLabel = ?, SuitableFor = ?, Description = ?
+             WHERE CatalogID = ?"
+        );
+        $stmt->execute([$name, $cat, $stock, $unit, $suitable, $desc !== '' ? $desc : null, $catalogId]);
+
+        // Keep equipment records aligned if renamed or recategorized
+        if ($existing['ItemName'] !== $name || $existing['Category'] !== $cat) {
+            $sync = $this->db->prepare("UPDATE equipment SET ItemName = ?, Category = ? WHERE ItemName = ?");
+            $sync->execute([$name, $cat, $existing['ItemName']]);
+        }
+
+        return ['success' => true, 'message' => "Updated '{$name}' ({$stock} {$unit}, {$cat})."];
+    }
+
+    /**
+     * Admin CRUD: Delete a catalog item (blocked if currently borrowed)
+     */
+    public function deleteCatalogItem(int $catalogId): array {
+        $curStmt = $this->db->prepare("SELECT ItemName FROM equipment_catalog WHERE CatalogID = ? LIMIT 1");
+        $curStmt->execute([$catalogId]);
+        $itemName = $curStmt->fetchColumn();
+        if ($itemName === false) {
+            return ['success' => false, 'message' => 'Catalog item not found.'];
+        }
+
+        $bStmt = $this->db->prepare("SELECT COUNT(*) FROM equipment WHERE ItemName = ? AND BorrowStatus = 'Borrowed'");
+        $bStmt->execute([$itemName]);
+        $activeBorrowed = (int)$bStmt->fetchColumn();
+        if ($activeBorrowed > 0) {
+            return ['success' => false, 'message' => "Cannot delete '{$itemName}': {$activeBorrowed} active borrow record(s) are still checked out."];
+        }
+
+        $del = $this->db->prepare("DELETE FROM equipment_catalog WHERE CatalogID = ?");
+        $del->execute([$catalogId]);
+
+        return ['success' => true, 'message' => "Removed '{$itemName}' from the equipment catalog."];
     }
 
     /**
@@ -226,18 +410,15 @@ class EquipmentService {
             }
         }
 
-        // Validate Category
-        if (!in_array($category, ['Sports Gear', 'AV Accessories', 'Stationery'], true)) {
+        // Validate Category against catalog categories
+        $validCats = $this->getCatalogCategories();
+        if (!in_array($category, $validCats, true)) {
             // Auto detect from catalog if possible
-            $foundCat = null;
-            foreach (self::MASTER_CATALOG as $catGroup => $items) {
-                if (isset($items[$itemName])) {
-                    $foundCat = $catGroup;
-                    break;
-                }
-            }
+            $cLookup = $this->db->prepare("SELECT Category FROM equipment_catalog WHERE ItemName = ? LIMIT 1");
+            $cLookup->execute([$itemName]);
+            $foundCat = $cLookup->fetchColumn();
             if ($foundCat) {
-                $category = $foundCat;
+                $category = (string)$foundCat;
             } else {
                 $errors['Category'] = 'Invalid equipment category.';
             }
