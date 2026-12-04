@@ -1,0 +1,10 @@
+# Local secrets (each teammate keeps their own copy)
+includes/mail_config.local.php
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
