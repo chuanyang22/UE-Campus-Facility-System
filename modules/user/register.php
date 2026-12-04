@@ -141,9 +141,9 @@ require_once __DIR__ . '/../../includes/header.php';
                        class="form-control <?= isset($errors['CampusEmail']) ? 'is-invalid' : '' ?>"
                        placeholder="e.g. name@student.campus.edu" maxlength="100"
                        value="<?= htmlspecialchars($form['CampusEmail']) ?>" required>
-                <small style="color: <?= isset($errors['CampusEmail']) ? 'var(--danger-red)' : 'var(--text-muted)' ?>; margin-top: 0.3rem; font-size: 0.82rem;">
-                    <?= isset($errors['CampusEmail']) ? htmlspecialchars($errors['CampusEmail']) : 'Use a valid email format like name@student.campus.edu.' ?>
-                </small>
+                <?php if (isset($errors['CampusEmail'])): ?>
+                    <small style="color: var(--danger-red); margin-top: 0.25rem; font-size: 0.82rem;"><?= htmlspecialchars($errors['CampusEmail']) ?></small>
+                <?php endif; ?>
             </div>
 
             <div class="form-group">
@@ -175,9 +175,9 @@ require_once __DIR__ . '/../../includes/header.php';
                         </svg>
                     </button>
                 </div>
-                <small style="color: <?= isset($errors['Password']) ? 'var(--danger-red)' : 'var(--text-muted)' ?>; margin-top: 0.3rem; font-size: 0.82rem;">
-                    <?= isset($errors['Password']) ? htmlspecialchars($errors['Password']) : 'Must be at least 6 characters long.' ?>
-                </small>
+                <?php if (isset($errors['Password'])): ?>
+                    <small style="color: var(--danger-red); margin-top: 0.25rem; font-size: 0.82rem;"><?= htmlspecialchars($errors['Password']) ?></small>
+                <?php endif; ?>
             </div>
 
             <div class="form-group">
