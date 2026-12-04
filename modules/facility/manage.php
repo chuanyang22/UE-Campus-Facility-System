@@ -48,8 +48,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
         $errors = $res['errors'];
-    } elseif ($action === 'decommission') {
-        $res = $facilityService->decommissionFacility($facilityId);
+    } elseif ($action === 'delete') {
+        $res = $facilityService->deleteFacility($facilityId);
         AuthService::setFlash($res['success'] ? 'success' : 'danger', $res['message']);
         header('Location: ' . ($res['success'] ? 'index.php' : 'manage.php?id=' . urlencode($facilityId)));
         exit;
@@ -75,7 +75,7 @@ require_once __DIR__ . '/../../includes/header.php';
         <p class="page-subtitle">
             <?= $mode === 'create'
                 ? 'Register a new academic room or sports court in the unified campus catalog.'
-                : 'Update facility specifications, operating hours, or decommission an inactive venue.' ?>
+                : 'Update facility specifications, rules, operating hours, or delete an unused venue.' ?>
         </p>
     </div>
     <div>
@@ -148,6 +148,23 @@ require_once __DIR__ . '/../../includes/header.php';
                         <option value="0" <?= ($_POST['HasAircond'] ?? '') === '0' ? 'selected' : '' ?>>No (Non Air-Cond)</option>
                     </select>
                 </div>
+            </div>
+
+            <div class="form-group">
+                <label for="Description">Facility Description</label>
+                <textarea id="Description" name="Description" rows="3" maxlength="1000"
+                          class="form-control <?= isset($errors['Description']) ? 'is-invalid' : '' ?>"
+                          placeholder="Short overview of this venue, amenities, or equipment included..."><?= htmlspecialchars((string)($_POST['Description'] ?? '')) ?></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="RulesGuidelines">Facility Rules &amp; Guidelines</label>
+                <textarea id="RulesGuidelines" name="RulesGuidelines" rows="6" maxlength="3000"
+                          class="form-control <?= isset($errors['RulesGuidelines']) ? 'is-invalid' : '' ?>"
+                          placeholder="Leave blank to use default rules for this category. One rule per line; use &quot;Title: Details&quot; to bold the heading."><?= htmlspecialchars((string)($_POST['RulesGuidelines'] ?? '')) ?></textarea>
+                <small style="color: var(--text-muted); font-size: 0.78rem; display: block; margin-top: 0.3rem;">
+                    One rule per line. Use &quot;Title: Details&quot; to bold the heading. Leave blank to use the default rules.
+                </small>
             </div>
 
             <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1rem;">
@@ -233,6 +250,27 @@ require_once __DIR__ . '/../../includes/header.php';
                     </select>
                 </div>
 
+                <?php
+                    $descVal = (string)($_POST['Description'] ?? ($facility['Description'] ?? ''));
+                    $savedRules = (string)($facility['RulesGuidelines'] ?? '');
+                    $rulesVal = (string)($_POST['RulesGuidelines'] ?? (trim($savedRules) !== '' ? $savedRules : FacilityService::getDefaultRulesText((string)$facility['Category'])));
+                ?>
+                <div class="form-group">
+                    <label for="Description">Facility Description</label>
+                    <textarea id="Description" name="Description" rows="3" maxlength="1000"
+                              class="form-control <?= isset($errors['Description']) ? 'is-invalid' : '' ?>"
+                              placeholder="Short overview of this venue, amenities, or equipment included..."><?= htmlspecialchars($descVal) ?></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="RulesGuidelines">Facility Rules &amp; Guidelines</label>
+                    <textarea id="RulesGuidelines" name="RulesGuidelines" rows="6" maxlength="3000"
+                              class="form-control <?= isset($errors['RulesGuidelines']) ? 'is-invalid' : '' ?>"><?= htmlspecialchars($rulesVal) ?></textarea>
+                    <small style="color: var(--text-muted); font-size: 0.78rem; display: block; margin-top: 0.3rem;">
+                        One rule per line. Use &quot;Title: Details&quot; to bold the heading. Leave blank to use the default rules.
+                    </small>
+                </div>
+
                 <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1rem;">
                     <a href="index.php" class="btn btn-cancel">Cancel</a>
                     <button type="submit" class="btn btn-primary-blue">Save Facility Changes</button>
@@ -255,22 +293,18 @@ require_once __DIR__ . '/../../includes/header.php';
 
             <div class="ui-card" style="margin-bottom: 0; border-color: #fecaca; background-color: #fef2f2;">
                 <h3 style="font-size: 1rem; font-weight: 700; color: #991b1b; margin-bottom: 0.4rem;">
-                    Decommission / Archive Facility (FR-2.4)
+                    Delete Facility
                 </h3>
                 <p style="font-size: 0.86rem; color: #7f1d1d; margin-bottom: 1rem;">
-                    Archiving sets the facility status to <strong>Closed</strong>. If there are active upcoming bookings, archival is blocked automatically.
+                    Permanently removes this facility from the catalog so inactive venues do not clutter the directory. Deletion is blocked if active bookings or historical records exist.
                 </p>
 
-                <?php if ($facility['AvailabilityStatus'] !== 'Closed'): ?>
-                    <form method="POST" onsubmit="return confirm('Decommission <?= htmlspecialchars($facility['FacilityName']) ?>?');">
-                        <input type="hidden" name="action" value="decommission">
-                        <button type="submit" class="btn btn-danger-red">
-                            Decommission <?= htmlspecialchars($facility['FacilityID']) ?>
-                        </button>
-                    </form>
-                <?php else: ?>
-                    <span class="pill-badge pill-critical">Already Closed / Archived</span>
-                <?php endif; ?>
+                <form method="POST" onsubmit="return confirm('Permanently delete <?= htmlspecialchars($facility['FacilityName'], ENT_QUOTES) ?> (<?= htmlspecialchars($facility['FacilityID'], ENT_QUOTES) ?>)? This cannot be undone.');">
+                    <input type="hidden" name="action" value="delete">
+                    <button type="submit" class="btn btn-danger-red">
+                        Delete <?= htmlspecialchars($facility['FacilityID']) ?>
+                    </button>
+                </form>
             </div>
         </div>
     </div>

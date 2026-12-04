@@ -139,11 +139,11 @@ require_once __DIR__ . '/../../includes/header.php';
                 <label for="CampusEmail">Campus Email *</label>
                 <input type="email" id="CampusEmail" name="CampusEmail"
                        class="form-control <?= isset($errors['CampusEmail']) ? 'is-invalid' : '' ?>"
-                       placeholder="e.g. abc@student.campus.edu" maxlength="100"
+                       placeholder="e.g. name@student.campus.edu" maxlength="100"
                        value="<?= htmlspecialchars($form['CampusEmail']) ?>" required>
-                <?php if (isset($errors['CampusEmail'])): ?>
-                    <small style="color: var(--danger-red); margin-top: 0.25rem; font-size: 0.82rem;"><?= htmlspecialchars($errors['CampusEmail']) ?></small>
-                <?php endif; ?>
+                <small style="color: <?= isset($errors['CampusEmail']) ? 'var(--danger-red)' : 'var(--text-muted)' ?>; margin-top: 0.3rem; font-size: 0.82rem;">
+                    <?= isset($errors['CampusEmail']) ? htmlspecialchars($errors['CampusEmail']) : 'Use a valid email format like name@student.campus.edu.' ?>
+                </small>
             </div>
 
             <div class="form-group">
@@ -165,7 +165,7 @@ require_once __DIR__ . '/../../includes/header.php';
                     <input type="password" id="Password" name="Password"
                            class="form-control <?= isset($errors['Password']) ? 'is-invalid' : '' ?>"
                            style="padding-right: 2.75rem; width: 100%;"
-                           placeholder="Min 6 characters" required>
+                           placeholder="At least 6 characters" required>
                     <button type="button" onclick="toggleRegEye('Password', this)"
                             aria-label="Show or hide password"
                             style="position: absolute; right: 0.65rem; background: none; border: none; cursor: pointer; color: var(--text-muted); padding: 0.25rem; display: flex; align-items: center;">
@@ -175,9 +175,9 @@ require_once __DIR__ . '/../../includes/header.php';
                         </svg>
                     </button>
                 </div>
-                <?php if (isset($errors['Password'])): ?>
-                    <small style="color: var(--danger-red); margin-top: 0.25rem; font-size: 0.82rem;"><?= htmlspecialchars($errors['Password']) ?></small>
-                <?php endif; ?>
+                <small style="color: <?= isset($errors['Password']) ? 'var(--danger-red)' : 'var(--text-muted)' ?>; margin-top: 0.3rem; font-size: 0.82rem;">
+                    <?= isset($errors['Password']) ? htmlspecialchars($errors['Password']) : 'Must be at least 6 characters long.' ?>
+                </small>
             </div>
 
             <div class="form-group">
@@ -209,6 +209,68 @@ require_once __DIR__ . '/../../includes/header.php';
             var isHidden = input.type === 'password';
             input.type = isHidden ? 'text' : 'password';
             btn.style.color = isHidden ? 'var(--primary-blue)' : 'var(--text-muted)';
+        }
+
+        function updatePasswordStrength(val) {
+            var wrap  = document.getElementById('pwStrengthWrap');
+            var bar   = document.getElementById('pwStrengthBar');
+            var label = document.getElementById('pwStrengthLabel');
+            if (!wrap || !bar || !label) return;
+
+            if (!val) {
+                wrap.style.display = 'none';
+                bar.style.width = '0%';
+                label.textContent = '';
+                return;
+            }
+
+            wrap.style.display = 'block';
+            var hasUpper  = /[A-Z]/.test(val);
+            var hasLower  = /[a-z]/.test(val);
+            var hasDigit  = /[0-9]/.test(val);
+            var hasSymbol = /[^A-Za-z0-9]/.test(val);
+            var hasLen    = val.length >= 6;
+
+            var score = (hasUpper ? 1 : 0) + (hasLower ? 1 : 0) + (hasDigit ? 1 : 0) + (hasSymbol ? 1 : 0);
+
+            if (hasLen && score === 4) {
+                bar.style.width = '100%';
+                bar.style.backgroundColor = '#16a34a';
+                label.style.color = '#16a34a';
+                label.textContent = 'High Security';
+            } else if (hasLen && score >= 2) {
+                bar.style.width = '66%';
+                bar.style.backgroundColor = '#f97316';
+                label.style.color = '#ea580c';
+                label.textContent = 'Medium Security';
+            } else {
+                bar.style.width = '33%';
+                bar.style.backgroundColor = '#dc2626';
+                label.style.color = '#dc2626';
+                label.textContent = 'Low Security';
+            }
+        }
+
+        function validateCampusEmailLive(inp) {
+            var hint = document.getElementById('campusEmailHint');
+            if (!hint || !inp) return;
+            var val = (inp.value || '').trim();
+            if (val === '') {
+                inp.classList.remove('is-invalid');
+                hint.style.color = 'var(--text-muted)';
+                hint.textContent = 'Must end with @student.campus.edu (e.g. name@student.campus.edu).';
+                return;
+            }
+            var ok = /^[^\s@]+@student\.campus\.edu$/i.test(val);
+            if (!ok) {
+                inp.classList.add('is-invalid');
+                hint.style.color = 'var(--danger-red)';
+                hint.textContent = 'Invalid email: must end with @student.campus.edu.';
+            } else {
+                inp.classList.remove('is-invalid');
+                hint.style.color = '#16a34a';
+                hint.textContent = '✓ Valid student campus email.';
+            }
         }
         </script>
 

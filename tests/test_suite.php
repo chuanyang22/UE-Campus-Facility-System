@@ -351,7 +351,7 @@ assertTest('4.2 Sports Equipment Catalog Retrieved', !empty($catalog['Sports Gea
 // Loan complimentary equipment for our created booking
 $loanData = [
     'BookingID'   => $testShivBookingId,
-    'ItemName'    => 'Badminton Racket Pair',
+    'ItemName'    => 'Badminton Racket',
     'Category'    => 'Sports Gear',
     'BorrowedQty' => 2,
 ];

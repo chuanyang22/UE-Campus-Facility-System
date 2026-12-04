@@ -362,7 +362,7 @@ require_once __DIR__ . '/../../includes/header.php';
                         'zone'        => $zb['name'],
                         'capacity'    => (int)$f['Capacity'],
                         'aircond'     => ((int)$f['HasAircond'] === 1) ? 'Yes' : 'No',
-                        'hours'       => $f['OperatingHours'],
+                        'hours'       => FacilityService::formatOperatingHours((string)$f['OperatingHours']),
                         'live_state'  => $f['live_state'],
                         'live_label'  => $f['live_label'],
                     ], JSON_UNESCAPED_UNICODE), ENT_QUOTES);
@@ -433,13 +433,19 @@ require_once __DIR__ . '/../../includes/header.php';
 
         <div style="display: flex; gap: 0.75rem;">
             <button type="button" onclick="closeFloorPreview()" class="btn btn-cancel" style="flex: 1;">Close</button>
-            <a id="fpProceedBookBtn" href="#" class="btn btn-primary-blue" style="flex: 2; text-align: center; font-weight: 700;">
-                Proceed to Book &rarr;
-            </a>
+            <?php if ($isAdmin): ?>
+                <a id="fpManageFacBtn" href="#" class="btn btn-primary-blue" style="flex: 2; text-align: center; font-weight: 700;">
+                    Manage Facility &rarr;
+                </a>
+            <?php else: ?>
+                <a id="fpProceedBookBtn" href="#" class="btn btn-primary-blue" style="flex: 2; text-align: center; font-weight: 700;">
+                    Proceed to Book &rarr;
+                </a>
+            <?php endif; ?>
         </div>
 
         <?php if ($isAdmin): ?>
-            <form method="POST" id="fpModalMoveForm" style="margin-top: 1.15rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">
+            <form method="POST" id="fpModalMoveForm" onsubmit="return confirmFloorModalMove(this);" style="margin-top: 1.15rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">
                 <input type="hidden" name="action" value="move_zone">
                 <input type="hidden" name="facility_id" id="fpMoveFacilityId" value="">
                 <input type="hidden" name="date" value="<?= htmlspecialchars($targetDate) ?>">
@@ -501,16 +507,23 @@ function openFloorPreview(data) {
     );
 
     var bookBtn = document.getElementById('fpProceedBookBtn');
-    if (data.live_state === 'available') {
-        var bookingQuery = 'facility_details.php?facility_id=' + encodeURIComponent(data.id)
-            + '&date=' + encodeURIComponent(fpDate);
-        bookBtn.href = fpIsLoggedIn
-            ? '../../facility_details.php?facility_id=' + encodeURIComponent(data.id)
-                + '&date=' + encodeURIComponent(fpDate)
-            : '../user/login.php?redirect=' + encodeURIComponent(bookingQuery);
-        bookBtn.style.display = 'inline-block';
-    } else {
-        bookBtn.style.display = 'none';
+    if (bookBtn) {
+        if (data.live_state === 'available') {
+            var bookingQuery = 'facility_details.php?facility_id=' + encodeURIComponent(data.id)
+                + '&date=' + encodeURIComponent(fpDate);
+            bookBtn.href = fpIsLoggedIn
+                ? '../../facility_details.php?facility_id=' + encodeURIComponent(data.id)
+                    + '&date=' + encodeURIComponent(fpDate)
+                : '../user/login.php?redirect=' + encodeURIComponent(bookingQuery);
+            bookBtn.style.display = 'inline-block';
+        } else {
+            bookBtn.style.display = 'none';
+        }
+    }
+
+    var manageBtn = document.getElementById('fpManageFacBtn');
+    if (manageBtn) {
+        manageBtn.href = 'manage.php?id=' + encodeURIComponent(data.id);
     }
 
     var moveFacInput = document.getElementById('fpMoveFacilityId');
@@ -530,6 +543,30 @@ function toggleCustomZoneInput(val) {
         inp.style.display = (val === '__CUSTOM__') ? 'block' : 'none';
         inp.required = (val === '__CUSTOM__');
     }
+}
+
+function confirmFloorModalMove(form) {
+    var fid = document.getElementById('fpMoveFacilityId')?.value || '';
+    var sel = document.getElementById('fpMoveZoneSelect');
+    var targetZone = sel ? sel.value : '';
+    if (targetZone === '__CUSTOM__') {
+        targetZone = (document.getElementById('fpCustomZoneInput')?.value || '').trim();
+    }
+    var svg = document.getElementById('campusFloorSvg');
+    var node = svg ? svg.querySelector('.svg-room-node[data-facility-id="' + fid.replace(/"/g, '\\"') + '"]') : null;
+    var currentZone = node ? (node.getAttribute('data-current-zone') || '') : '';
+    if (currentZone && targetZone === currentZone) {
+        alert(fid + " is already in '" + targetZone + "'.");
+        return false;
+    }
+    if (svg && currentZone) {
+        var sourceCount = svg.querySelectorAll('.svg-room-node[data-current-zone="' + currentZone.replace(/"/g, '\\"') + '"]').length;
+        if (sourceCount <= 1) {
+            alert("Cannot move " + fid + ": '" + currentZone + "' must keep at least 1 facility.");
+            return false;
+        }
+    }
+    return confirm("Move " + fid + " to '" + targetZone + "'?");
 }
 
 function closeFloorPreview() {
@@ -621,9 +658,19 @@ function closeFloorPreview() {
             dragNode = null;
 
             if (hasMoved && targetZone && targetZone !== currentZone) {
-                document.getElementById('fpDragFacilityId').value = fid;
-                document.getElementById('fpDragTargetZone').value = targetZone;
-                document.getElementById('fpDragMoveForm').submit();
+                var sourceCount = svg.querySelectorAll('.svg-room-node[data-current-zone="' + currentZone.replace(/"/g, '\\"') + '"]').length;
+                if (sourceCount <= 1) {
+                    alert("Cannot move " + fid + ": '" + currentZone + "' must keep at least 1 facility.");
+                    setTimeout(function() { window.__svgJustDragged = false; }, 50);
+                    return;
+                }
+                if (confirm("Move " + fid + " from '" + currentZone + "' to '" + targetZone + "'?")) {
+                    document.getElementById('fpDragFacilityId').value = fid;
+                    document.getElementById('fpDragTargetZone').value = targetZone;
+                    document.getElementById('fpDragMoveForm').submit();
+                } else {
+                    setTimeout(function() { window.__svgJustDragged = false; }, 50);
+                }
             } else if (hasMoved) {
                 setTimeout(function() { window.__svgJustDragged = false; }, 50);
             }
