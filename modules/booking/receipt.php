@@ -47,6 +47,8 @@ $qrSvg = BookingService::generateSvgQrCode($booking['BookingID'] . '|' . $bookin
 $canCancel = in_array($status, ['Confirmed'], true) && ($booking['BookingDate'] >= date('Y-m-d'));
 $canBorrow = !$isAdmin && in_array($status, ['Confirmed', 'Checked-In'], true);
 
+$maxCapacity = (int)($booking['Capacity'] ?? $booking['MaxCapacity'] ?? $booking['FacilityCapacity'] ?? 0);
+
 require_once __DIR__ . '/../../includes/header.php';
 ?>
 
@@ -120,7 +122,7 @@ require_once __DIR__ . '/../../includes/header.php';
                 <div>
                     <div style="font-size: 0.78rem; color: #64748b; font-weight: 600;">PARTY SIZE</div>
                     <div style="font-weight: 700; color: var(--text-color);">
-                        👥 <?= (int)($booking['PartySize'] ?? 1) ?> Persons (Max <?= (int)$booking['Capacity'] ?>)
+                        👥 <?= (int)($booking['PartySize'] ?? 1) ?> Persons<?= $maxCapacity > 0 ? ' (Max ' . $maxCapacity . ')' : '' ?>
                     </div>
                 </div>
             </div>
