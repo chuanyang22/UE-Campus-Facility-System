@@ -96,20 +96,90 @@ class UserService {
     }
 
     /**
+     * Required institutional email domain suffix for a given user role.
+     */
+    public static function getRequiredEmailDomainForRole(string $role): string {
+        return match ($role) {
+            'Admin'      => '@admin.campus.edu',
+            'Technician' => '@tech.campus.edu',
+            'Staff'      => '@staff.campus.edu',
+            default      => '@student.campus.edu',
+        };
+    }
+
+    /**
+     * Extract lowercase initials from a user's full name (ignoring parenthesized notes).
+     * Example: "Tee Chuan Yang" -> "tcy", "Encik Hafiz Rahman" -> "ehr"
+     */
+    public static function buildNameInitials(string $fullName): string {
+        $cleaned = trim((string)preg_replace('/\([^)]*\)/', ' ', $fullName));
+        if ($cleaned === '') {
+            $cleaned = trim($fullName);
+        }
+        $parts = preg_split('/[\s,._\/-]+/', strtolower($cleaned)) ?: [];
+        $initials = '';
+        foreach ($parts as $part) {
+            $letters = preg_replace('/[^a-z]/', '', $part);
+            if ($letters !== '') {
+                $initials .= $letters[0];
+            }
+        }
+        return $initials !== '' ? $initials : 'u';
+    }
+
+    /**
+     * Build the expected institutional campus email in {initials}-{id}{domain} format.
+     */
+    public static function generateExpectedCampusEmail(string $fullName, string $userId, string $role): string {
+        $initials = self::buildNameInitials($fullName);
+        $idLower  = strtolower(preg_replace('/\s+/', '', trim($userId)));
+        $domain   = self::getRequiredEmailDomainForRole($role);
+        return "{$initials}-{$idLower}{$domain}";
+    }
+
+    /**
+     * Validate UserID format against the required prefix and digit count per role.
+     * - Student: 'S' + 6 digits (e.g. S000001)
+     * - Admin: 'A' + 4 digits (e.g. A0001)
+     * - Technician: 'T' + 4 digits (e.g. T0001)
+     * - Staff: 'U' + 4 digits (e.g. U0001)
+     */
+    public static function validateUserIdForRole(string $userId, string $role): ?string {
+        return match ($role) {
+            'Admin'      => preg_match('/^A[0-9]{4}$/', $userId)
+                ? null
+                : "Admin ID must start with 'A' followed by 4 digits (e.g. A0001).",
+            'Technician' => preg_match('/^T[0-9]{4}$/', $userId)
+                ? null
+                : "Technician ID must start with 'T' followed by 4 digits (e.g. T0001).",
+            'Staff'      => preg_match('/^U[0-9]{4}$/', $userId)
+                ? null
+                : "Staff ID must start with 'U' followed by 4 digits (e.g. U0001).",
+            default      => preg_match('/^S[0-9]{6}$/', $userId)
+                ? null
+                : "Student ID must start with 'S' followed by 6 digits (e.g. S000001).",
+        };
+    }
+
+    /**
      * Validate registration / creation fields
      */
     private function validateRegistrationInput(array $data, bool $allowAdminRoles): array {
         $errors = [];
 
+        $allowedRoles = $allowAdminRoles
+            ? ['Student', 'Staff', 'Technician', 'Admin']
+            : ['Student', 'Staff'];
+        $role = trim((string)($data['UserRole'] ?? ''));
+        if (!in_array($role, $allowedRoles, true)) {
+            $errors['UserRole'] = 'Please select a valid user role.';
+        }
+
         $userId = trim((string)($data['UserID'] ?? ''));
         if ($userId === '') {
-            $errors['UserID'] = 'Student / Staff ID is required.';
-        } elseif (!preg_match('/^[A-Z]/', $userId)) {
-            $errors['UserID'] = 'ID must start with a capital letter (A–Z), e.g. A11111.';
-        } elseif (strlen($userId) > 6) {
-            $errors['UserID'] = 'ID cannot exceed 6 characters (e.g. A11111).';
-        } elseif (!preg_match('/^[A-Z][0-9]{1,5}$/', $userId)) {
-            $errors['UserID'] = 'Characters after the first capital letter must be digits only (0–9), e.g. A11111.';
+            $errors['UserID'] = 'User ID is required.';
+        } elseif (($idErr = self::validateUserIdForRole($userId, $role !== '' ? $role : 'Student')) !== null) {
+            $errors['UserID'] = $idErr;
         } elseif ($this->userIdExists($userId)) {
             $errors['UserID'] = "User ID '{$userId}' is already registered.";
         }
@@ -119,28 +189,29 @@ class UserService {
             $errors['FullName'] = 'Full name must be between 2 and 100 characters.';
         }
 
+        $requiredDomain = self::getRequiredEmailDomainForRole($role !== '' ? $role : 'Student');
         $email = strtolower(trim((string)($data['CampusEmail'] ?? '')));
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $errors['CampusEmail'] = 'Please enter a valid institutional email address.';
-        } elseif (!str_ends_with($email, '@student.campus.edu')) {
-            $errors['CampusEmail'] = 'Email must end with @student.campus.edu.';
-        } elseif (mb_strlen($email) > 100) {
-            $errors['CampusEmail'] = 'Email must not exceed 100 characters.';
-        } elseif ($this->emailExists($email)) {
-            $errors['CampusEmail'] = 'This campus email is already registered.';
+            $errors['CampusEmail'] = "Please enter a valid institutional email ending with {$requiredDomain}.";
+        } elseif (!str_ends_with($email, $requiredDomain)) {
+            $errors['CampusEmail'] = "Email for {$role} accounts must end with {$requiredDomain}.";
+        } elseif (!isset($errors['UserID']) && !isset($errors['FullName']) && !isset($errors['UserRole'])) {
+            $expectedEmail = self::generateExpectedCampusEmail($fullName, $userId, $role);
+            if ($email !== $expectedEmail) {
+                $errors['CampusEmail'] = "Email must follow the initials-ID format: {$expectedEmail}.";
+            }
+        }
+        if (!isset($errors['CampusEmail'])) {
+            if (mb_strlen($email) > 100) {
+                $errors['CampusEmail'] = 'Email must not exceed 100 characters.';
+            } elseif ($this->emailExists($email)) {
+                $errors['CampusEmail'] = 'This campus email is already registered.';
+            }
         }
 
         $phone = trim((string)($data['PhoneNo'] ?? ''));
         if ($phone === '' || !preg_match('/^[0-9+\-\s]{8,15}$/', $phone)) {
             $errors['PhoneNo'] = 'Phone number must be 8–15 digits (e.g., 012-3456789).';
-        }
-
-        $allowedRoles = $allowAdminRoles
-            ? ['Student', 'Staff', 'Admin', 'Technician']
-            : ['Student', 'Staff'];
-        $role = trim((string)($data['UserRole'] ?? ''));
-        if (!in_array($role, $allowedRoles, true)) {
-            $errors['UserRole'] = 'Please select a valid user role.';
         }
 
         $password = (string)($data['Password'] ?? '');
@@ -427,21 +498,36 @@ class UserService {
             $errors['FullName'] = 'Full name must be between 2 and 100 characters.';
         }
 
+        $role = trim((string)($data['UserRole'] ?? ''));
+        if (!in_array($role, ['Student', 'Staff', 'Admin', 'Technician'], true)) {
+            $errors['UserRole'] = 'Invalid user role selected.';
+        } elseif (($roleIdErr = self::validateUserIdForRole($userId, $role)) !== null) {
+            $errors['UserRole'] = "Role '{$role}' does not match User ID '{$userId}'. {$roleIdErr}";
+        }
+
+        $requiredDomain = self::getRequiredEmailDomainForRole($role !== '' ? $role : 'Student');
         $email = strtolower(trim((string)($data['CampusEmail'] ?? '')));
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $errors['CampusEmail'] = 'Please enter a valid institutional email address.';
-        } elseif ($this->emailExists($email, $userId)) {
-            $errors['CampusEmail'] = 'Another account is already using this campus email.';
+            $errors['CampusEmail'] = "Please enter a valid institutional email ending with {$requiredDomain}.";
+        } elseif (!str_ends_with($email, $requiredDomain)) {
+            $errors['CampusEmail'] = "Email for {$role} accounts must end with {$requiredDomain}.";
+        } elseif (!isset($errors['FullName']) && !isset($errors['UserRole'])) {
+            $expectedEmail = self::generateExpectedCampusEmail($fullName, $userId, $role);
+            if ($email !== $expectedEmail) {
+                $errors['CampusEmail'] = "Email must follow the initials-ID format: {$expectedEmail}.";
+            }
+        }
+        if (!isset($errors['CampusEmail'])) {
+            if (mb_strlen($email) > 100) {
+                $errors['CampusEmail'] = 'Email must not exceed 100 characters.';
+            } elseif ($this->emailExists($email, $userId)) {
+                $errors['CampusEmail'] = 'Another account is already using this campus email.';
+            }
         }
 
         $phoneNo = trim((string)($data['PhoneNo'] ?? ''));
         if ($phoneNo === '' || !preg_match('/^[0-9+\-\s]{8,15}$/', $phoneNo)) {
             $errors['PhoneNo'] = 'Phone number must be 8–15 digits.';
-        }
-
-        $role = trim((string)($data['UserRole'] ?? ''));
-        if (!in_array($role, ['Student', 'Staff', 'Admin', 'Technician'], true)) {
-            $errors['UserRole'] = 'Invalid user role selected.';
         }
 
         $status = trim((string)($data['AccountStatus'] ?? ''));

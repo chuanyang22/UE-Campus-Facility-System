@@ -11,6 +11,7 @@ require_once __DIR__ . '/../services/MaintenanceService.php';
 require_once __DIR__ . '/../services/FeedbackService.php';
 require_once __DIR__ . '/../services/BookingService.php';
 require_once __DIR__ . '/../services/EquipmentService.php';
+require_once __DIR__ . '/../services/UserService.php';
 
 echo "========================================================\n";
 echo "AMCS2194 MINI PROJECT: FULL INTEGRATED TEST SUITE\n";
@@ -69,7 +70,7 @@ $db->query("UPDATE facility SET AvailabilityStatus = 'Available' WHERE FacilityI
 
 $criticalDefect = [
     'FacilityID'       => 'FAC-02',
-    'ReportedByUserID' => 'A240112',
+    'ReportedByUserID' => 'S240112',
     'IssueTitle'       => 'Ceiling Water Leakage Hazard',
     'IssueDescription' => 'Severe ceiling water leak above electrical socket board near window.',
     'UrgencyLevel'     => 'Critical',
@@ -148,7 +149,7 @@ $db->exec("DELETE FROM feedback WHERE BookingID = '{$testBookingId}'");
 $db->exec("DELETE FROM equipment WHERE BookingID = '{$testBookingId}'");
 $db->exec("DELETE FROM booking WHERE BookingID = '{$testBookingId}'");
 
-$db->prepare("INSERT INTO booking (BookingID, UserID, FacilityID, BookingDate, StartTime, EndTime, Purpose, BookingStatus) VALUES (?, 'U1002', 'FAC-03', CURDATE(), '10:00:00', '12:00:00', 'Tournament Test Match', 'Completed')")
+$db->prepare("INSERT INTO booking (BookingID, UserID, FacilityID, BookingDate, StartTime, EndTime, Purpose, BookingStatus) VALUES (?, 'S001002', 'FAC-03', CURDATE(), '10:00:00', '12:00:00', 'Tournament Test Match', 'Completed')")
    ->execute([$testBookingId]);
 
 $validFb = [
@@ -219,7 +220,7 @@ echo "\n--- Testing Unique Feature: Dynamic QR Check-In & Auto-Release ---\n";
 // Seed temporary test booking for QR check-in
 $qrTestId = 'BK-QRTEST1';
 $db->exec("DELETE FROM booking WHERE BookingID = '{$qrTestId}'");
-$db->prepare("INSERT INTO booking (BookingID, UserID, FacilityID, BookingDate, StartTime, EndTime, Purpose, BookingStatus, CheckInTime) VALUES (?, 'A240112', 'FAC-03', CURDATE(), '16:00:00', '18:00:00', 'QR Test', 'Confirmed', NULL)")
+$db->prepare("INSERT INTO booking (BookingID, UserID, FacilityID, BookingDate, StartTime, EndTime, Purpose, BookingStatus, CheckInTime) VALUES (?, 'S240112', 'FAC-03', CURDATE(), '16:00:00', '18:00:00', 'QR Test', 'Confirmed', NULL)")
    ->execute([$qrTestId]);
 
 // 1. Process QR Check-in
@@ -235,11 +236,11 @@ $dupQr = $bookingService->processQrCheckIn($qrTestId);
 assertTest('UF Duplicate QR Check-in caught idempotently', $dupQr['already'] === true);
 
 // 3. Test 15-Minute No-Show Auto-Release Engine & 3-Strike 3-Day Penalty
-$prevUserState = $db->query("SELECT BookingBanUntil, StrikeResetAt FROM user WHERE UserID = 'A240112'")->fetch();
-$db->exec("UPDATE user SET BookingBanUntil = NULL, StrikeResetAt = NULL WHERE UserID = 'A240112'");
+$prevUserState = $db->query("SELECT BookingBanUntil, StrikeResetAt FROM user WHERE UserID = 'S240112'")->fetch();
+$db->exec("UPDATE user SET BookingBanUntil = NULL, StrikeResetAt = NULL WHERE UserID = 'S240112'");
 $overdueIds = ['BK-OVD9', 'BK-OVD9B', 'BK-OVD9C'];
 $db->exec("DELETE FROM booking WHERE BookingID IN ('BK-OVD9', 'BK-OVD9B', 'BK-OVD9C')");
-$insOvd = $db->prepare("INSERT INTO booking (BookingID, UserID, FacilityID, BookingDate, StartTime, EndTime, Purpose, BookingStatus, CheckInTime) VALUES (?, 'A240112', 'FAC-05', CURDATE(), SUBTIME(CURTIME(), '00:25:00'), ADDTIME(CURTIME(), '01:00:00'), 'Overdue Test', 'Confirmed', NULL)");
+$insOvd = $db->prepare("INSERT INTO booking (BookingID, UserID, FacilityID, BookingDate, StartTime, EndTime, Purpose, BookingStatus, CheckInTime) VALUES (?, 'S240112', 'FAC-05', CURDATE(), SUBTIME(CURTIME(), '00:25:00'), ADDTIME(CURTIME(), '01:00:00'), 'Overdue Test', 'Confirmed', NULL)");
 foreach ($overdueIds as $oid) {
     $insOvd->execute([$oid]);
 }
@@ -251,27 +252,27 @@ assertTest('UF Overdue booking auto-released as No-Show', in_array('BK-OVD9', $a
 $overdueRow = $bookingService->getBookingById('BK-OVD9');
 assertTest('UF DB verification: Status is No-Show', $overdueRow['BookingStatus'] === 'No-Show');
 
-$penaltyStatus = $bookingService->getUserPenaltyStatus('A240112');
+$penaltyStatus = $bookingService->getUserPenaltyStatus('S240112');
 assertTest('UF 3-Strike No-Show triggers 3-day BookingBanUntil', $penaltyStatus['no_show_count'] >= 3 && $penaltyStatus['is_banned'] === true);
 $db->exec("DELETE FROM booking WHERE BookingID IN ('BK-OVD9', 'BK-OVD9B', 'BK-OVD9C')");
 
 // 4. Test Independent 3-Day Strike Expiration (isolated test user)
 $db->exec("DELETE FROM booking WHERE BookingID IN ('BK-EXP4D', 'BK-ACT2D', 'BK-ACT1D')");
-$db->exec("DELETE FROM user WHERE UserID = 'TSTSTRIKE'");
-$db->exec("INSERT INTO user (UserID, FullName, CampusEmail, PhoneNo, UserRole, AccountStatus, PasswordHash) VALUES ('TSTSTRIKE', 'Strike Expiry Tester', 'tststrike@student.campus.edu', '012-0000000', 'Student', 'Active', 'hash')");
+$db->exec("DELETE FROM user WHERE UserID = 'S999999'");
+$db->exec("INSERT INTO user (UserID, FullName, CampusEmail, PhoneNo, UserRole, AccountStatus, PasswordHash) VALUES ('S999999', 'Strike Expiry Tester', 'set-s999999@student.campus.edu', '012-0000000', 'Student', 'Active', 'hash')");
 $db->exec("INSERT INTO booking (BookingID, UserID, FacilityID, BookingDate, StartTime, EndTime, Purpose, BookingStatus, CheckInTime) VALUES
-    ('BK-EXP4D', 'TSTSTRIKE', 'FAC-05', DATE_SUB(CURDATE(), INTERVAL 4 DAY), '10:00:00', '11:00:00', 'Expired 4d Strike', 'No-Show', NULL),
-    ('BK-ACT2D', 'TSTSTRIKE', 'FAC-05', DATE_SUB(CURDATE(), INTERVAL 2 DAY), '10:00:00', '11:00:00', 'Active 2d Strike', 'No-Show', NULL),
-    ('BK-ACT1D', 'TSTSTRIKE', 'FAC-05', DATE_SUB(CURDATE(), INTERVAL 1 DAY), '14:00:00', '15:00:00', 'Active 1d Strike', 'No-Show', NULL)");
-$indStatus = $bookingService->getUserPenaltyStatus('TSTSTRIKE');
+    ('BK-EXP4D', 'S999999', 'FAC-05', DATE_SUB(CURDATE(), INTERVAL 4 DAY), '10:00:00', '11:00:00', 'Expired 4d Strike', 'No-Show', NULL),
+    ('BK-ACT2D', 'S999999', 'FAC-05', DATE_SUB(CURDATE(), INTERVAL 2 DAY), '10:00:00', '11:00:00', 'Active 2d Strike', 'No-Show', NULL),
+    ('BK-ACT1D', 'S999999', 'FAC-05', DATE_SUB(CURDATE(), INTERVAL 1 DAY), '14:00:00', '15:00:00', 'Active 1d Strike', 'No-Show', NULL)");
+$indStatus = $bookingService->getUserPenaltyStatus('S999999');
 $activeIds = array_column($indStatus['active_strikes'] ?? [], 'BookingID');
 $distinctExpiries = count(array_unique(array_column($indStatus['active_strikes'] ?? [], 'expires_at'))) === 2;
 assertTest('UF Strikes expire independently after 3 days (4-day-old No-Show ignored, 2 recent active)', $indStatus['no_show_count'] === 2 && !in_array('BK-EXP4D', $activeIds, true) && $distinctExpiries && $indStatus['is_banned'] === false);
 
 // Cleanup (restore original user ban/strike state & remove test bookings/user)
 $db->exec("DELETE FROM booking WHERE BookingID IN ('{$qrTestId}', 'BK-EXP4D', 'BK-ACT2D', 'BK-ACT1D')");
-$db->exec("DELETE FROM user WHERE UserID = 'TSTSTRIKE'");
-$db->prepare("UPDATE user SET BookingBanUntil = ?, StrikeResetAt = ? WHERE UserID = 'A240112'")
+$db->exec("DELETE FROM user WHERE UserID = 'S999999'");
+$db->prepare("UPDATE user SET BookingBanUntil = ?, StrikeResetAt = ? WHERE UserID = 'S240112'")
    ->execute([$prevUserState['BookingBanUntil'] ?? null, $prevUserState['StrikeResetAt'] ?? null]);
 
 // -----------------------------------------------------------------
@@ -286,7 +287,7 @@ $db->exec("DELETE FROM booking WHERE Purpose LIKE 'AMCS2194 Test%' OR Purpose LI
 // Test capacity rejection
 $overCapBooking = [
     'FacilityID'  => 'FAC-03', // Badminton Court 1, Capacity 4
-    'UserID'      => 'A240112',
+    'UserID'      => 'S240112',
     'BookingDate' => date('Y-m-d', strtotime('+1 day')),
     'StartTime'   => '14:00',
     'EndTime'     => '16:00',
@@ -299,7 +300,7 @@ assertTest('3.1 Party Size Exceeding Capacity Rejected', $capRes['success'] === 
 // Test past date rejection
 $pastBooking = [
     'FacilityID'  => 'FAC-03',
-    'UserID'      => 'A240112',
+    'UserID'      => 'S240112',
     'BookingDate' => '2020-01-01',
     'StartTime'   => '10:00',
     'EndTime'     => '12:00',
@@ -312,7 +313,7 @@ assertTest('3.1 Past Date Booking Rejected', $pastRes['success'] === false && is
 // Test valid booking creation
 $validBooking = [
     'FacilityID'  => 'FAC-03', // Badminton Court 1
-    'UserID'      => 'A240112',
+    'UserID'      => 'S240112',
     'BookingDate' => date('Y-m-d', strtotime('+3 days')),
     'StartTime'   => '10:00',
     'EndTime'     => '12:00',
@@ -331,7 +332,7 @@ echo "\n--- Testing Shivendra: Unique Feature Conflict Detection & Intelligent S
 // Attempt to book the EXACT conflicting slot
 $conflictAttempt = [
     'FacilityID'  => 'FAC-03',
-    'UserID'      => 'U1002',
+    'UserID'      => 'S001002',
     'BookingDate' => date('Y-m-d', strtotime('+3 days')),
     'StartTime'   => '10:30',
     'EndTime'     => '11:30',
@@ -348,7 +349,7 @@ assertTest('UF Alternative Similar Venues Recommended', isset($conflictRes['sugg
 // -----------------------------------------------------------------
 echo "\n--- Testing Shivendra: Module 3 Retrieval & Filters (3.2) ---\n";
 
-$shivBookings = $bookingService->getFilteredBookings(['status' => 'Confirmed'], 'A240112');
+$shivBookings = $bookingService->getFilteredBookings(['status' => 'Confirmed'], 'S240112');
 assertTest('3.2 Filter Bookings by Status and User', count($shivBookings) >= 1);
 
 $receiptDetails = $bookingService->getBookingDetails($testShivBookingId);
@@ -370,7 +371,7 @@ $loanData = [
     'Category'    => 'Sports Gear',
     'BorrowedQty' => 2,
 ];
-$loanRes = $eqService->requestEquipmentLoan($loanData, 'A240112');
+$loanRes = $eqService->requestEquipmentLoan($loanData, 'S240112');
 assertTest('4.1 Request Complimentary Equipment Loan Success', $loanRes['success'] === true && !empty($loanRes['id']));
 $testLoanId = $loanRes['id'];
 
@@ -403,7 +404,7 @@ assertTest('4.4 Verified Equipment Removed from DB', $eqService->getLoanById($te
 // -----------------------------------------------------------------
 echo "\n--- Testing Shivendra: Module 3 Cancellation & Slot Release (3.4) ---\n";
 
-$cancelRes = $bookingService->cancelBooking($testShivBookingId, 'A240112');
+$cancelRes = $bookingService->cancelBooking($testShivBookingId, 'S240112');
 assertTest('3.4 Cancel Facility Booking Success', $cancelRes['success'] === true);
 
 $cancelledRow = $bookingService->getBookingById($testShivBookingId);
@@ -412,6 +413,61 @@ assertTest('3.4 Booking Status Updated to Cancelled in DB', $cancelledRow['Booki
 // Cleanup
 $db->exec("DELETE FROM equipment WHERE BookingID IN (SELECT BookingID FROM booking WHERE Purpose LIKE 'AMCS2194 Test%' OR Purpose LIKE 'Conflicting match%')");
 $db->exec("DELETE FROM booking WHERE BookingID = '{$testShivBookingId}' OR Purpose LIKE 'AMCS2194 Test%' OR Purpose LIKE 'Conflicting match%'");
+
+// -----------------------------------------------------------------
+// 18. ROLE-BASED USER ID & CAMPUS EMAIL VALIDATION (Module 1)
+// -----------------------------------------------------------------
+echo "\n--- Testing Role-Based User ID & Campus Email Validation ---\n";
+$userService = new UserService();
+$db->exec("DELETE FROM user WHERE UserID IN ('T9901', 'A9901', 'S990001')");
+
+$badStudentId = $userService->registerUser([
+    'UserID' => 'A000001', 'FullName' => 'Tee Chuan Yang', 'CampusEmail' => 'tcy-a000001@student.campus.edu',
+    'PhoneNo' => '012-1111113', 'UserRole' => 'Student', 'Password' => 'Pass@123', 'ConfirmPassword' => 'Pass@123',
+], true);
+$badAdminDigits = $userService->registerUser([
+    'UserID' => 'A000001', 'FullName' => 'Test Admin', 'CampusEmail' => 'ta-a000001@admin.campus.edu',
+    'PhoneNo' => '012-1111111', 'UserRole' => 'Admin', 'Password' => 'Pass@123', 'ConfirmPassword' => 'Pass@123',
+], true);
+$badTechPrefix = $userService->registerUser([
+    'UserID' => 'S9901', 'FullName' => 'Encik Tech', 'CampusEmail' => 'et-s9901@tech.campus.edu',
+    'PhoneNo' => '012-1111112', 'UserRole' => 'Technician', 'Password' => 'Pass@123', 'ConfirmPassword' => 'Pass@123',
+], true);
+assertTest('1.1 Role-specific User ID patterns enforced (Student S+6d, Admin A+4d, Tech T+4d)', !$badStudentId['success'] && isset($badStudentId['errors']['UserID']) && !$badAdminDigits['success'] && isset($badAdminDigits['errors']['UserID']) && !$badTechPrefix['success'] && isset($badTechPrefix['errors']['UserID']));
+
+$badAdmin = $userService->registerUser([
+    'UserID' => 'A9901', 'FullName' => 'Test Admin', 'CampusEmail' => 'ta-a9901@student.campus.edu',
+    'PhoneNo' => '012-1111111', 'UserRole' => 'Admin', 'Password' => 'Pass@123', 'ConfirmPassword' => 'Pass@123',
+], true);
+assertTest('1.1 Admin rejects non-@admin.campus.edu email', !$badAdmin['success'] && isset($badAdmin['errors']['CampusEmail']));
+
+$badTech = $userService->registerUser([
+    'UserID' => 'T9901', 'FullName' => 'Test Tech', 'CampusEmail' => 'tt-t9901@admin.campus.edu',
+    'PhoneNo' => '012-1111112', 'UserRole' => 'Technician', 'Password' => 'Pass@123', 'ConfirmPassword' => 'Pass@123',
+], true);
+assertTest('1.1 Technician rejects non-@tech.campus.edu email', !$badTech['success'] && isset($badTech['errors']['CampusEmail']));
+
+$badFormat = $userService->registerUser([
+    'UserID' => 'S990001', 'FullName' => 'Tee Chuan Yang', 'CampusEmail' => 'custom@student.campus.edu',
+    'PhoneNo' => '012-1111113', 'UserRole' => 'Student', 'Password' => 'Pass@123', 'ConfirmPassword' => 'Pass@123',
+], true);
+assertTest('1.1 Custom email not matching {initials}-{id} rejected', !$badFormat['success'] && isset($badFormat['errors']['CampusEmail']));
+
+$okAdmin = $userService->registerUser([
+    'UserID' => 'A9901', 'FullName' => 'Test Admin', 'CampusEmail' => 'ta-a9901@admin.campus.edu',
+    'PhoneNo' => '012-1111111', 'UserRole' => 'Admin', 'Password' => 'Pass@123', 'ConfirmPassword' => 'Pass@123',
+], true);
+$okTech = $userService->registerUser([
+    'UserID' => 'T9901', 'FullName' => 'Encik Tech', 'CampusEmail' => 'et-t9901@tech.campus.edu',
+    'PhoneNo' => '012-1111112', 'UserRole' => 'Technician', 'Password' => 'Pass@123', 'ConfirmPassword' => 'Pass@123',
+], true);
+$okStudent = $userService->registerUser([
+    'UserID' => 'S990001', 'FullName' => 'Tee Chuan Yang', 'CampusEmail' => 'tcy-s990001@student.campus.edu',
+    'PhoneNo' => '012-1111113', 'UserRole' => 'Student', 'Password' => 'Pass@123', 'ConfirmPassword' => 'Pass@123',
+], true);
+assertTest('1.1 Auto-formatted Admin, Technician, Student IDs and emails accepted', $okAdmin['success'] && $okTech['success'] && $okStudent['success']);
+
+$db->exec("DELETE FROM user WHERE UserID IN ('T9901', 'A9901', 'S990001')");
 
 echo "\n========================================================\n";
 echo "TEST RESULTS: {$passed} PASSED, {$failed} FAILED\n";

@@ -40,6 +40,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'Password'        => (string)($_POST['Password'] ?? ''),
         'ConfirmPassword' => (string)($_POST['ConfirmPassword'] ?? ''),
     ];
+    if ($form['CampusEmail'] === '' && $form['UserID'] !== '' && $form['FullName'] !== '') {
+        $form['CampusEmail'] = UserService::generateExpectedCampusEmail($form['FullName'], $form['UserID'], $form['UserRole']);
+    }
 
     $res = $userService->registerUser($form, false);
     if ($res['success']) {
@@ -104,16 +107,17 @@ require_once __DIR__ . '/../../includes/header.php';
                 <label for="UserID">Student / Staff ID *</label>
                 <input type="text" id="UserID" name="UserID"
                        class="form-control <?= isset($errors['UserID']) ? 'is-invalid' : '' ?>"
-                       placeholder="e.g. A11111" maxlength="6"
+                       placeholder="e.g. S000001" maxlength="7"
+                       oninput="syncRegFields()"
                        value="<?= htmlspecialchars($form['UserID']) ?>" required>
-                <?php if (isset($errors['UserID'])): ?>
-                    <small style="color: var(--danger-red); margin-top: 0.25rem; font-size: 0.82rem;"><?= htmlspecialchars($errors['UserID']) ?></small>
-                <?php endif; ?>
+                <small id="regUserIdHint" style="color: <?= isset($errors['UserID']) ? 'var(--danger-red)' : 'var(--text-muted)' ?>; margin-top: 0.25rem; font-size: 0.82rem; display: block;">
+                    <?= isset($errors['UserID']) ? htmlspecialchars($errors['UserID']) : 'Student: S + 6 digits (e.g. S000001).' ?>
+                </small>
             </div>
 
             <div class="form-group">
                 <label for="UserRole">Role *</label>
-                <select id="UserRole" name="UserRole" class="form-select <?= isset($errors['UserRole']) ? 'is-invalid' : '' ?>">
+                <select id="UserRole" name="UserRole" class="form-select <?= isset($errors['UserRole']) ? 'is-invalid' : '' ?>" onchange="syncRegFields()">
                     <option value="Student" <?= $form['UserRole'] === 'Student' ? 'selected' : '' ?>>Student</option>
                     <option value="Staff" <?= $form['UserRole'] === 'Staff' ? 'selected' : '' ?>>Staff</option>
                 </select>
@@ -128,6 +132,7 @@ require_once __DIR__ . '/../../includes/header.php';
             <input type="text" id="FullName" name="FullName"
                    class="form-control <?= isset($errors['FullName']) ? 'is-invalid' : '' ?>"
                    placeholder="e.g. Tee Chuan Yang" maxlength="100"
+                   oninput="syncRegFields()"
                    value="<?= htmlspecialchars($form['FullName']) ?>" required>
             <?php if (isset($errors['FullName'])): ?>
                 <small style="color: var(--danger-red); margin-top: 0.25rem; font-size: 0.82rem;"><?= htmlspecialchars($errors['FullName']) ?></small>
@@ -136,14 +141,15 @@ require_once __DIR__ . '/../../includes/header.php';
 
         <div class="form-grid-2col">
             <div class="form-group">
-                <label for="CampusEmail">Campus Email *</label>
+                <label for="CampusEmail">Campus Email * <span class="field-code">(Auto-Generated)</span></label>
                 <input type="email" id="CampusEmail" name="CampusEmail"
                        class="form-control <?= isset($errors['CampusEmail']) ? 'is-invalid' : '' ?>"
-                       placeholder="e.g. name@student.campus.edu" maxlength="100"
-                       value="<?= htmlspecialchars($form['CampusEmail']) ?>" required>
-                <?php if (isset($errors['CampusEmail'])): ?>
-                    <small style="color: var(--danger-red); margin-top: 0.25rem; font-size: 0.82rem;"><?= htmlspecialchars($errors['CampusEmail']) ?></small>
-                <?php endif; ?>
+                       style="background-color: var(--body-bg); font-weight: 600;"
+                       placeholder="initials-id@student.campus.edu" maxlength="100"
+                       value="<?= htmlspecialchars($form['CampusEmail']) ?>" readonly required>
+                <small id="campusEmailHint" style="color: <?= isset($errors['CampusEmail']) ? 'var(--danger-red)' : 'var(--text-muted)' ?>; margin-top: 0.25rem; font-size: 0.82rem; display: block;">
+                    <?= isset($errors['CampusEmail']) ? htmlspecialchars($errors['CampusEmail']) : 'Auto-generated from Name initials + ID (e.g. tcy-a11111@student.campus.edu).' ?>
+                </small>
             </div>
 
             <div class="form-group">
@@ -251,27 +257,86 @@ require_once __DIR__ . '/../../includes/header.php';
             }
         }
 
-        function validateCampusEmailLive(inp) {
-            var hint = document.getElementById('campusEmailHint');
-            if (!hint || !inp) return;
-            var val = (inp.value || '').trim();
+        function buildRegNameInitials(fullName) {
+            var cleaned = (fullName || '').replace(/\([^)]*\)/g, ' ').trim();
+            if (!cleaned) cleaned = (fullName || '').trim();
+            var parts = cleaned.toLowerCase().split(/[\s,._\/-]+/);
+            var initials = '';
+            for (var i = 0; i < parts.length; i++) {
+                var letters = parts[i].replace(/[^a-z]/g, '');
+                if (letters.length > 0) initials += letters[0];
+            }
+            return initials || 'u';
+        }
+
+        function validateRegUserIdLive() {
+            var idEl   = document.getElementById('UserID');
+            var roleEl = document.getElementById('UserRole');
+            var hint   = document.getElementById('regUserIdHint');
+            if (!idEl || !hint) return;
+
+            var role = roleEl ? roleEl.value : 'Student';
+            var isStaff = (role === 'Staff');
+            var regex   = isStaff ? /^U[0-9]{4}$/ : /^S[0-9]{6}$/;
+            var example = isStaff ? 'U0001' : 'S000001';
+            var desc    = isStaff
+                ? "Must start with 'U' followed by 4 digits (e.g. U0001)."
+                : "Must start with 'S' followed by 6 digits (e.g. S000001).";
+
+            idEl.placeholder = 'e.g. ' + example;
+            idEl.maxLength   = isStaff ? 5 : 7;
+
+            var val = (idEl.value || '').trim();
             if (val === '') {
-                inp.classList.remove('is-invalid');
+                idEl.classList.remove('is-invalid');
                 hint.style.color = 'var(--text-muted)';
-                hint.textContent = 'Must end with @student.campus.edu (e.g. name@student.campus.edu).';
+                hint.textContent = role + ': ' + desc;
                 return;
             }
-            var ok = /^[^\s@]+@student\.campus\.edu$/i.test(val);
-            if (!ok) {
-                inp.classList.add('is-invalid');
-                hint.style.color = 'var(--danger-red)';
-                hint.textContent = 'Invalid email: must end with @student.campus.edu.';
-            } else {
-                inp.classList.remove('is-invalid');
+            if (regex.test(val)) {
+                idEl.classList.remove('is-invalid');
                 hint.style.color = '#16a34a';
-                hint.textContent = '✓ Valid student campus email.';
+                hint.textContent = '✓ Valid ' + role + ' ID format.';
+            } else {
+                idEl.classList.add('is-invalid');
+                hint.style.color = 'var(--danger-red)';
+                hint.textContent = 'Invalid ' + role + ' ID: ' + desc;
             }
         }
+
+        function syncRegFields() {
+            validateRegUserIdLive();
+            syncRegCampusEmail();
+        }
+
+        function syncRegCampusEmail() {
+            var idEl   = document.getElementById('UserID');
+            var nameEl = document.getElementById('FullName');
+            var roleEl = document.getElementById('UserRole');
+            var emailEl = document.getElementById('CampusEmail');
+            var hint   = document.getElementById('campusEmailHint');
+            if (!emailEl || !hint) return;
+
+            var role   = roleEl ? roleEl.value : 'Student';
+            var suffix = (role === 'Staff') ? '@staff.campus.edu' : '@student.campus.edu';
+            var idVal  = (idEl ? idEl.value : '').replace(/\s+/g, '').toLowerCase();
+            var nameVal = (nameEl ? nameEl.value : '').trim();
+
+            if (!idVal || !nameVal) {
+                emailEl.value = '';
+                emailEl.classList.remove('is-invalid');
+                hint.style.color = 'var(--text-muted)';
+                hint.textContent = 'Auto-generated from Name initials + ID (e.g. tcy-' + (role === 'Staff' ? 'u0001' : 's000001') + suffix + ').';
+                return;
+            }
+
+            var generated = buildRegNameInitials(nameVal) + '-' + idVal + suffix;
+            emailEl.value = generated;
+            emailEl.classList.remove('is-invalid');
+            hint.style.color = '#16a34a';
+            hint.textContent = '✓ Auto-generated email: ' + generated;
+        }
+        document.addEventListener('DOMContentLoaded', syncRegFields);
         </script>
 
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-top: 1.25rem; flex-wrap: wrap;">

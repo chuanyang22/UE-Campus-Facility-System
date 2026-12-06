@@ -93,7 +93,7 @@ require_once __DIR__ . '/../../includes/header.php';
             <div class="form-group">
                 <label for="identifier">Student ID or Email</label>
                 <input type="text" id="identifier" name="identifier" class="form-control"
-                       placeholder="e.g. A240112 or abc@campus.edu"
+                       placeholder="e.g. S240112 or at-s240112@student.campus.edu"
                        value="<?= htmlspecialchars($identifier) ?>" required autofocus>
             </div>
 

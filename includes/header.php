@@ -67,37 +67,31 @@ $isTechnician = $isLoggedIn && ($currentUser['UserRole'] ?? '') === 'Technician'
             </a>
         </div>
 
-        <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
-            <?php if ($isLoggedIn && !empty($currentUser['AvatarPath'])): ?>
-                <a href="<?= $baseUrl ?>modules/user/profile.php" title="My Profile">
-                    <img src="<?= $baseUrl . htmlspecialchars($currentUser['AvatarPath']) ?>" alt="Avatar"
-                         style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--primary-blue); vertical-align: middle;">
-                </a>
-            <?php endif; ?>
-            <span class="user-badge-text">
-                <?php
-                    if (!$isLoggedIn) {
-                        echo '[Guest]';
-                    } else {
-                        $rolePrefix = $isAdmin ? 'Admin' : ($isTechnician ? 'Tech' : 'User');
-                        echo '[' . $rolePrefix . ': ' . htmlspecialchars($currentUser['UserID']) . ']';
-                    }
-                ?>
-            </span>
+        <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
             <?php if (!$isLoggedIn): ?>
+                <span class="user-badge-text">[Guest]</span>
                 <a href="<?= $baseUrl ?>modules/user/login.php" class="btn btn-outline-blue" style="padding: 4px 10px; font-size: 0.78rem;">Sign In</a>
                 <a href="<?= $baseUrl ?>modules/user/register.php" class="btn btn-primary-blue" style="padding: 4px 10px; font-size: 0.78rem;">Register</a>
             <?php else: ?>
-                <a href="?logout=1" class="btn btn-cancel" style="padding: 4px 10px; font-size: 0.78rem;" title="Sign out to Guest mode">Sign Out</a>
+                <span class="user-badge-text">
+                    <?php
+                        $rolePrefix = $isAdmin ? 'Admin' : ($isTechnician ? 'Tech' : 'User');
+                        echo '[' . $rolePrefix . ': ' . htmlspecialchars($currentUser['UserID']) . ']';
+                    ?>
+                </span>
+                <a href="<?= $baseUrl ?>modules/user/profile.php"
+                   title="My Profile (<?= htmlspecialchars($currentUser['FullName'] ?? $currentUser['UserID']) ?>)"
+                   style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; overflow: hidden; border: 2px solid var(--primary-blue); text-decoration: none; flex-shrink: 0;">
+                    <?php if (!empty($currentUser['AvatarPath'])): ?>
+                        <img src="<?= $baseUrl . htmlspecialchars($currentUser['AvatarPath']) ?>" alt="My Profile"
+                             style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                    <?php else: ?>
+                        <span style="width: 100%; height: 100%; background: var(--primary-blue); color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 800; line-height: 1;">
+                            <?= htmlspecialchars(strtoupper(substr((string)($currentUser['FullName'] ?? $currentUser['UserID']), 0, 1))) ?>
+                        </span>
+                    <?php endif; ?>
+                </a>
             <?php endif; ?>
-            <form method="GET" style="margin: 0; display: inline;">
-                <select name="switch_user" onchange="this.form.submit()" class="nav-select-compact" title="Toggle persona for testing">
-                    <option value="" <?= !$isLoggedIn ? 'selected' : '' ?>>Guest Mode</option>
-                    <option value="A240112" <?= ($isLoggedIn && $currentUser['UserID'] === 'A240112') ? 'selected' : '' ?>>User: A240112</option>
-                    <option value="T0001" <?= ($isLoggedIn && $currentUser['UserID'] === 'T0001') ? 'selected' : '' ?>>Tech: T0001</option>
-                    <option value="S0012" <?= ($isLoggedIn && $currentUser['UserID'] === 'S0012') ? 'selected' : '' ?>>Admin: S0012</option>
-                </select>
-            </form>
 
             <!-- Language Switcher -->
             <form method="GET" style="margin: 0; display: inline;">

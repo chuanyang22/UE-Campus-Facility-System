@@ -62,7 +62,7 @@ class MaintenanceService {
         }
 
         $facilityId     = trim($data['FacilityID']);
-        $reporterUserId = trim($data['ReportedByUserID'] ?? 'A240112');
+        $reporterUserId = trim($data['ReportedByUserID'] ?? 'S240112');
         $defectCategory = trim($data['DefectCategory'] ?? 'Electrical & Power Supply');
         $issueTitle     = trim($data['IssueTitle'] ?? '');
         $issueDesc      = trim($data['IssueDescription']);

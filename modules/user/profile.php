@@ -76,6 +76,7 @@ require_once __DIR__ . '/../../includes/header.php';
         <?php if (AuthService::isAdmin()): ?>
             <a href="index.php" class="btn btn-outline-blue">Manage All Users &rarr;</a>
         <?php endif; ?>
+        <a href="../../index.php?logout=1" class="btn btn-danger-red" title="Sign out of your account">Sign Out</a>
     </div>
 </div>
 
@@ -303,8 +304,20 @@ function toggleProfileField(spanId, btn) {
     var lastX = 0;
     var lastY = 0;
 
+    function clampCropOffsets() {
+        if (!canvas || !img) return;
+        var scale = baseScale * zoom;
+        var drawW = img.width * scale;
+        var drawH = img.height * scale;
+        var maxOffsetX = Math.max(0, (drawW - canvas.width) / 2);
+        var maxOffsetY = Math.max(0, (drawH - canvas.height) / 2);
+        offsetX = Math.max(-maxOffsetX, Math.min(maxOffsetX, offsetX));
+        offsetY = Math.max(-maxOffsetY, Math.min(maxOffsetY, offsetY));
+    }
+
     function drawCropCanvas() {
         if (!ctx || !img) return;
+        clampCropOffsets();
         var w = canvas.width;
         var h = canvas.height;
         ctx.clearRect(0, 0, w, h);
@@ -354,6 +367,7 @@ function toggleProfileField(spanId, btn) {
             dragging = true;
             lastX = e.clientX;
             lastY = e.clientY;
+            canvas.parentElement.style.cursor = 'grabbing';
             canvas.setPointerCapture(e.pointerId);
         });
         canvas.addEventListener('pointermove', function(e) {
@@ -364,8 +378,12 @@ function toggleProfileField(spanId, btn) {
             lastY = e.clientY;
             drawCropCanvas();
         });
-        canvas.addEventListener('pointerup', function() { dragging = false; });
-        canvas.addEventListener('pointercancel', function() { dragging = false; });
+        function stopDrag() {
+            dragging = false;
+            if (canvas.parentElement) canvas.parentElement.style.cursor = 'grab';
+        }
+        canvas.addEventListener('pointerup', stopDrag);
+        canvas.addEventListener('pointercancel', stopDrag);
     }
 
     window.closeAvatarCropModal = function() {

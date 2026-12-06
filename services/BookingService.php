@@ -324,7 +324,7 @@ class BookingService {
 
         $stmt = $this->db->prepare(
             "INSERT INTO booking (BookingID, UserID, FacilityID, BookingDate, StartTime, EndTime, Purpose, BookingStatus, CheckInTime, CheckOutTime)
-             VALUES (?, 'A240112', ?, ?, ?, ?, 'Evaluator Demo: Unclaimed Booking', 'Confirmed', NULL, NULL)"
+             VALUES (?, 'S240112', ?, ?, ?, ?, 'Evaluator Demo: Unclaimed Booking', 'Confirmed', NULL, NULL)"
         );
 
         for ($i = 1; $i <= $count; $i++) {
@@ -336,7 +336,7 @@ class BookingService {
         }
 
         // Ensure any recent StrikeResetAt doesn't mask newly seeded -25 min demo slots
-        $this->db->exec("UPDATE user SET StrikeResetAt = DATE_SUB(NOW(), INTERVAL 30 MINUTE) WHERE UserID = 'A240112' AND StrikeResetAt > DATE_SUB(NOW(), INTERVAL 30 MINUTE)");
+        $this->db->exec("UPDATE user SET StrikeResetAt = DATE_SUB(NOW(), INTERVAL 30 MINUTE) WHERE UserID = 'S240112' AND StrikeResetAt > DATE_SUB(NOW(), INTERVAL 30 MINUTE)");
 
         return $createdIds;
     }

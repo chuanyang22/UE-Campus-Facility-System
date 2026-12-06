@@ -42,7 +42,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? 'save';
 
     if ($mode === 'create') {
-        $res = $userService->registerUser($_POST, true);
+        $postData = $_POST;
+        $postedRole = trim((string)($postData['UserRole'] ?? 'Student'));
+        $postedId   = trim((string)($postData['UserID'] ?? ''));
+        $postedName = trim((string)($postData['FullName'] ?? ''));
+        if (trim((string)($postData['CampusEmail'] ?? '')) === '' && $postedId !== '' && $postedName !== '') {
+            $postData['CampusEmail'] = UserService::generateExpectedCampusEmail($postedName, $postedId, $postedRole);
+        }
+        $res = $userService->registerUser($postData, true);
         if ($res['success']) {
             AuthService::setFlash('success', $res['message']);
             header('Location: index.php');
@@ -83,7 +90,7 @@ require_once __DIR__ . '/../../includes/header.php';
         </h1>
         <p class="page-subtitle">
             <?= $mode === 'create'
-                ? 'Provision a new Student, Staff, Technician, or Administrator account.'
+                ? 'Provision a new Student, Technician, or Administrator account.'
                 : 'Update account details, assign access roles, or deactivate the account (soft-delete).' ?>
         </p>
     </div>
@@ -111,22 +118,23 @@ require_once __DIR__ . '/../../includes/header.php';
                     <label for="UserID">1. Student or Staff ID *</label>
                     <input type="text" id="UserID" name="UserID"
                            class="form-control <?= isset($errors['UserID']) ? 'is-invalid' : '' ?>"
-                           placeholder="e.g. A240200 or S0105" maxlength="10"
+                           placeholder="e.g. S000001" maxlength="7"
+                           oninput="syncAdminCreateFields()"
                            value="<?= htmlspecialchars($_POST['UserID'] ?? '') ?>" required>
-                    <small style="color: <?= isset($errors['UserID']) ? 'var(--danger-red)' : 'var(--text-muted)' ?>; margin-top: 0.3rem; font-size: 0.82rem; display: block;">
-                        <?= isset($errors['UserID']) ? htmlspecialchars($errors['UserID']) : '3–10 letters/numbers with no spaces (e.g. A240200).' ?>
+                    <small id="adminUserIdHint" style="color: <?= isset($errors['UserID']) ? 'var(--danger-red)' : 'var(--text-muted)' ?>; margin-top: 0.3rem; font-size: 0.82rem; display: block;">
+                        <?= isset($errors['UserID']) ? htmlspecialchars($errors['UserID']) : 'Student: S + 6 digits (e.g. S000001).' ?>
                     </small>
                 </div>
 
                 <div class="form-group">
                     <label for="UserRole">2. User Role *</label>
-                    <select id="UserRole" name="UserRole" class="form-select" onchange="validateAdminEmailLive(document.getElementById('CampusEmail'))">
-                        <?php foreach (['Student', 'Staff', 'Technician', 'Admin'] as $r): ?>
+                    <select id="UserRole" name="UserRole" class="form-select" onchange="syncAdminCreateFields()">
+                        <?php foreach (['Student', 'Technician', 'Admin'] as $r): ?>
                             <option value="<?= $r ?>" <?= ($_POST['UserRole'] ?? 'Student') === $r ? 'selected' : '' ?>><?= $r ?></option>
                         <?php endforeach; ?>
                     </select>
                     <small style="color: var(--text-muted); margin-top: 0.3rem; font-size: 0.82rem; display: block;">
-                        Select the campus role for this account.
+                        Select Admin, Technician, or Student — ID &amp; email rules update automatically.
                     </small>
                 </div>
             </div>
@@ -136,22 +144,39 @@ require_once __DIR__ . '/../../includes/header.php';
                 <input type="text" id="FullName" name="FullName"
                        class="form-control <?= isset($errors['FullName']) ? 'is-invalid' : '' ?>"
                        placeholder="e.g. Tee Chuan Yang" maxlength="100"
+                       oninput="syncAdminCreateFields()"
                        value="<?= htmlspecialchars($_POST['FullName'] ?? '') ?>" required>
                 <small style="color: <?= isset($errors['FullName']) ? 'var(--danger-red)' : 'var(--text-muted)' ?>; margin-top: 0.3rem; font-size: 0.82rem; display: block;">
                     <?= isset($errors['FullName']) ? htmlspecialchars($errors['FullName']) : 'Enter full name as printed on the student or staff ID card.' ?>
                 </small>
             </div>
 
+            <?php
+                $selectedCreateRole = (string)($_POST['UserRole'] ?? 'Student');
+                $selectedCreateDomain = UserService::getRequiredEmailDomainForRole($selectedCreateRole);
+                $emailPrefixVal = '';
+                if (!empty($_POST['FullName']) && !empty($_POST['UserID'])) {
+                    $genFull = UserService::generateExpectedCampusEmail((string)$_POST['FullName'], (string)$_POST['UserID'], $selectedCreateRole);
+                    $emailPrefixVal = strstr($genFull, '@', true) ?: '';
+                }
+            ?>
             <div class="form-grid-2col">
                 <div class="form-group">
-                    <label for="CampusEmail">4. Campus Email Address *</label>
-                    <input type="email" id="CampusEmail" name="CampusEmail"
-                           class="form-control <?= isset($errors['CampusEmail']) ? 'is-invalid' : '' ?>"
-                           placeholder="e.g. name@student.campus.edu" maxlength="100"
-                           oninput="validateAdminEmailLive(this)"
-                           value="<?= htmlspecialchars($_POST['CampusEmail'] ?? '') ?>" required>
+                    <label for="EmailPrefix">4. Campus Email Address * <span class="field-code">(Auto-Generated)</span></label>
+                    <div style="display: flex; align-items: stretch; width: 100%;">
+                        <input type="text" id="EmailPrefix"
+                               class="form-control <?= isset($errors['CampusEmail']) ? 'is-invalid' : '' ?>"
+                               style="flex: 1; min-width: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; background-color: var(--body-bg); font-weight: 600;"
+                               placeholder="initials-id (auto)"
+                               value="<?= htmlspecialchars($emailPrefixVal) ?>" readonly>
+                        <span id="adminEmailSuffix"
+                              style="display: inline-flex; align-items: center; padding: 0 0.85rem; background: var(--body-bg); border: 1px solid var(--border-color); border-left: 0; border-radius: 0 8px 8px 0; font-size: 0.86rem; font-weight: 700; color: var(--text-heading); white-space: nowrap;">
+                            <?= htmlspecialchars($selectedCreateDomain) ?>
+                        </span>
+                    </div>
+                    <input type="hidden" id="CampusEmail" name="CampusEmail" value="<?= htmlspecialchars($_POST['CampusEmail'] ?? '') ?>">
                     <small id="adminEmailHint" style="color: <?= isset($errors['CampusEmail']) ? 'var(--danger-red)' : 'var(--text-muted)' ?>; margin-top: 0.3rem; font-size: 0.82rem; display: block;">
-                        <?= isset($errors['CampusEmail']) ? htmlspecialchars($errors['CampusEmail']) : 'Must end with @student.campus.edu (e.g. name@student.campus.edu).' ?>
+                        <?= isset($errors['CampusEmail']) ? htmlspecialchars($errors['CampusEmail']) : 'Auto-generated as {initials}-{id}' . htmlspecialchars($selectedCreateDomain) . '.' ?>
                     </small>
                 </div>
 
@@ -269,35 +294,104 @@ require_once __DIR__ . '/../../includes/header.php';
                 }
             }
 
-            function validateAdminEmailLive(inp) {
-                var hint = document.getElementById('adminEmailHint');
-                var roleEl = document.getElementById('UserRole');
-                if (!hint || !inp) return;
-                var val = (inp.value || '').trim();
-                var role = roleEl ? roleEl.value : 'Student';
-                var requiredSuffix = (role === 'Student') ? '@student.campus.edu' : '@campus.edu';
+            function buildAdminNameInitials(fullName) {
+                var cleaned = (fullName || '').replace(/\([^)]*\)/g, ' ').trim();
+                if (!cleaned) cleaned = (fullName || '').trim();
+                var parts = cleaned.toLowerCase().split(/[\s,._\/-]+/);
+                var initials = '';
+                for (var i = 0; i < parts.length; i++) {
+                    var letters = parts[i].replace(/[^a-z]/g, '');
+                    if (letters.length > 0) initials += letters[0];
+                }
+                return initials || 'u';
+            }
 
+            function getAdminSuffixForRole(role) {
+                if (role === 'Admin') return '@admin.campus.edu';
+                if (role === 'Technician') return '@tech.campus.edu';
+                if (role === 'Staff') return '@staff.campus.edu';
+                return '@student.campus.edu';
+            }
+
+            function getAdminIdRuleForRole(role) {
+                if (role === 'Admin') {
+                    return { regex: /^A[0-9]{4}$/, maxLen: 5, example: 'A0001', desc: "Must start with 'A' followed by 4 digits (e.g. A0001)." };
+                }
+                if (role === 'Technician') {
+                    return { regex: /^T[0-9]{4}$/, maxLen: 5, example: 'T0001', desc: "Must start with 'T' followed by 4 digits (e.g. T0001)." };
+                }
+                return { regex: /^S[0-9]{6}$/, maxLen: 7, example: 'S000001', desc: "Must start with 'S' followed by 6 digits (e.g. S000001)." };
+            }
+
+            function validateAdminUserIdLive() {
+                var idEl   = document.getElementById('UserID');
+                var roleEl = document.getElementById('UserRole');
+                var hint   = document.getElementById('adminUserIdHint');
+                if (!idEl || !hint) return;
+                var role = roleEl ? roleEl.value : 'Student';
+                var rule = getAdminIdRuleForRole(role);
+                idEl.placeholder = 'e.g. ' + rule.example;
+                idEl.maxLength   = rule.maxLen;
+
+                var val = (idEl.value || '').trim();
                 if (val === '') {
-                    inp.classList.remove('is-invalid');
+                    idEl.classList.remove('is-invalid');
                     hint.style.color = 'var(--text-muted)';
-                    hint.textContent = 'Must end with ' + requiredSuffix + ' (e.g. name' + requiredSuffix + ').';
+                    hint.textContent = role + ': ' + rule.desc;
                     return;
                 }
-                var ok = (role === 'Student')
-                    ? /^[^\s@]+@student\.campus\.edu$/i.test(val)
-                    : /^[^\s@]+@(student\.campus\.edu|staff\.campus\.edu|campus\.edu)$/i.test(val);
-                if (!ok) {
-                    inp.classList.add('is-invalid');
-                    hint.style.color = 'var(--danger-red)';
-                    hint.textContent = (role === 'Student')
-                        ? 'Invalid email: must end with @student.campus.edu.'
-                        : 'Invalid email: must be a @campus.edu address.';
-                } else {
-                    inp.classList.remove('is-invalid');
+                if (rule.regex.test(val)) {
+                    idEl.classList.remove('is-invalid');
                     hint.style.color = '#16a34a';
-                    hint.textContent = '✓ Valid campus email.';
+                    hint.textContent = '✓ Valid ' + role + ' ID format.';
+                } else {
+                    idEl.classList.add('is-invalid');
+                    hint.style.color = 'var(--danger-red)';
+                    hint.textContent = 'Invalid ' + role + ' ID: ' + rule.desc;
                 }
             }
+
+            function syncAdminCreateFields() {
+                validateAdminUserIdLive();
+                syncAdminCreateEmail();
+            }
+
+            function syncAdminCreateEmail() {
+                var idEl       = document.getElementById('UserID');
+                var nameEl     = document.getElementById('FullName');
+                var roleEl     = document.getElementById('UserRole');
+                var prefixEl   = document.getElementById('EmailPrefix');
+                var suffixEl   = document.getElementById('adminEmailSuffix');
+                var hiddenEl   = document.getElementById('CampusEmail');
+                var hint       = document.getElementById('adminEmailHint');
+                if (!prefixEl || !suffixEl || !hint) return;
+
+                var role   = roleEl ? roleEl.value : 'Student';
+                var suffix = getAdminSuffixForRole(role);
+                suffixEl.textContent = suffix;
+
+                var idVal   = (idEl ? idEl.value : '').replace(/\s+/g, '').toLowerCase();
+                var nameVal = (nameEl ? nameEl.value : '').trim();
+
+                if (!idVal || !nameVal) {
+                    prefixEl.value = '';
+                    if (hiddenEl) hiddenEl.value = '';
+                    prefixEl.classList.remove('is-invalid');
+                    hint.style.color = 'var(--text-muted)';
+                    hint.textContent = 'Enter ID and Full Name to auto-generate {initials}-{id}' + suffix + '.';
+                    return;
+                }
+
+                var initials  = buildAdminNameInitials(nameVal);
+                var prefix    = initials + '-' + idVal;
+                var fullEmail = prefix + suffix;
+                prefixEl.value = prefix;
+                if (hiddenEl) hiddenEl.value = fullEmail;
+                prefixEl.classList.remove('is-invalid');
+                hint.style.color = '#16a34a';
+                hint.textContent = '✓ Auto-generated email: ' + fullEmail;
+            }
+            document.addEventListener('DOMContentLoaded', syncAdminCreateFields);
             </script>
 
             <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1rem;">
@@ -329,15 +423,24 @@ require_once __DIR__ . '/../../includes/header.php';
                     <label for="FullName">Full Name * <span class="field-code">(FullName)</span></label>
                     <input type="text" id="FullName" name="FullName"
                            class="form-control <?= isset($errors['FullName']) ? 'is-invalid' : '' ?>"
+                           oninput="syncAdminEditEmailDomain()"
                            value="<?= htmlspecialchars($_POST['FullName'] ?? $user['FullName']) ?>" required>
                 </div>
 
                 <div class="form-grid-2col">
                     <div class="form-group">
-                        <label for="CampusEmail">Campus Email * <span class="field-code">(CampusEmail)</span></label>
+                        <label for="CampusEmail">Campus Email * <span class="field-code">(Auto-Generated)</span></label>
                         <input type="email" id="CampusEmail" name="CampusEmail"
                                class="form-control <?= isset($errors['CampusEmail']) ? 'is-invalid' : '' ?>"
-                               value="<?= htmlspecialchars($_POST['CampusEmail'] ?? $user['CampusEmail']) ?>" required>
+                               style="background-color: var(--body-bg); font-weight: 600;"
+                               value="<?= htmlspecialchars($_POST['CampusEmail'] ?? $user['CampusEmail']) ?>" readonly required>
+                        <small id="adminEditEmailHint" style="color: <?= isset($errors['CampusEmail']) ? 'var(--danger-red)' : '#16a34a' ?>; margin-top: 0.3rem; font-size: 0.82rem; display: block;">
+                            <?php
+                                $editRoleVal = (string)($_POST['UserRole'] ?? $user['UserRole']);
+                                $editReqDomain = UserService::getRequiredEmailDomainForRole($editRoleVal);
+                            ?>
+                            <?= isset($errors['CampusEmail']) ? htmlspecialchars($errors['CampusEmail']) : 'Auto-formatted as {initials}-{id}' . htmlspecialchars($editReqDomain) . '.' ?>
+                        </small>
                     </div>
                     <div class="form-group">
                         <label for="PhoneNo">Phone Number * <span class="field-code">(PhoneNo)</span></label>
@@ -350,7 +453,7 @@ require_once __DIR__ . '/../../includes/header.php';
                 <div class="form-grid-2col">
                     <div class="form-group">
                         <label for="UserRole">Access Role * <span class="field-code">(UserRole)</span></label>
-                        <select id="UserRole" name="UserRole" class="form-select">
+                        <select id="UserRole" name="UserRole" class="form-select" onchange="syncAdminEditEmailDomain()">
                             <?php foreach (['Student', 'Staff', 'Technician', 'Admin'] as $r): ?>
                                 <option value="<?= $r ?>" <?= ($_POST['UserRole'] ?? $user['UserRole']) === $r ? 'selected' : '' ?>><?= $r ?></option>
                             <?php endforeach; ?>
@@ -378,6 +481,48 @@ require_once __DIR__ . '/../../includes/header.php';
                     <button type="submit" class="btn btn-primary-blue">Save User Changes</button>
                 </div>
             </form>
+            <script>
+            var EDIT_USER_ID = <?= json_encode(strtolower((string)$user['UserID'])) ?>;
+
+            function buildEditNameInitials(fullName) {
+                var cleaned = (fullName || '').replace(/\([^)]*\)/g, ' ').trim();
+                if (!cleaned) cleaned = (fullName || '').trim();
+                var parts = cleaned.toLowerCase().split(/[\s,._\/-]+/);
+                var initials = '';
+                for (var i = 0; i < parts.length; i++) {
+                    var letters = parts[i].replace(/[^a-z]/g, '');
+                    if (letters.length > 0) initials += letters[0];
+                }
+                return initials || 'u';
+            }
+
+            function getEditSuffixForRole(role) {
+                if (role === 'Admin') return '@admin.campus.edu';
+                if (role === 'Technician') return '@tech.campus.edu';
+                if (role === 'Staff') return '@staff.campus.edu';
+                return '@student.campus.edu';
+            }
+
+            function syncAdminEditEmailDomain() {
+                var nameEl = document.getElementById('FullName');
+                var roleEl = document.getElementById('UserRole');
+                var inp    = document.getElementById('CampusEmail');
+                var hint   = document.getElementById('adminEditEmailHint');
+                if (!roleEl || !inp) return;
+
+                var role      = roleEl.value;
+                var newSuffix = getEditSuffixForRole(role);
+                var initials  = buildEditNameInitials(nameEl ? nameEl.value : '');
+                var expected  = initials + '-' + EDIT_USER_ID + newSuffix;
+                inp.value = expected;
+                inp.classList.remove('is-invalid');
+                if (hint) {
+                    hint.style.color = '#16a34a';
+                    hint.textContent = '✓ Auto-generated ' + role + ' email: ' + expected;
+                }
+            }
+            document.addEventListener('DOMContentLoaded', syncAdminEditEmailDomain);
+            </script>
         </div>
 
         <!-- Right Column: Metadata & Danger Zone (FR-1.4 Deactivate) -->

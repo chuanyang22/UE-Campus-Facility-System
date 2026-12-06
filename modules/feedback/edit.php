@@ -210,7 +210,7 @@ require_once __DIR__ . '/../../includes/header.php';
     <?php 
     $disp504 = $review504 ?: [
         'FeedbackID' => 'FB-504',
-        'UserID' => 'A240112',
+        'UserID' => 'S240112',
         'BookingID' => 'BK-2089',
         'FacilityName' => 'Discussion Room B2',
         'CleanlinessRating' => 4.5,

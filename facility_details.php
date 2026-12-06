@@ -206,8 +206,9 @@ $isSports = ($selectedFacility['Category'] === 'Sports');
 
 <div style="display: grid; grid-template-columns: 1.35fr 1fr; gap: 1.5rem; align-items: flex-start;">
 
-    <!-- Left Column: Court Selector + Date & Available 30-Min Slots -->
-    <div class="ui-card" style="margin-bottom: 0;">
+    <!-- Left Column: Booking Section + Suggested Free Slots Below -->
+    <div style="display: flex; flex-direction: column; gap: 1.5rem; min-width: 0;">
+        <div class="ui-card" style="margin-bottom: 0;">
 
         <?php if (count($groupUnits) > 1): ?>
             <!-- Court / Unit Selector -->
@@ -379,10 +380,87 @@ $isSports = ($selectedFacility['Category'] === 'Sports');
                 </div>
             </form>
         <?php endif; ?>
+        </div>
+
+        <?php if (!empty($bookedSlots) || !$isSelectedAvailable):
+            $refStart = !empty($bookedSlots) ? $bookedSlots[0]['StartTime'] : '14:00:00';
+            $refEnd   = !empty($bookedSlots) ? $bookedSlots[0]['EndTime']   : '16:00:00';
+            $slotSuggestions = $bookingService->suggestAlternativeSlotsAndVenues($selectedFacility['FacilityID'], $selectedDate, $refStart, $refEnd);
+
+            $nearestSlots = [];
+            if ($isSelectedAvailable) {
+                foreach (($slotSuggestions['nearest_slots'] ?? []) as $ns) {
+                    $nsStart = (string)($ns['StartTime'] ?? '');
+                    $nsEnd   = (string)($ns['EndTime'] ?? '');
+                    if ($nsStart === '' || $nsEnd === '') continue;
+                    $nsStartFull = strlen($nsStart) === 5 ? $nsStart . ':00' : $nsStart;
+                    $nsEndFull   = strlen($nsEnd) === 5 ? $nsEnd . ':00' : $nsEnd;
+                    if ($nsStartFull < '08:00:00' || $nsEndFull > '21:00:00') continue;
+
+                    // Skip if overlaps with any of this user's existing bookings
+                    $userConflict = false;
+                    foreach ($userBookedSlots as $ub) {
+                        if ($ub['StartTime'] < $nsEndFull && $ub['EndTime'] > $nsStartFull) {
+                            $userConflict = true;
+                            break;
+                        }
+                    }
+                    if (!$userConflict) {
+                        $nearestSlots[] = $ns;
+                        if (count($nearestSlots) >= 3) break;
+                    }
+                }
+            }
+            $altVenues = array_slice($slotSuggestions['alternative_venues'] ?? [], 0, 2);
+            if (!empty($nearestSlots) || !empty($altVenues)):
+        ?>
+            <div class="ui-card" style="margin-bottom: 0; border-color: #fde68a;">
+                <h4 style="margin-bottom: 0.65rem;">&#128161; Suggested Free Slots &amp; Alternatives</h4>
+                <?php if (!empty($nearestSlots)): ?>
+                    <div style="font-size: 0.84rem; color: var(--text-muted); margin-bottom: 0.55rem; font-weight: 700;">
+                        Nearest Free Slots (<?= htmlspecialchars($selectedFacility['FacilityName']) ?>) — click to select:
+                    </div>
+                    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: <?= !empty($altVenues) ? '1rem' : '0' ?>;">
+                        <?php foreach ($nearestSlots as $ns):
+                            [$sh, $sm] = array_map('intval', explode(':', substr((string)$ns['StartTime'], 0, 5)));
+                            [$eh, $em] = array_map('intval', explode(':', substr((string)$ns['EndTime'], 0, 5)));
+                            $sMins = $sh * 60 + $sm;
+                            $eMins = $eh * 60 + $em;
+                            $slotText = date('g:i A', strtotime('1970-01-01 ' . $ns['StartTime'])) . ' – ' . date('g:i A', strtotime('1970-01-01 ' . $ns['EndTime']));
+                        ?>
+                            <button type="button"
+                                    class="btn btn-outline-blue suggested-slot-btn"
+                                    data-start-mins="<?= $sMins ?>"
+                                    data-end-mins="<?= $eMins ?>"
+                                    onclick="selectSuggestedSlot(<?= $sMins ?>, <?= $eMins ?>, this)"
+                                    style="padding: 0.45rem 0.9rem; font-size: 0.82rem; border-radius: 999px; font-weight: 700;">
+                                <?= htmlspecialchars($slotText) ?>
+                            </button>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+
+                <?php if (!empty($altVenues)): ?>
+                    <div style="font-size: 0.84rem; color: var(--text-muted); margin-bottom: 0.5rem; font-weight: 700;">
+                        Alternative Available Venues:
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.55rem;">
+                        <?php foreach ($altVenues as $av): ?>
+                            <a href="facility_details.php?facility_id=<?= urlencode($av['FacilityID']) ?>&amp;date=<?= urlencode($selectedDate) ?><?= htmlspecialchars($forUserQuery) ?>"
+                               class="btn btn-outline-blue"
+                               style="font-size: 0.82rem; padding: 0.48rem 0.85rem; justify-content: space-between;">
+                                <span><?= htmlspecialchars($av['FacilityName']) ?></span>
+                                <span>Book &rarr;</span>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        <?php endif; endif; ?>
     </div>
 
     <!-- Right Column: Facility Rules & Venue Info -->
-    <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+    <div style="display: flex; flex-direction: column; gap: 1.25rem; min-width: 0;">
         <div class="metadata-panel">
             <h4 style="margin-bottom: 0.75rem;">&#128220; Facility Rules &amp; Guidelines</h4>
             <?php
@@ -429,46 +507,6 @@ $isSports = ($selectedFacility['Category'] === 'Sports');
             <?php endif; ?>
         </div>
 
-        <?php if (!empty($bookedSlots) || !$isSelectedAvailable):
-            $refStart = !empty($bookedSlots) ? $bookedSlots[0]['StartTime'] : '14:00:00';
-            $refEnd   = !empty($bookedSlots) ? $bookedSlots[0]['EndTime']   : '16:00:00';
-            $slotSuggestions = $bookingService->suggestAlternativeSlotsAndVenues($selectedFacility['FacilityID'], $selectedDate, $refStart, $refEnd);
-            $nearestSlots = array_slice($slotSuggestions['nearest_slots'] ?? [], 0, 3);
-            $altVenues    = array_slice($slotSuggestions['alternative_venues'] ?? [], 0, 2);
-            if (!empty($nearestSlots) || !empty($altVenues)):
-        ?>
-            <div class="metadata-panel" style="border-color: #fde68a;">
-                <h4 style="margin-bottom: 0.6rem;">&#128161; Suggested Free Slots &amp; Alternatives</h4>
-                <?php if (!empty($nearestSlots)): ?>
-                    <div style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.4rem; font-weight: 700;">
-                        Nearest Free Slots (<?= htmlspecialchars($selectedFacility['FacilityName']) ?>):
-                    </div>
-                    <div style="display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
-                        <?php foreach ($nearestSlots as $ns): ?>
-                            <span class="pill-badge pill-low" style="font-size: 0.78rem;">
-                                <?= htmlspecialchars(date('g:i A', strtotime('1970-01-01 ' . $ns['StartTime'])) . ' – ' . date('g:i A', strtotime('1970-01-01 ' . $ns['EndTime']))) ?>
-                            </span>
-                        <?php endforeach; ?>
-                    </div>
-                <?php endif; ?>
-
-                <?php if (!empty($altVenues)): ?>
-                    <div style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.4rem; font-weight: 700;">
-                        Alternative Available Venues:
-                    </div>
-                    <div style="display: flex; flex-direction: column; gap: 0.4rem;">
-                        <?php foreach ($altVenues as $av): ?>
-                            <a href="facility_details.php?facility_id=<?= urlencode($av['FacilityID']) ?>&amp;date=<?= urlencode($selectedDate) ?><?= htmlspecialchars($forUserQuery) ?>"
-                               class="btn btn-outline-blue"
-                               style="font-size: 0.8rem; padding: 0.38rem 0.7rem; justify-content: space-between;">
-                                <span><?= htmlspecialchars($av['FacilityName']) ?></span>
-                                <span>Book &rarr;</span>
-                            </a>
-                        <?php endforeach; ?>
-                    </div>
-                <?php endif; ?>
-            </div>
-        <?php endif; endif; ?>
     </div>
 
 </div>
@@ -552,11 +590,55 @@ function handleSlotClick(mins) {
     renderSlotSelection();
 }
 
+function selectSuggestedSlot(startMins, endMins, clickedBtn) {
+    showRangeError('');
+    if ((endMins - startMins) > 180) {
+        showRangeError('Suggested slot exceeds the 3-hour maximum booking limit.');
+        return;
+    }
+
+    const buttons = document.querySelectorAll('.slot-pill-btn');
+    let hasBookedInBetween = false;
+    buttons.forEach(function(b) {
+        const bMins = parseInt(b.getAttribute('data-mins'), 10);
+        const isBooked = b.getAttribute('data-booked') === '1';
+        if (isBooked && bMins >= startMins && bMins < endMins) {
+            hasBookedInBetween = true;
+        }
+    });
+
+    if (hasBookedInBetween) {
+        showRangeError('Suggested time range conflicts with a booked slot.');
+        return;
+    }
+
+    firstClickMins  = startMins;
+    secondClickMins = endMins;
+    renderSlotSelection();
+
+    const summaryCard = document.getElementById('selectedRangeSummary');
+    if (summaryCard) {
+        summaryCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+}
+
 function renderSlotSelection() {
     const startInput = document.getElementById('fdStartHidden');
     const endInput   = document.getElementById('fdEndHidden');
     const summaryEl  = document.getElementById('selectedRangeText');
     const confirmBtn = document.getElementById('confirmBookingBtn');
+
+    document.querySelectorAll('.suggested-slot-btn').forEach(function(sBtn) {
+        const sStart = parseInt(sBtn.getAttribute('data-start-mins'), 10);
+        const sEnd   = parseInt(sBtn.getAttribute('data-end-mins'), 10);
+        if (firstClickMins === sStart && secondClickMins === sEnd) {
+            sBtn.classList.remove('btn-outline-blue');
+            sBtn.classList.add('btn-primary-blue');
+        } else {
+            sBtn.classList.remove('btn-primary-blue');
+            sBtn.classList.add('btn-outline-blue');
+        }
+    });
 
     document.querySelectorAll('.slot-pill-btn[data-booked="0"]').forEach(function(btn) {
         const m = parseInt(btn.getAttribute('data-mins'), 10);
