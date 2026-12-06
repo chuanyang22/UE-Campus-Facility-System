@@ -162,6 +162,9 @@ function initUeCustomSelects() {
                 item.className = 'ue-select-item' + (opt.value === sel.value ? ' is-active' : '');
                 item.dataset.val = opt.value;
                 item.textContent = opt.text;
+                if (opt.hidden) {
+                    item.style.display = 'none';
+                }
                 if (opt.disabled) {
                     item.disabled = true;
                     item.style.opacity = '0.5';

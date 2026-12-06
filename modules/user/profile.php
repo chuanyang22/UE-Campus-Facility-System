@@ -8,11 +8,13 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../services/UserService.php';
+require_once __DIR__ . '/../../services/BookingService.php';
 
 $pageTitle = 'My Profile — UE Campus Facility Booking System';
 $activeNav = 'profile';
 
-$userService = new UserService();
+$userService    = new UserService();
+$bookingService = new BookingService();
 AuthService::requireLogin($_SERVER['REQUEST_URI'] ?? '');
 $currentUser = AuthService::getCurrentUser();
 $userId      = $currentUser['UserID'];
@@ -32,6 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'uploa
 
 $profile = $userService->getUserById($userId) ?? $currentUser;
 $summary = $userService->getUserBookingSummary($userId);
+$penaltyStatus = $bookingService->getUserPenaltyStatus($userId);
 
 $statusBadgeClass = match ($profile['AccountStatus'] ?? 'Active') {
     'Active'    => 'pill-resolved',
@@ -200,10 +203,26 @@ require_once __DIR__ . '/../../includes/header.php';
                 <strong><?= htmlspecialchars($genderDisplay) ?></strong>
             </div>
 
-            <?php if (!empty($profile['BookingBanUntil'])): ?>
+            <?php if (!empty($penaltyStatus['active_strikes'])): ?>
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--border-color); padding-bottom: 0.55rem; gap: 0.75rem;">
+                    <span style="color: var(--text-muted);">No-Show Strikes</span>
+                    <div style="text-align: right;">
+                        <strong style="color: <?= $penaltyStatus['no_show_count'] >= 3 ? 'var(--danger-red)' : '#b45309' ?>;">
+                            <?= (int)$penaltyStatus['no_show_count'] ?> / 3 Active
+                        </strong>
+                        <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.2rem;">
+                            <?php foreach ($penaltyStatus['active_strikes'] as $idx => $st): ?>
+                                <div>#<?= $idx + 1 ?> (<?= htmlspecialchars($st['BookingID']) ?>) expires <?= htmlspecialchars(date('d M, H:i', strtotime((string)$st['expires_at']))) ?></div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <?php if (!empty($profile['BookingBanUntil']) && strtotime((string)$profile['BookingBanUntil']) > time()): ?>
                 <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.55rem;">
                     <span style="color: var(--text-muted);">Booking Ban Until</span>
-                    <strong style="color: var(--danger-red);"><?= htmlspecialchars($profile['BookingBanUntil']) ?></strong>
+                    <strong style="color: var(--danger-red);"><?= htmlspecialchars(date('d M Y, H:i', strtotime((string)$profile['BookingBanUntil']))) ?></strong>
                 </div>
             <?php endif; ?>
         </div>

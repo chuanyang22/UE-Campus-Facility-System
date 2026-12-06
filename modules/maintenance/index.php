@@ -38,9 +38,11 @@ require_once __DIR__ . '/../../includes/header.php';
         <h1 class="page-title"><?= htmlspecialchars(t('maint_title')) ?></h1>
         <p class="page-subtitle"><?= htmlspecialchars(t('maint_sub')) ?></p>
     </div>
-    <div>
-        <a href="report.php" class="btn btn-primary-blue"><?= htmlspecialchars(t('btn_log_ticket')) ?></a>
-    </div>
+    <?php if (!AuthService::isTechnician()): ?>
+        <div>
+            <a href="report.php" class="btn btn-primary-blue"><?= htmlspecialchars(t('btn_log_ticket')) ?></a>
+        </div>
+    <?php endif; ?>
 </div>
 
 <!-- Pending Lockdown Alert Banner if critical defects need approval -->

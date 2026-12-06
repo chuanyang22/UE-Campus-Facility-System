@@ -253,9 +253,24 @@ assertTest('UF DB verification: Status is No-Show', $overdueRow['BookingStatus']
 
 $penaltyStatus = $bookingService->getUserPenaltyStatus('A240112');
 assertTest('UF 3-Strike No-Show triggers 3-day BookingBanUntil', $penaltyStatus['no_show_count'] >= 3 && $penaltyStatus['is_banned'] === true);
+$db->exec("DELETE FROM booking WHERE BookingID IN ('BK-OVD9', 'BK-OVD9B', 'BK-OVD9C')");
 
-// Cleanup (restore original user ban/strike state & remove test bookings)
-$db->exec("DELETE FROM booking WHERE BookingID IN ('{$qrTestId}', 'BK-OVD9', 'BK-OVD9B', 'BK-OVD9C')");
+// 4. Test Independent 3-Day Strike Expiration (isolated test user)
+$db->exec("DELETE FROM booking WHERE BookingID IN ('BK-EXP4D', 'BK-ACT2D', 'BK-ACT1D')");
+$db->exec("DELETE FROM user WHERE UserID = 'TSTSTRIKE'");
+$db->exec("INSERT INTO user (UserID, FullName, CampusEmail, PhoneNo, UserRole, AccountStatus, PasswordHash) VALUES ('TSTSTRIKE', 'Strike Expiry Tester', 'tststrike@student.campus.edu', '012-0000000', 'Student', 'Active', 'hash')");
+$db->exec("INSERT INTO booking (BookingID, UserID, FacilityID, BookingDate, StartTime, EndTime, Purpose, BookingStatus, CheckInTime) VALUES
+    ('BK-EXP4D', 'TSTSTRIKE', 'FAC-05', DATE_SUB(CURDATE(), INTERVAL 4 DAY), '10:00:00', '11:00:00', 'Expired 4d Strike', 'No-Show', NULL),
+    ('BK-ACT2D', 'TSTSTRIKE', 'FAC-05', DATE_SUB(CURDATE(), INTERVAL 2 DAY), '10:00:00', '11:00:00', 'Active 2d Strike', 'No-Show', NULL),
+    ('BK-ACT1D', 'TSTSTRIKE', 'FAC-05', DATE_SUB(CURDATE(), INTERVAL 1 DAY), '14:00:00', '15:00:00', 'Active 1d Strike', 'No-Show', NULL)");
+$indStatus = $bookingService->getUserPenaltyStatus('TSTSTRIKE');
+$activeIds = array_column($indStatus['active_strikes'] ?? [], 'BookingID');
+$distinctExpiries = count(array_unique(array_column($indStatus['active_strikes'] ?? [], 'expires_at'))) === 2;
+assertTest('UF Strikes expire independently after 3 days (4-day-old No-Show ignored, 2 recent active)', $indStatus['no_show_count'] === 2 && !in_array('BK-EXP4D', $activeIds, true) && $distinctExpiries && $indStatus['is_banned'] === false);
+
+// Cleanup (restore original user ban/strike state & remove test bookings/user)
+$db->exec("DELETE FROM booking WHERE BookingID IN ('{$qrTestId}', 'BK-EXP4D', 'BK-ACT2D', 'BK-ACT1D')");
+$db->exec("DELETE FROM user WHERE UserID = 'TSTSTRIKE'");
 $db->prepare("UPDATE user SET BookingBanUntil = ?, StrikeResetAt = ? WHERE UserID = 'A240112'")
    ->execute([$prevUserState['BookingBanUntil'] ?? null, $prevUserState['StrikeResetAt'] ?? null]);
 

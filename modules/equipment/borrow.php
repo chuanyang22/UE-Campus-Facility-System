@@ -146,6 +146,7 @@ require_once __DIR__ . '/../../includes/header.php';
                             <?php foreach ($items as $name => $item): ?>
                                 <option value="<?= htmlspecialchars($name) ?>" 
                                         data-category="<?= htmlspecialchars($catName) ?>"
+                                        data-suitable="<?= htmlspecialchars($item['suitable']) ?>"
                                         data-stock="<?= (int)$item['available_stock'] ?>"
                                         data-unit="<?= htmlspecialchars($item['unit']) ?>"
                                         <?= $formData['ItemName'] === $name ? 'selected' : '' ?>
@@ -202,18 +203,71 @@ require_once __DIR__ . '/../../includes/header.php';
 </div>
 
 <script>
+function isItemAllowedForVenueClient(itemName, suitable, venueName, facCategory) {
+    const fac = (venueName || '').toLowerCase();
+    const item = (itemName || '').toLowerCase();
+
+    if (fac.includes('badminton'))  return item.includes('badminton') || item.includes('shuttlecock');
+    if (fac.includes('futsal'))     return item.includes('futsal');
+    if (fac.includes('volleyball')) return item.includes('volleyball');
+    if (fac.includes('tennis'))     return item.includes('tennis');
+    if (fac.includes('pickleball')) return item.includes('pickleball');
+    if (fac.includes('basketball')) return item.includes('basketball');
+    if ((facCategory || '').toLowerCase() === 'academic') return suitable === 'Academic' || suitable === 'All';
+    if ((facCategory || '').toLowerCase() === 'sports')   return suitable === 'Sports' || suitable === 'All';
+    return true;
+}
+
 function onBookingChange() {
     const sel = document.getElementById('BookingID');
     const opt = sel.options[sel.selectedIndex];
     const help = document.getElementById('bookingHelp');
+    const itemSel = document.getElementById('ItemName');
+
+    const cat = opt && opt.value ? (opt.getAttribute('data-category') || '') : '';
+    const venue = opt && opt.value ? (opt.getAttribute('data-venue') || '') : '';
+
     if (!opt || !opt.value) {
         if (help) help.textContent = '';
-        return;
-    }
-    const cat = opt.getAttribute('data-category') || '';
-    const venue = opt.getAttribute('data-venue') || '';
-    if (help) {
+    } else if (help) {
         help.textContent = `Selected: ${venue} (${cat}). Gear catalog below is matched for this venue.`;
+    }
+
+    if (itemSel) {
+        let currentStillAllowed = false;
+        Array.prototype.forEach.call(itemSel.options, function(o) {
+            if (!o.value) return;
+            const ok = (!venue) || isItemAllowedForVenueClient(o.value, o.getAttribute('data-suitable') || 'All', venue, cat);
+            o.hidden = !ok;
+            o.disabled = !ok || (parseInt(o.getAttribute('data-stock') || '0', 10) <= 0);
+            if (o.value === itemSel.value && ok) currentStillAllowed = true;
+        });
+
+        if (itemSel.value && !currentStillAllowed) {
+            itemSel.value = '';
+            document.getElementById('Category').value = '';
+            const stockHint = document.getElementById('stockHint');
+            if (stockHint) stockHint.textContent = '';
+        }
+
+        // Sync custom .ue-select-menu next to #ItemName
+        const wrap = itemSel.nextElementSibling;
+        if (wrap && wrap.classList.contains('ue-select-wrap')) {
+            const items = wrap.querySelectorAll('.ue-select-item');
+            Array.prototype.forEach.call(itemSel.options, function(o, idx) {
+                if (!items[idx]) return;
+                if (!o.value) {
+                    items[idx].style.display = '';
+                    return;
+                }
+                const ok = !o.hidden;
+                items[idx].style.display = ok ? '' : 'none';
+                items[idx].disabled = o.disabled;
+                items[idx].style.opacity = o.disabled ? '0.5' : '';
+                items[idx].style.cursor = o.disabled ? 'not-allowed' : '';
+            });
+            itemSel.dispatchEvent(new Event('change'));
+        }
     }
 }
 

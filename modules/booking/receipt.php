@@ -59,10 +59,10 @@ require_once __DIR__ . '/../../includes/header.php';
         <p class="page-subtitle">Official verified reservation receipt for campus access and equipment loan.</p>
     </div>
     <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
-        <button type="button" onclick="window.print()" class="btn btn-outline-blue" style="font-weight: 600;">
+        <button type="button" onclick="window.print()" class="btn btn-outline-blue" style="height: 40px; padding: 0 1.2rem; font-size: 0.9rem; border-radius: 8px; font-weight: 600; gap: 0.4rem; box-sizing: border-box;">
             🖨️ Print Receipt
         </button>
-        <a href="index.php" class="btn btn-cancel" style="padding: 0.55rem 1rem;">
+        <a href="index.php" class="btn btn-cancel" style="height: 40px; padding: 0 1.2rem; font-size: 0.9rem; border-radius: 8px; font-weight: 600; box-sizing: border-box;">
             ← All Bookings
         </a>
     </div>

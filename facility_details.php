@@ -446,7 +446,7 @@ $isSports = ($selectedFacility['Category'] === 'Sports');
                     <div style="display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
                         <?php foreach ($nearestSlots as $ns): ?>
                             <span class="pill-badge pill-low" style="font-size: 0.78rem;">
-                                <?= htmlspecialchars(date('g:i A', strtotime('1970-01-01 ' . $ns['start'])) . ' – ' . date('g:i A', strtotime('1970-01-01 ' . $ns['end']))) ?>
+                                <?= htmlspecialchars(date('g:i A', strtotime('1970-01-01 ' . $ns['StartTime'])) . ' – ' . date('g:i A', strtotime('1970-01-01 ' . $ns['EndTime']))) ?>
                             </span>
                         <?php endforeach; ?>
                     </div>

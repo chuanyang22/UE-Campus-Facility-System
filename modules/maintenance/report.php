@@ -9,6 +9,12 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../services/MaintenanceService.php';
 
+if (AuthService::isTechnician()) {
+    AuthService::setFlash('danger', 'Technicians manage work orders rather than logging new defect tickets.');
+    header('Location: index.php');
+    exit;
+}
+
 $pageTitle = 'Report Facility Defect / Damage';
 $activeNav = AuthService::isMaintenanceStaff() ? 'maintenance' : 'report_defect';
 

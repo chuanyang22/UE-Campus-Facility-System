@@ -122,15 +122,24 @@ require_once __DIR__ . '/../../includes/header.php';
     </div>
 </div>
 
-<!-- 3-Day Penalty Alert (if active) -->
+<!-- 3-Day Penalty Alert / Active Independent Strikes -->
 <?php if ($penaltyInfo['is_banned']): ?>
     <div style="background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 1.1rem 1.35rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
         <div>
             <strong style="color: #991b1b; font-size: 1rem;">🚨 Booking Suspension Active (3-Day Penalty):</strong>
             <p style="color: #7f1d1d; margin: 0.25rem 0 0 0; font-size: 0.9rem;">
-                You have accumulated <?= (int)$penaltyInfo['no_show_count'] ?> unexcused no-show strikes. New bookings are suspended until 
+                You have accumulated <?= (int)$penaltyInfo['no_show_count'] ?> active unexcused no-show strikes. New bookings are suspended until 
                 <strong><?= htmlspecialchars(date('d M Y, H:i', strtotime((string)$penaltyInfo['ban_until']))) ?></strong>.
             </p>
+            <?php if (!empty($penaltyInfo['active_strikes'])): ?>
+                <div style="display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem;">
+                    <?php foreach ($penaltyInfo['active_strikes'] as $idx => $st): ?>
+                        <span style="font-size: 0.78rem; padding: 0.2rem 0.55rem; border-radius: 999px; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5;">
+                            Strike #<?= $idx + 1 ?> (<?= htmlspecialchars($st['BookingID']) ?>): expires <?= htmlspecialchars(date('d M, H:i', strtotime((string)$st['expires_at']))) ?>
+                        </span>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
         </div>
         <form method="POST" action="../../index.php" style="margin: 0;">
             <input type="hidden" name="action" value="clear_penalty">
@@ -138,6 +147,20 @@ require_once __DIR__ . '/../../includes/header.php';
                 Reset Penalty (Demo)
             </button>
         </form>
+    </div>
+<?php elseif (!empty($penaltyInfo['active_strikes'])): ?>
+    <div style="background-color: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 0.95rem 1.25rem; margin-bottom: 1.5rem;">
+        <strong style="color: #92400e; font-size: 0.95rem;">&#9888; Active No-Show Strikes (<?= (int)$penaltyInfo['no_show_count'] ?> / 3):</strong>
+        <span style="color: #78350f; font-size: 0.85rem; margin-left: 0.35rem;">
+            Each strike is tracked independently and expires automatically after 3 days.
+        </span>
+        <div style="display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.5rem;">
+            <?php foreach ($penaltyInfo['active_strikes'] as $idx => $st): ?>
+                <span style="font-size: 0.78rem; padding: 0.2rem 0.55rem; border-radius: 999px; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;">
+                    Strike #<?= $idx + 1 ?> (<?= htmlspecialchars($st['BookingID']) ?> &middot; <?= htmlspecialchars($st['FacilityName'] ?? $st['FacilityID']) ?>): expires <?= htmlspecialchars(date('d M Y, H:i', strtotime((string)$st['expires_at']))) ?>
+                </span>
+            <?php endforeach; ?>
+        </div>
     </div>
 <?php endif; ?>
 

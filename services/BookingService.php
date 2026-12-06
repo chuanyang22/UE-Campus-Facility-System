@@ -219,7 +219,8 @@ class BookingService {
     }
 
     /**
-     * Evaluate if a user has reached 3+ No-Show strikes (since last reset) and apply a 3-day booking ban.
+     * Evaluate if a user has reached 3+ active (unexpired) No-Show strikes within 3 days
+     * (and since last reset) and apply a 3-day booking ban.
      */
     public function evaluateNoShowPenalty(string $userId): array {
         $userStmt = $this->db->prepare("SELECT BookingBanUntil, StrikeResetAt FROM user WHERE UserID = ?");
@@ -228,21 +229,33 @@ class BookingService {
         $banUntil = $userRow['BookingBanUntil'] ?? null;
         $resetAt  = $userRow['StrikeResetAt'] ?? null;
 
-        $noShowCount = $this->countActiveNoShowStrikes($userId, $resetAt);
+        $activeStrikes = $this->getActiveNoShowStrikes($userId, $resetAt);
+        $noShowCount   = count($activeStrikes);
         $isCurrentlyBanned = $banUntil && strtotime((string)$banUntil) > time();
 
         if ($noShowCount >= 3 && !$isCurrentlyBanned) {
             $newBanUntil = date('Y-m-d H:i:s', strtotime('+3 days'));
             $upd = $this->db->prepare("UPDATE user SET BookingBanUntil = ? WHERE UserID = ?");
             $upd->execute([$newBanUntil, $userId]);
-            return ['penalized' => true, 'no_show_count' => $noShowCount, 'ban_until' => $newBanUntil];
+            return [
+                'penalized'      => true,
+                'no_show_count'  => $noShowCount,
+                'ban_until'      => $newBanUntil,
+                'active_strikes' => $activeStrikes,
+            ];
         }
 
-        return ['penalized' => false, 'no_show_count' => $noShowCount, 'ban_until' => $banUntil ?: null];
+        return [
+            'penalized'      => false,
+            'no_show_count'  => $noShowCount,
+            'ban_until'      => $isCurrentlyBanned ? (string)$banUntil : null,
+            'active_strikes' => $activeStrikes,
+        ];
     }
 
     /**
-     * Get current No-Show strike count and 3-day booking ban status for a user.
+     * Get current active No-Show strike count (each strike expires independently after 3 days)
+     * and 3-day booking ban status for a user.
      */
     public function getUserPenaltyStatus(string $userId): array {
         $userStmt = $this->db->prepare("SELECT BookingBanUntil, StrikeResetAt FROM user WHERE UserID = ?");
@@ -251,32 +264,43 @@ class BookingService {
         $banUntil = $userRow['BookingBanUntil'] ?? null;
         $resetAt  = $userRow['StrikeResetAt'] ?? null;
 
-        $noShowCount = $this->countActiveNoShowStrikes($userId, $resetAt);
+        $activeStrikes = $this->getActiveNoShowStrikes($userId, $resetAt);
+        $noShowCount   = count($activeStrikes);
         $isBanned = $banUntil && strtotime((string)$banUntil) > time();
 
         return [
-            'no_show_count' => min(3, $noShowCount),
-            'is_banned'     => (bool)$isBanned,
-            'ban_until'     => $isBanned ? (string)$banUntil : null,
+            'no_show_count'  => min(3, $noShowCount),
+            'is_banned'      => (bool)$isBanned,
+            'ban_until'      => $isBanned ? (string)$banUntil : null,
+            'active_strikes' => $activeStrikes,
         ];
     }
 
     /**
-     * Count No-Show bookings occurring after StrikeResetAt (if set).
+     * Retrieve active No-Show strikes where each strike independently expires 3 days
+     * after the booking's 15-minute no-show threshold (and occurs after StrikeResetAt if set).
      */
-    private function countActiveNoShowStrikes(string $userId, ?string $resetAt): int {
+    private function getActiveNoShowStrikes(string $userId, ?string $resetAt): array {
+        $sql = "SELECT b.BookingID,
+                       b.FacilityID,
+                       f.FacilityName,
+                       DATE_ADD(CONCAT(b.BookingDate, ' ', b.StartTime), INTERVAL 15 MINUTE) AS strike_at,
+                       DATE_ADD(DATE_ADD(CONCAT(b.BookingDate, ' ', b.StartTime), INTERVAL 15 MINUTE), INTERVAL 3 DAY) AS expires_at
+                FROM booking b
+                LEFT JOIN facility f ON b.FacilityID = f.FacilityID
+                WHERE b.UserID = ?
+                  AND b.BookingStatus = 'No-Show'
+                  AND DATE_ADD(CONCAT(b.BookingDate, ' ', b.StartTime), INTERVAL 15 MINUTE) > DATE_SUB(NOW(), INTERVAL 3 DAY)";
+        $params = [$userId];
         if ($resetAt) {
-            $stmt = $this->db->prepare(
-                "SELECT COUNT(*) FROM booking
-                 WHERE UserID = ? AND BookingStatus = 'No-Show'
-                   AND CONCAT(BookingDate, ' ', StartTime) > ?"
-            );
-            $stmt->execute([$userId, $resetAt]);
-        } else {
-            $stmt = $this->db->prepare("SELECT COUNT(*) FROM booking WHERE UserID = ? AND BookingStatus = 'No-Show'");
-            $stmt->execute([$userId]);
+            $sql .= " AND CONCAT(b.BookingDate, ' ', b.StartTime) > ?";
+            $params[] = $resetAt;
         }
-        return (int)$stmt->fetchColumn();
+        $sql .= " ORDER BY strike_at ASC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll();
     }
 
     /**

@@ -200,8 +200,16 @@ require_once __DIR__ . '/includes/header.php';
             <?php
                 $strikes = (int)$penaltyStatus['no_show_count'];
                 $strikeClass = $strikes >= 3 ? 'strike-red' : ($strikes === 2 ? 'strike-amber' : ($strikes === 1 ? 'strike-yellow' : ''));
+                $strikeTooltip = 'Each no-show strike is independent and expires 3 days after occurrence.';
+                if (!empty($penaltyStatus['active_strikes'])) {
+                    $expiryNotes = array_map(
+                        static fn(array $s): string => ($s['BookingID'] ?? '') . ' expires ' . date('d M, H:i', strtotime((string)$s['expires_at'])),
+                        $penaltyStatus['active_strikes']
+                    );
+                    $strikeTooltip .= ' Active: ' . implode(' | ', $expiryNotes);
+                }
             ?>
-            <span class="user-pill-chip <?= $strikeClass ?>">
+            <span class="user-pill-chip <?= $strikeClass ?>" title="<?= htmlspecialchars($strikeTooltip) ?>">
                 <?= htmlspecialchars(t('strikes_label')) ?> <?= $strikes ?> / 3
             </span>
             <span class="user-pill-chip">

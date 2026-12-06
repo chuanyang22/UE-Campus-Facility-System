@@ -359,6 +359,40 @@ class EquipmentService {
     }
 
     /**
+     * Check whether an equipment item is suitable/allowed for a given venue.
+     */
+    public static function isItemAllowedForVenue(string $itemName, string $itemSuitable, string $facilityName, string $facilityCategory): bool {
+        $fac  = strtolower($facilityName);
+        $item = strtolower($itemName);
+
+        if (str_contains($fac, 'badminton')) {
+            return str_contains($item, 'badminton') || str_contains($item, 'shuttlecock');
+        }
+        if (str_contains($fac, 'futsal')) {
+            return str_contains($item, 'futsal');
+        }
+        if (str_contains($fac, 'volleyball')) {
+            return str_contains($item, 'volleyball');
+        }
+        if (str_contains($fac, 'tennis')) {
+            return str_contains($item, 'tennis');
+        }
+        if (str_contains($fac, 'pickleball')) {
+            return str_contains($item, 'pickleball');
+        }
+        if (str_contains($fac, 'basketball')) {
+            return str_contains($item, 'basketball');
+        }
+        if (strcasecmp($facilityCategory, 'Academic') === 0) {
+            return in_array($itemSuitable, ['Academic', 'All'], true);
+        }
+        if (strcasecmp($facilityCategory, 'Sports') === 0) {
+            return in_array($itemSuitable, ['Sports', 'All'], true);
+        }
+        return true;
+    }
+
+    /**
      * Process 4.1: Request Complimentary Equipment Loan
      */
     public function requestEquipmentLoan(array $data, string $currentUserId, bool $isAdmin = false): array {
@@ -421,6 +455,16 @@ class EquipmentService {
                 $category = (string)$foundCat;
             } else {
                 $errors['Category'] = 'Invalid equipment category.';
+            }
+        }
+
+        // Validate venue suitability for selected item
+        if ($booking && $itemName !== '') {
+            $suitStmt = $this->db->prepare("SELECT SuitableFor FROM equipment_catalog WHERE ItemName = ? LIMIT 1");
+            $suitStmt->execute([$itemName]);
+            $suitable = (string)($suitStmt->fetchColumn() ?: 'All');
+            if (!self::isItemAllowedForVenue($itemName, $suitable, (string)$booking['FacilityName'], (string)$booking['FacilityCategory'])) {
+                $errors['ItemName'] = "'{$itemName}' cannot be borrowed for {$booking['FacilityName']} bookings.";
             }
         }
 
