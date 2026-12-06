@@ -120,12 +120,13 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 function initUeCustomSelects() {
-    document.querySelectorAll('select.form-select').forEach(function (sel) {
+    document.querySelectorAll('select.form-select, select.nav-select-compact').forEach(function (sel) {
         if (sel.dataset.ueEnhanced === '1') return;
         sel.dataset.ueEnhanced = '1';
 
+        var isCompact = sel.classList.contains('nav-select-compact');
         var wrap = document.createElement('div');
-        wrap.className = 'ue-select-wrap';
+        wrap.className = 'ue-select-wrap' + (isCompact ? ' is-compact' : '');
 
         var btn = document.createElement('button');
         btn.type = 'button';

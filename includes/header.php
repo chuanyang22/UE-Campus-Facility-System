@@ -40,7 +40,7 @@ $isTechnician = $isLoggedIn && ($currentUser['UserRole'] ?? '') === 'Technician'
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($pageTitle) ?></title>
-    <link rel="stylesheet" href="<?= $baseUrl ?>assets/css/style.css">
+    <link rel="stylesheet" href="<?= $baseUrl ?>assets/css/style.css?v=<?= @filemtime(__DIR__ . '/../assets/css/style.css') ?: time() ?>">
     <script>
         (function() {
             var savedTheme = localStorage.getItem('ue_theme') || 'light';
@@ -73,12 +73,6 @@ $isTechnician = $isLoggedIn && ($currentUser['UserRole'] ?? '') === 'Technician'
                 <a href="<?= $baseUrl ?>modules/user/login.php" class="btn btn-outline-blue" style="padding: 4px 10px; font-size: 0.78rem;">Sign In</a>
                 <a href="<?= $baseUrl ?>modules/user/register.php" class="btn btn-primary-blue" style="padding: 4px 10px; font-size: 0.78rem;">Register</a>
             <?php else: ?>
-                <span class="user-badge-text">
-                    <?php
-                        $rolePrefix = $isAdmin ? 'Admin' : ($isTechnician ? 'Tech' : 'User');
-                        echo '[' . $rolePrefix . ': ' . htmlspecialchars($currentUser['UserID']) . ']';
-                    ?>
-                </span>
                 <a href="<?= $baseUrl ?>modules/user/profile.php"
                    title="My Profile (<?= htmlspecialchars($currentUser['FullName'] ?? $currentUser['UserID']) ?>)"
                    style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; overflow: hidden; border: 2px solid var(--primary-blue); text-decoration: none; flex-shrink: 0;">

@@ -1202,6 +1202,29 @@ input[type="password"]::-ms-clear {
     border-color: #334155;
     color: #f1f5f9;
 }
+.ue-select-wrap.is-compact {
+    width: auto;
+    display: inline-block;
+}
+.ue-select-wrap.is-compact .ue-select-btn {
+    width: auto;
+    min-height: 30px;
+    padding: 4px 11px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    gap: 0.45rem;
+    border-radius: 12px;
+}
+.ue-select-wrap.is-compact .ue-select-menu {
+    left: auto;
+    right: 0;
+    min-width: 130px;
+    z-index: 200;
+}
+.ue-select-wrap.is-compact .ue-select-item {
+    font-size: 0.82rem;
+    padding: 0.4rem 0.65rem;
+}
 
 /* Custom Rounded Date Picker */
 .ue-date-wrap {
@@ -1614,4 +1637,105 @@ input[type="password"]::-ms-clear {
     color: #60a5fa;
     border-color: #334155;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+/* =========================================================
+   SMOOTH HOVER & PRESS ANIMATIONS ACROSS SELECTABLE BUTTONS
+   ========================================================= */
+.btn,
+.btn-outline-blue,
+.theme-toggle-btn,
+.ue-select-btn,
+.ue-select-item,
+.ue-date-btn,
+.ue-date-nav-btn,
+.ue-date-day,
+.ue-date-cell-btn,
+.ue-date-title-btn,
+.ue-date-foot-btn,
+.sidebar-link,
+.sidebar-close-btn,
+.floating-open-tab,
+.navbar-top a[href*="profile.php"] {
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                background-color 0.18s ease,
+                border-color 0.18s ease,
+                color 0.18s ease !important;
+    will-change: transform, box-shadow;
+}
+
+.btn:not(:disabled):not(.slot-booked):hover,
+.btn-outline-blue:not(:disabled):not(.slot-booked):hover,
+.theme-toggle-btn:not(:disabled):hover,
+.sidebar-close-btn:hover,
+.floating-open-tab:hover {
+    transform: translateY(-2.5px);
+    box-shadow: 0 7px 15px -3px rgba(15, 23, 42, 0.14), 0 3px 6px rgba(15, 23, 42, 0.06);
+}
+
+.btn-primary-blue:not(:disabled):hover {
+    transform: translateY(-2.5px);
+    box-shadow: 0 7px 16px -3px rgba(37, 99, 235, 0.3), 0 3px 6px rgba(37, 99, 235, 0.14);
+}
+
+.btn-danger-red:not(:disabled):hover {
+    transform: translateY(-2.5px);
+    box-shadow: 0 7px 16px -3px rgba(220, 38, 38, 0.28), 0 3px 6px rgba(220, 38, 38, 0.14);
+}
+
+.btn-outline-blue:not(:disabled):not(.slot-booked):hover {
+    box-shadow: 0 6px 14px -3px rgba(37, 99, 235, 0.18), 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+
+.btn:not(:disabled):not(.slot-booked):active,
+.btn-outline-blue:not(:disabled):not(.slot-booked):active,
+.theme-toggle-btn:not(:disabled):active,
+.sidebar-close-btn:active,
+.floating-open-tab:active {
+    transform: translateY(0) scale(0.98);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1);
+}
+
+.ue-select-btn:not(:disabled):hover,
+.ue-date-btn:not(:disabled):hover {
+    border-color: var(--primary-blue);
+    transform: translateY(-1.5px);
+    box-shadow: 0 6px 14px -3px rgba(37, 99, 235, 0.15), 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+
+.ue-select-item:not(:disabled):hover {
+    transform: translateX(3px);
+}
+
+.sidebar-link:hover {
+    transform: translateX(3px);
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.06);
+}
+
+.ue-date-nav-btn:hover,
+.ue-date-title-btn:hover,
+.ue-date-foot-btn:hover,
+.ue-date-day:not(:disabled):hover,
+.ue-date-cell-btn:not(:disabled):hover {
+    transform: translateY(-1px) scale(1.04);
+}
+
+.navbar-top a[href*="profile.php"]:hover {
+    transform: translateY(-1.5px) scale(1.05);
+    box-shadow: 0 6px 14px rgba(37, 99, 235, 0.24);
+}
+
+.btn:disabled,
+.btn-outline-blue:disabled,
+.slot-booked,
+.ue-select-item:disabled {
+    transform: none !important;
+    box-shadow: none !important;
+}
+
+[data-theme="dark"] .btn:not(:disabled):not(.slot-booked):hover,
+[data-theme="dark"] .btn-outline-blue:not(:disabled):not(.slot-booked):hover,
+[data-theme="dark"] .theme-toggle-btn:not(:disabled):hover {
+    box-shadow: 0 12px 24px -4px rgba(0, 0, 0, 0.55), 0 4px 10px rgba(0, 0, 0, 0.35);
 }

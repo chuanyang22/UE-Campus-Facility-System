@@ -37,7 +37,7 @@ $baseUrl    = (strpos($scriptName, '/UE-Campus-Facility-System') !== false) ? '/
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Reset Password — UE Campus Facility Booking System</title>
-    <link rel="stylesheet" href="<?= $baseUrl ?>assets/css/style.css">
+    <link rel="stylesheet" href="<?= $baseUrl ?>assets/css/style.css?v=<?= @filemtime(__DIR__ . '/../../assets/css/style.css') ?: time() ?>">
 </head>
 <body style="min-height: 100vh; display: flex; flex-direction: column; background: var(--body-bg);">
 

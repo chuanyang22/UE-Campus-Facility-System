@@ -71,13 +71,11 @@ require_once __DIR__ . '/../../includes/header.php';
         <h1 class="page-title">My Profile</h1>
         <p class="page-subtitle">View your profile details, booking summary, and customize your profile picture.</p>
     </div>
-    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-        <a href="edit_profile.php" class="btn btn-primary-blue">Edit Profile</a>
-        <?php if (AuthService::isAdmin()): ?>
+    <?php if (AuthService::isAdmin()): ?>
+        <div>
             <a href="index.php" class="btn btn-outline-blue">Manage All Users &rarr;</a>
-        <?php endif; ?>
-        <a href="../../index.php?logout=1" class="btn btn-danger-red" title="Sign out of your account">Sign Out</a>
-    </div>
+        </div>
+    <?php endif; ?>
 </div>
 
 <!-- 4 Stat Metric Counters (Booking History Summary) -->
@@ -229,12 +227,31 @@ require_once __DIR__ . '/../../includes/header.php';
         </div>
 
         <div style="display: flex; gap: 0.65rem; flex-wrap: wrap;">
-            <a href="../../index.php" class="btn btn-outline-blue" style="flex: 1; text-align: center; font-size: 0.88rem;">
-                Browse Facilities &rarr;
+            <a href="edit_profile.php" class="btn btn-outline-blue" style="flex: 1; text-align: center; font-size: 0.88rem;">
+                Edit Profile
             </a>
             <a href="../booking/index.php" class="btn btn-primary-blue" style="flex: 1; text-align: center; font-size: 0.88rem;">
                 My Bookings &rarr;
             </a>
+        </div>
+        <div style="margin-top: 0.65rem;">
+            <button type="button" onclick="openSignOutModal()" class="btn btn-danger-red" style="width: 100%; justify-content: center; font-size: 0.88rem;" title="Sign out of your account">
+                Sign Out
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Sign Out Confirmation Modal -->
+<div id="signOutConfirmModal" onclick="if (event.target === this) closeSignOutModal()" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(4px); z-index: 9999; justify-content: center; align-items: center; padding: 1rem;">
+    <div style="background: var(--card-bg); color: var(--text-heading); border: 1px solid var(--border-color); border-radius: 16px; max-width: 380px; width: 100%; padding: 1.5rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.25); text-align: center;">
+        <h3 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 0.4rem;">Confirm Sign Out</h3>
+        <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 1.25rem;">
+            Are you sure you want to sign out of your campus account?
+        </p>
+        <div style="display: flex; gap: 0.75rem;">
+            <button type="button" onclick="closeSignOutModal()" class="btn btn-cancel" style="flex: 1;">Cancel</button>
+            <a href="../../index.php?logout=1" class="btn btn-danger-red" style="flex: 1; justify-content: center; font-weight: 700;">Yes, Sign Out</a>
         </div>
     </div>
 </div>
@@ -272,6 +289,15 @@ require_once __DIR__ . '/../../includes/header.php';
 </div>
 
 <script>
+function openSignOutModal() {
+    var m = document.getElementById('signOutConfirmModal');
+    if (m) m.style.display = 'flex';
+}
+function closeSignOutModal() {
+    var m = document.getElementById('signOutConfirmModal');
+    if (m) m.style.display = 'none';
+}
+
 function toggleProfileField(spanId, btn) {
     var el = document.getElementById(spanId);
     if (!el) return;
