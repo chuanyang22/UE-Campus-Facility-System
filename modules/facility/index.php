@@ -49,6 +49,7 @@ require_once __DIR__ . '/../../includes/header.php';
     <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
         <a href="floor_plan.php" class="btn btn-outline-blue">&#128506; Interactive Floor Plan</a>
         <?php if ($isAdmin && !$forUser): ?>
+            <a href="usage_report.php" class="btn btn-outline-blue">&#128202; Usage Report</a>
             <a href="manage.php?mode=create" class="btn btn-primary-blue">+ Add New Facility</a>
         <?php endif; ?>
     </div>

@@ -942,6 +942,99 @@ class BookingService {
     }
 
     /**
+     * Process 3.3: Reschedule an existing Confirmed booking (Process 3.0 DFD)
+     */
+    public function rescheduleBooking(
+        string $bookingId,
+        string $userId,
+        string $newDate,
+        string $newStartTime,
+        string $newEndTime,
+        bool $isAdmin = false
+    ): array {
+        $booking = $this->getBookingById($bookingId);
+        if (!$booking) {
+            return ['success' => false, 'message' => "Booking '{$bookingId}' was not found."];
+        }
+        if (!$isAdmin && $booking['UserID'] !== $userId) {
+            return ['success' => false, 'message' => 'Unauthorized: You can only reschedule your own bookings.'];
+        }
+        if ($booking['BookingStatus'] !== 'Confirmed') {
+            return ['success' => false, 'message' => "Cannot reschedule: Only Confirmed bookings can be rescheduled (current status: '{$booking['BookingStatus']}')."];
+        }
+
+        $today = date('Y-m-d');
+        $maxDate = date('Y-m-d', strtotime('+2 days'));
+        $newDate = trim($newDate);
+        if ($newDate < $today || $newDate > $maxDate) {
+            return ['success' => false, 'message' => 'Rescheduled date must be between today and 2 days in advance.'];
+        }
+
+        if (strlen($newStartTime) === 5) $newStartTime .= ':00';
+        if (strlen($newEndTime) === 5) $newEndTime .= ':00';
+
+        $sTs = strtotime("1970-01-01 {$newStartTime}");
+        $eTs = strtotime("1970-01-01 {$newEndTime}");
+        $minTs = strtotime('1970-01-01 08:00:00');
+        $maxTs = strtotime('1970-01-01 21:00:00');
+
+        if ($sTs === false || $eTs === false || $sTs < $minTs || $eTs > $maxTs || $eTs <= $sTs) {
+            return ['success' => false, 'message' => 'Time range must be between 8:00 AM and 9:00 PM.'];
+        }
+        $durationMins = ($eTs - $sTs) / 60;
+        if ($durationMins < 30 || $durationMins > 180) {
+            return ['success' => false, 'message' => 'Booking duration must be between 30 minutes and 3 hours.'];
+        }
+        if ($newDate === $today && strtotime("{$newDate} {$newStartTime}") < time()) {
+            return ['success' => false, 'message' => 'Cannot reschedule to a time that has already passed today.'];
+        }
+
+        // Check venue conflict excluding this booking
+        $vStmt = $this->db->prepare(
+            "SELECT BookingID, StartTime, EndTime FROM booking
+             WHERE FacilityID = ? AND BookingDate = ?
+               AND BookingStatus IN ('Confirmed', 'Checked-In')
+               AND BookingID != ?
+               AND StartTime < ? AND EndTime > ?
+             LIMIT 1"
+        );
+        $vStmt->execute([$booking['FacilityID'], $newDate, $bookingId, $newEndTime, $newStartTime]);
+        if ($vConflict = $vStmt->fetch()) {
+            return [
+                'success' => false,
+                'message' => 'Time conflict on this venue (' . substr($vConflict['StartTime'], 0, 5) . ' - ' . substr($vConflict['EndTime'], 0, 5) . '). Please select another slot.',
+            ];
+        }
+
+        // Check user double-booking conflict excluding this booking
+        $uStmt = $this->db->prepare(
+            "SELECT f.FacilityName, b.StartTime, b.EndTime
+             FROM booking b
+             JOIN facility f ON b.FacilityID = f.FacilityID
+             WHERE b.UserID = ? AND b.BookingDate = ?
+               AND b.BookingStatus IN ('Confirmed', 'Checked-In')
+               AND b.BookingID != ?
+               AND b.StartTime < ? AND b.EndTime > ?
+             LIMIT 1"
+        );
+        $uStmt->execute([$booking['UserID'], $newDate, $bookingId, $newEndTime, $newStartTime]);
+        if ($uConflict = $uStmt->fetch()) {
+            return [
+                'success' => false,
+                'message' => "User already booked {$uConflict['FacilityName']} during that time (" . substr($uConflict['StartTime'], 0, 5) . ' - ' . substr($uConflict['EndTime'], 0, 5) . ').',
+            ];
+        }
+
+        $upd = $this->db->prepare("UPDATE booking SET BookingDate = ?, StartTime = ?, EndTime = ? WHERE BookingID = ?");
+        $upd->execute([$newDate, $newStartTime, $newEndTime, $bookingId]);
+
+        return [
+            'success' => true,
+            'message' => "Booking {$bookingId} rescheduled to " . date('d M Y', strtotime($newDate)) . ' (' . date('g:i A', $sTs) . ' – ' . date('g:i A', $eTs) . ').',
+        ];
+    }
+
+    /**
      * Process 3.2: Retrieve bookings with rich filters (search, status, date, role)
      */
     public function getFilteredBookings(array $filters = [], ?string $userId = null): array {

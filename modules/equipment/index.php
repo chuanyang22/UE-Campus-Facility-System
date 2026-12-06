@@ -247,9 +247,7 @@ require_once __DIR__ . '/../../includes/header.php';
                             <th style="padding: 0.8rem 1rem; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em;">Borrower</th>
                         <?php endif; ?>
                         <th style="padding: 0.8rem 0.85rem; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em;">Status</th>
-                        <?php if ($isAdmin): ?>
-                            <th style="padding: 0.8rem 1.1rem; text-align: left; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em;">Action</th>
-                        <?php endif; ?>
+                        <th style="padding: 0.8rem 1.1rem; text-align: left; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em;">Action</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -312,23 +310,32 @@ require_once __DIR__ . '/../../includes/header.php';
                                     <?= htmlspecialchars($loan['BorrowStatus']) ?>
                                 </span>
                             </td>
-                            <?php if ($isAdmin): ?>
-                                <td style="padding: 0.9rem 1.1rem; text-align: left; white-space: nowrap;">
-                                    <?php if ($loan['BorrowStatus'] === 'Borrowed'): ?>
-                                        <a href="return.php?id=<?= urlencode($loan['EquipmentID']) ?>" class="btn btn-outline-blue" style="font-size: 0.78rem; padding: 0.35rem 0.7rem;">
-                                            Inspect Return
+                            <td style="padding: 0.9rem 1.1rem; text-align: left; white-space: nowrap;">
+                                <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap;">
+                                    <a href="receipt.php?id=<?= urlencode($loan['EquipmentID']) ?>" class="btn btn-cancel" style="font-size: 0.78rem; padding: 0.35rem 0.65rem;">
+                                        Receipt
+                                    </a>
+                                    <?php if ($isAdmin): ?>
+                                        <?php if ($loan['BorrowStatus'] === 'Borrowed'): ?>
+                                            <a href="return.php?id=<?= urlencode($loan['EquipmentID']) ?>" class="btn btn-outline-blue" style="font-size: 0.78rem; padding: 0.35rem 0.7rem;">
+                                                Inspect Return
+                                            </a>
+                                        <?php elseif (in_array($loan['BorrowStatus'], ['Returned', 'Damaged', 'Lost'], true)): ?>
+                                            <a href="retire.php?id=<?= urlencode($loan['EquipmentID']) ?>"
+                                               onclick="return confirm('Retire equipment record <?= htmlspecialchars($loan['EquipmentID']) ?> from the database?');"
+                                               class="btn btn-danger-red" style="font-size: 0.78rem; padding: 0.35rem 0.7rem;">
+                                                Retire
+                                            </a>
+                                        <?php endif; ?>
+                                    <?php elseif ($loan['BorrowStatus'] === 'Borrowed'): ?>
+                                        <a href="cancel.php?id=<?= urlencode($loan['EquipmentID']) ?>"
+                                           onclick="return confirm('Cancel borrowed item <?= htmlspecialchars($loan['ItemName'], ENT_QUOTES) ?> (<?= htmlspecialchars($loan['EquipmentID'], ENT_QUOTES) ?>)?');"
+                                           class="btn btn-danger-red" style="font-size: 0.78rem; padding: 0.35rem 0.65rem;">
+                                            Cancel
                                         </a>
-                                    <?php elseif (in_array($loan['BorrowStatus'], ['Returned', 'Damaged', 'Lost'], true)): ?>
-                                        <a href="retire.php?id=<?= urlencode($loan['EquipmentID']) ?>"
-                                           onclick="return confirm('Retire equipment record <?= htmlspecialchars($loan['EquipmentID']) ?> from the database?');"
-                                           class="btn btn-danger-red" style="font-size: 0.78rem; padding: 0.35rem 0.7rem;">
-                                            Retire
-                                        </a>
-                                    <?php else: ?>
-                                        <span style="font-size: 0.82rem; color: var(--text-muted);">—</span>
                                     <?php endif; ?>
-                                </td>
-                            <?php endif; ?>
+                                </div>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>

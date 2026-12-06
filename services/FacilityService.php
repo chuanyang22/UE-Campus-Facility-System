@@ -476,6 +476,35 @@ class FacilityService {
         ];
     }
 
+    /**
+     * 2.2 Usage Report for Facility Admin (Process 2.0 DFD)
+     */
+    public function getUsageReport(): array {
+        $sql = "SELECT
+                    f.FacilityID,
+                    f.FacilityName,
+                    f.Category,
+                    f.LocationBlock,
+                    f.AvailabilityStatus,
+                    COUNT(b.BookingID) AS total_bookings,
+                    SUM(CASE WHEN b.BookingStatus = 'Completed' THEN 1 ELSE 0 END) AS completed_bookings,
+                    SUM(CASE WHEN b.BookingStatus IN ('Confirmed', 'Checked-In') THEN 1 ELSE 0 END) AS active_bookings,
+                    SUM(CASE WHEN b.BookingStatus = 'No-Show' THEN 1 ELSE 0 END) AS no_show_count,
+                    SUM(CASE WHEN b.BookingStatus = 'Cancelled' THEN 1 ELSE 0 END) AS cancelled_count,
+                    COALESCE(ROUND(SUM(
+                        CASE
+                            WHEN b.BookingStatus IN ('Confirmed', 'Checked-In', 'Completed')
+                            THEN TIME_TO_SEC(TIMEDIFF(b.EndTime, b.StartTime)) / 3600
+                            ELSE 0
+                        END
+                    ), 1), 0) AS total_hours
+                FROM facility f
+                LEFT JOIN booking b ON f.FacilityID = b.FacilityID
+                GROUP BY f.FacilityID, f.FacilityName, f.Category, f.LocationBlock, f.AvailabilityStatus
+                ORDER BY total_bookings DESC, total_hours DESC, f.FacilityID ASC";
+        return $this->db->query($sql)->fetchAll();
+    }
+
     private function facilityNameExists(string $name, ?string $excludeId): bool {
         if ($excludeId !== null) {
             $stmt = $this->db->prepare('SELECT 1 FROM facility WHERE LOWER(FacilityName) = LOWER(?) AND FacilityID != ? LIMIT 1');

@@ -543,6 +543,30 @@ class EquipmentService {
     }
 
     /**
+     * Process 4.4: Cancel an active equipment borrow record and release stock (Process 4.0 DFD)
+     */
+    public function cancelEquipmentBorrow(string $equipmentId, string $userId, bool $isAdmin = false): array {
+        $loan = $this->getLoanById($equipmentId);
+        if (!$loan) {
+            return ['success' => false, 'message' => "Equipment borrow record '{$equipmentId}' was not found."];
+        }
+        if (!$isAdmin && $loan['UserID'] !== $userId) {
+            return ['success' => false, 'message' => 'Unauthorized: You can only cancel your own borrowed equipment.'];
+        }
+        if ($loan['BorrowStatus'] !== 'Borrowed') {
+            return ['success' => false, 'message' => "Cannot cancel: Equipment status is already '{$loan['BorrowStatus']}'."];
+        }
+
+        $del = $this->db->prepare("DELETE FROM equipment WHERE EquipmentID = ?");
+        $del->execute([$equipmentId]);
+
+        return [
+            'success' => true,
+            'message' => "Equipment borrow {$equipmentId} ({$loan['ItemName']}) cancelled and stock released.",
+        ];
+    }
+
+    /**
      * Process 4.3: Update Return & Condition Inspection
      */
     public function inspectAndReturnEquipment(

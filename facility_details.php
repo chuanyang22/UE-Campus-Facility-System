@@ -428,6 +428,47 @@ $isSports = ($selectedFacility['Category'] === 'Sports');
                 </div>
             <?php endif; ?>
         </div>
+
+        <?php if (!empty($bookedSlots) || !$isSelectedAvailable):
+            $refStart = !empty($bookedSlots) ? $bookedSlots[0]['StartTime'] : '14:00:00';
+            $refEnd   = !empty($bookedSlots) ? $bookedSlots[0]['EndTime']   : '16:00:00';
+            $slotSuggestions = $bookingService->suggestAlternativeSlotsAndVenues($selectedFacility['FacilityID'], $selectedDate, $refStart, $refEnd);
+            $nearestSlots = array_slice($slotSuggestions['nearest_slots'] ?? [], 0, 3);
+            $altVenues    = array_slice($slotSuggestions['alternative_venues'] ?? [], 0, 2);
+            if (!empty($nearestSlots) || !empty($altVenues)):
+        ?>
+            <div class="metadata-panel" style="border-color: #fde68a;">
+                <h4 style="margin-bottom: 0.6rem;">&#128161; Suggested Free Slots &amp; Alternatives</h4>
+                <?php if (!empty($nearestSlots)): ?>
+                    <div style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.4rem; font-weight: 700;">
+                        Nearest Free Slots (<?= htmlspecialchars($selectedFacility['FacilityName']) ?>):
+                    </div>
+                    <div style="display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
+                        <?php foreach ($nearestSlots as $ns): ?>
+                            <span class="pill-badge pill-low" style="font-size: 0.78rem;">
+                                <?= htmlspecialchars(date('g:i A', strtotime('1970-01-01 ' . $ns['start'])) . ' – ' . date('g:i A', strtotime('1970-01-01 ' . $ns['end']))) ?>
+                            </span>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+
+                <?php if (!empty($altVenues)): ?>
+                    <div style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.4rem; font-weight: 700;">
+                        Alternative Available Venues:
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                        <?php foreach ($altVenues as $av): ?>
+                            <a href="facility_details.php?facility_id=<?= urlencode($av['FacilityID']) ?>&amp;date=<?= urlencode($selectedDate) ?><?= htmlspecialchars($forUserQuery) ?>"
+                               class="btn btn-outline-blue"
+                               style="font-size: 0.8rem; padding: 0.38rem 0.7rem; justify-content: space-between;">
+                                <span><?= htmlspecialchars($av['FacilityName']) ?></span>
+                                <span>Book &rarr;</span>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        <?php endif; endif; ?>
     </div>
 
 </div>
