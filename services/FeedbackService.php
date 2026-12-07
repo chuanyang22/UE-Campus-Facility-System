@@ -70,9 +70,9 @@ class FeedbackService {
         }
 
         $bookingId    = trim($data['BookingID']);
-        $cleanliness  = round((float)$data['CleanlinessRating'], 1);
-        $condition    = round((float)$data['ConditionRating'], 1);
-        $overallScore = round(($cleanliness + $condition) / 2.0, 1);
+        $cleanliness  = (int)$data['CleanlinessRating'];
+        $condition    = (int)$data['ConditionRating'];
+        $overallScore = (int)round(($cleanliness + $condition) / 2);
         $userComments = trim((string)$data['UserComments']);
         $feedbackId   = $this->generateNextFeedbackId();
 
@@ -206,16 +206,16 @@ class FeedbackService {
             }
         } else {
             // Student updating rating and UserComments (sync CleanlinessRating if unified single rating used)
-            $condition   = filter_var($data['ConditionRating'] ?? null, FILTER_VALIDATE_FLOAT);
+            $condition   = $this->parseWholeRating($data['ConditionRating'] ?? null);
             $cleanliness = (isset($data['CleanlinessRating']) && $data['CleanlinessRating'] !== '')
-                ? filter_var($data['CleanlinessRating'], FILTER_VALIDATE_FLOAT)
+                ? $this->parseWholeRating($data['CleanlinessRating'])
                 : $condition;
 
-            if ($cleanliness === false || $cleanliness < 1.0 || $cleanliness > 5.0) {
-                $errors['CleanlinessRating'] = 'Rating must be between 1.0 and 5.0.';
+            if ($cleanliness === false) {
+                $errors['CleanlinessRating'] = 'Rating must be a whole number from 1 to 5.';
             }
-            if ($condition === false || $condition < 1.0 || $condition > 5.0) {
-                $errors['ConditionRating'] = 'Facility Rating must be between 1.0 and 5.0.';
+            if ($condition === false) {
+                $errors['ConditionRating'] = 'Facility Rating must be a whole number from 1 to 5.';
             }
 
             $comments = trim((string)($data['UserComments'] ?? ''));
@@ -231,9 +231,7 @@ class FeedbackService {
                 return ['success' => false, 'message' => 'Validation error.', 'errors' => $errors];
             }
 
-            $cleanliness = round((float)$cleanliness, 1);
-            $condition   = round((float)$condition, 1);
-            $overall     = round(($cleanliness + $condition) / 2.0, 1);
+            $overall = (int)round(($cleanliness + $condition) / 2);
 
             try {
                 $stmt = $this->db->prepare(
@@ -367,24 +365,18 @@ class FeedbackService {
             }
         }
 
-        // 2. CleanlinessRating range check (1.0 to 5.0)
+        // 2. CleanlinessRating range check (whole number 1 to 5)
         if (!isset($data['CleanlinessRating']) || $data['CleanlinessRating'] === '') {
             $errors['CleanlinessRating'] = 'Cleanliness Rating is mandatory.';
-        } else {
-            $cleanFloat = filter_var($data['CleanlinessRating'], FILTER_VALIDATE_FLOAT);
-            if ($cleanFloat === false || $cleanFloat < 1.0 || $cleanFloat > 5.0) {
-                $errors['CleanlinessRating'] = 'Cleanliness Rating must be between 1.0 and 5.0.';
-            }
+        } elseif ($this->parseWholeRating($data['CleanlinessRating']) === false) {
+            $errors['CleanlinessRating'] = 'Cleanliness Rating must be a whole number from 1 to 5.';
         }
 
-        // 3. ConditionRating range check (1.0 to 5.0)
+        // 3. ConditionRating range check (whole number 1 to 5)
         if (!isset($data['ConditionRating']) || $data['ConditionRating'] === '') {
             $errors['ConditionRating'] = 'Facility Condition Rating is mandatory.';
-        } else {
-            $condFloat = filter_var($data['ConditionRating'], FILTER_VALIDATE_FLOAT);
-            if ($condFloat === false || $condFloat < 1.0 || $condFloat > 5.0) {
-                $errors['ConditionRating'] = 'Facility Condition Rating must be between 1.0 and 5.0.';
-            }
+        } elseif ($this->parseWholeRating($data['ConditionRating']) === false) {
+            $errors['ConditionRating'] = 'Facility Condition Rating must be a whole number from 1 to 5.';
         }
 
         // 4. UserComments presence & size check (1 to 300 chars)
@@ -398,5 +390,19 @@ class FeedbackService {
         }
 
         return $errors;
+    }
+
+    /**
+     * Parse a rating value as a strict whole number from 1 to 5 (no decimals).
+     */
+    private function parseWholeRating($value): int|false {
+        if ($value === null || $value === '') {
+            return false;
+        }
+        $intVal = filter_var(trim((string)$value), FILTER_VALIDATE_INT);
+        if ($intVal === false || $intVal < 1 || $intVal > 5) {
+            return false;
+        }
+        return $intVal;
     }
 }

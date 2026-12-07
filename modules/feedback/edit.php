@@ -11,13 +11,13 @@ require_once __DIR__ . '/../../includes/auth.php';
 AuthService::enforceCsrf('edit.php');
 require_once __DIR__ . '/../../services/FeedbackService.php';
 
-$pageTitle = 'Admin Feedback Moderation & Official Reply Panel';
 $activeNav = 'feedback';
 
 $service = new FeedbackService();
 AuthService::requireLogin($_SERVER['REQUEST_URI'] ?? '');
 $currentUser = AuthService::getCurrentUser();
 $isAdmin = AuthService::isAdmin();
+$pageTitle = $isAdmin ? 'Admin Feedback Moderation & Official Reply Panel' : 'Edit Session Feedback & Star Rating';
 $csrfToken = AuthService::getCsrfToken();
 
 if (AuthService::isTechnician()) {
@@ -266,7 +266,7 @@ require_once __DIR__ . '/../../includes/header.php';
                 #<?= htmlspecialchars($singleReview['FeedbackID']) ?> | User: <?= htmlspecialchars($singleReview['UserID']) ?> | Facility: <?= htmlspecialchars($singleReview['FacilityName']) ?>
             </div>
             <div style="color: #d97706; font-weight: 700; font-size: 0.95rem;">
-                Rating: <?= number_format((float)$singleReview['OverallScore'], 1) ?>/5
+                Rating: <?= rtrim(rtrim(number_format((float)$singleReview['OverallScore'], 2, '.', ''), '0'), '.') ?>/5
             </div>
         </div>
 
@@ -341,7 +341,7 @@ require_once __DIR__ . '/../../includes/header.php';
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
                         <strong>#<?= htmlspecialchars($o['FeedbackID']) ?> | <?= htmlspecialchars($o['FacilityName']) ?> &bull; Reviewer: <?= htmlspecialchars($o['ReviewerName']) ?></strong>
                         <div style="display: flex; align-items: center; gap: 0.75rem;">
-                            <span style="color: #d97706; font-weight: 600;">Score: <?= htmlspecialchars((string)$o['OverallScore']) ?>/5.0</span>
+                            <span style="color: #d97706; font-weight: 600;">Score: <?= rtrim(rtrim(number_format((float)$o['OverallScore'], 2, '.', ''), '0'), '.') ?>/5</span>
                             <form method="POST" action="edit.php" onsubmit="return confirm('Permanently delete review #<?= htmlspecialchars($o['FeedbackID'], ENT_QUOTES) ?>?');" style="margin: 0;">
                                 <input type="hidden" name="action" value="delete_review">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
