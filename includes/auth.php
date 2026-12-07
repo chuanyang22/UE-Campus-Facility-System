@@ -20,6 +20,13 @@ function js_str($value): string {
     return $json === false ? '""' : $json;
 }
 
+/**
+ * Safely encode a value as a JS string literal inside a double-quoted HTML attribute (e.g. onclick="...").
+ */
+function js_attr($value): string {
+    return htmlspecialchars(js_str($value), ENT_QUOTES, 'UTF-8');
+}
+
 class AuthService {
     private const REMEMBER_COOKIE = 'ue_remember_token';
     private const REMEMBER_ID_COOKIE = 'ue_remember_id';

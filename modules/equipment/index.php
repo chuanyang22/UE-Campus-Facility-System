@@ -322,7 +322,7 @@ require_once __DIR__ . '/../../includes/header.php';
                                                 Inspect Return
                                             </a>
                                         <?php elseif (in_array($loan['BorrowStatus'], ['Returned', 'Damaged', 'Lost'], true)): ?>
-                                            <form method="POST" action="retire.php" style="margin: 0;" onsubmit="return confirm(<?= js_str('Retire equipment record ' . $loan['EquipmentID'] . ' from the database?') ?>);">
+                                            <form method="POST" action="retire.php" style="margin: 0;" onsubmit="return confirm(<?= js_attr('Retire equipment record ' . $loan['EquipmentID'] . ' from the database?') ?>);">
                                                 <input type="hidden" name="id" value="<?= htmlspecialchars($loan['EquipmentID']) ?>">
                                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(AuthService::getCsrfToken()) ?>">
                                                 <button type="submit" class="btn btn-danger-red" style="font-size: 0.78rem; padding: 0.35rem 0.7rem;">
@@ -331,7 +331,7 @@ require_once __DIR__ . '/../../includes/header.php';
                                             </form>
                                         <?php endif; ?>
                                     <?php elseif ($loan['BorrowStatus'] === 'Borrowed'): ?>
-                                        <form method="POST" action="cancel.php" style="margin: 0;" onsubmit="return confirm(<?= js_str('Cancel borrowed item ' . $loan['ItemName'] . ' (' . $loan['EquipmentID'] . ')?') ?>);">
+                                        <form method="POST" action="cancel.php" style="margin: 0;" onsubmit="return confirm(<?= js_attr('Cancel borrowed item ' . $loan['ItemName'] . ' (' . $loan['EquipmentID'] . ')?') ?>);">
                                             <input type="hidden" name="id" value="<?= htmlspecialchars($loan['EquipmentID']) ?>">
                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(AuthService::getCsrfToken()) ?>">
                                             <button type="submit" class="btn btn-danger-red" style="font-size: 0.78rem; padding: 0.35rem 0.65rem;">
@@ -418,7 +418,7 @@ require_once __DIR__ . '/../../includes/header.php';
                                                 style="font-size: 0.76rem; padding: 0.25rem 0.65rem;">
                                             Edit / Stock
                                         </button>
-                                        <form method="POST" style="margin: 0;" onsubmit="return confirm(<?= js_str('Delete ' . $item['name'] . ' from the catalog?') ?>);">
+                                        <form method="POST" style="margin: 0;" onsubmit="return confirm(<?= js_attr('Delete ' . $item['name'] . ' from the catalog?') ?>);">
                                             <input type="hidden" name="action" value="delete_catalog">
                                             <input type="hidden" name="CatalogID" value="<?= (int)$item['catalog_id'] ?>">
                                             <button type="submit" class="btn btn-danger-red" style="font-size: 0.76rem; padding: 0.25rem 0.65rem;">
