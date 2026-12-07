@@ -250,8 +250,7 @@ CREATE TABLE `password_resets` (
   `ExpiresAt` datetime NOT NULL,
   `CreatedAt` datetime DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
-  KEY `fk_pw_reset_user` (`UserID`),
-  CONSTRAINT `fk_pw_reset_user` FOREIGN KEY (`UserID`) REFERENCES `user` (`UserID`) ON DELETE CASCADE ON UPDATE CASCADE
+  KEY `fk_pw_reset_user` (`UserID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
@@ -269,8 +268,7 @@ CREATE TABLE `login_otps` (
   `ExpiresAt` datetime NOT NULL,
   `CreatedAt` datetime DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
-  KEY `fk_login_otp_user` (`UserID`),
-  CONSTRAINT `fk_login_otp_user` FOREIGN KEY (`UserID`) REFERENCES `user` (`UserID`) ON DELETE CASCADE ON UPDATE CASCADE
+  KEY `fk_login_otp_user` (`UserID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
@@ -349,6 +347,18 @@ ALTER TABLE `feedback`
 ALTER TABLE `maintenance`
   ADD CONSTRAINT `fk_maintenance_facility` FOREIGN KEY (`FacilityID`) REFERENCES `facility` (`FacilityID`) ON UPDATE CASCADE,
   ADD CONSTRAINT `fk_maintenance_reporter` FOREIGN KEY (`ReportedByUserID`) REFERENCES `user` (`UserID`) ON UPDATE CASCADE;
+
+--
+-- Constraints for table `password_resets`
+--
+ALTER TABLE `password_resets`
+  ADD CONSTRAINT `fk_pw_reset_user` FOREIGN KEY (`UserID`) REFERENCES `user` (`UserID`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+--
+-- Constraints for table `login_otps`
+--
+ALTER TABLE `login_otps`
+  ADD CONSTRAINT `fk_login_otp_user` FOREIGN KEY (`UserID`) REFERENCES `user` (`UserID`) ON DELETE CASCADE ON UPDATE CASCADE;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
