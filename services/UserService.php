@@ -495,7 +495,7 @@ class UserService {
     /**
      * 1.3 Admin Update User Account Details, Role & Status (FR-1.3)
      */
-    public function adminUpdateUser(string $userId, array $data): array {
+    public function adminUpdateUser(string $userId, array $data, ?string $actingAdminId = null): array {
         $existing = $this->getUserById($userId);
         if (!$existing) {
             return [
@@ -514,6 +514,8 @@ class UserService {
         $role = trim((string)($data['UserRole'] ?? ''));
         if (!in_array($role, ['Student', 'Staff', 'Admin', 'Technician'], true)) {
             $errors['UserRole'] = 'Invalid user role selected.';
+        } elseif ($actingAdminId !== null && $userId === $actingAdminId && $role !== 'Admin') {
+            $errors['UserRole'] = 'You cannot demote your own administrator role.';
         }
 
         $requiredDomain = self::getRequiredEmailDomainForRole($role !== '' ? $role : 'Student');
@@ -545,6 +547,8 @@ class UserService {
         $status = trim((string)($data['AccountStatus'] ?? ''));
         if (!in_array($status, ['Active', 'Suspended', 'Inactive'], true)) {
             $errors['AccountStatus'] = 'Invalid account status selected.';
+        } elseif ($actingAdminId !== null && $userId === $actingAdminId && $status !== 'Active') {
+            $errors['AccountStatus'] = 'You cannot suspend or deactivate your own administrator account.';
         }
 
         $newPassword = (string)($data['NewPassword'] ?? '');

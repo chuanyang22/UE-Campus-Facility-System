@@ -74,7 +74,7 @@ class MaintenanceService {
 
         // If title was not explicitly entered, derive from category
         if ($issueTitle === '') {
-            $issueTitle = substr($issueDesc, 0, 80);
+            $issueTitle = mb_substr($issueDesc, 0, 80, 'UTF-8');
         }
 
         try {

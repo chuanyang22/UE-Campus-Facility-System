@@ -26,7 +26,7 @@ $isAdmin         = AuthService::isAdmin();
 $forUser = null;
 $requestedForUserId = trim((string)($_GET['for_user_id'] ?? ''));
 if ($isAdmin && $requestedForUserId !== '') {
-    $uStmt = getDB()->prepare('SELECT UserID, FullName FROM user WHERE UserID = ? LIMIT 1');
+    $uStmt = getDB()->prepare("SELECT UserID, FullName FROM user WHERE UserID = ? AND AccountStatus = 'Active' AND UserRole IN ('Student', 'Staff') LIMIT 1");
     $uStmt->execute([$requestedForUserId]);
     $forUser = $uStmt->fetch() ?: null;
 }

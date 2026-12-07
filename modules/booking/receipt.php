@@ -216,13 +216,21 @@ require_once __DIR__ . '/../../includes/header.php';
 
     <!-- Bottom Actions -->
     <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.75rem; border-top: 1px solid #e2e8f0; padding-top: 1.25rem; flex-wrap: wrap; gap: 0.75rem;">
-        <div style="display: flex; gap: 0.65rem;">
+        <div style="display: flex; gap: 0.65rem; flex-wrap: wrap;">
             <a href="index.php" class="btn btn-outline-blue" style="font-size: 0.85rem; padding: 0.45rem 0.95rem;">
                 ← Back to Dashboard
             </a>
             <?php if ($canBorrow): ?>
                 <a href="../equipment/borrow.php?booking_id=<?= urlencode($booking['BookingID']) ?>" class="btn btn-primary-blue" style="font-size: 0.85rem; padding: 0.45rem 0.95rem;">
                     📦 Borrow Equipment
+                </a>
+            <?php endif; ?>
+            <?php
+                $isCompletedWithin7Days = ($status === 'Completed') && ((time() - strtotime($booking['BookingDate'] . ' ' . $booking['EndTime'])) <= 7 * 86400);
+                if (in_array($status, ['Confirmed', 'Checked-In'], true) || $isCompletedWithin7Days):
+            ?>
+                <a href="../maintenance/report.php?facility_id=<?= urlencode($booking['FacilityID']) ?>" class="btn btn-cancel" style="font-size: 0.85rem; padding: 0.45rem 0.95rem;">
+                    &#128295; <?= htmlspecialchars(t('btn_report_short')) ?>
                 </a>
             <?php endif; ?>
         </div>

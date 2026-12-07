@@ -300,6 +300,7 @@ document.addEventListener('DOMContentLoaded', function() {
             categorySelect.disabled = true;
             categorySelect.style.cursor = 'not-allowed';
             categorySelect.innerHTML = '<option value="">-- Please Select Affected Venue First --</option>';
+            categorySelect.dispatchEvent(new Event('ue:refresh'));
             if (categoryHint) {
                 categoryHint.innerHTML = '<span style="font-weight: 600;">&#8505;</span> Select a venue above to view category.';
             }
@@ -319,6 +320,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
 
         categorySelect.innerHTML = html;
+        categorySelect.dispatchEvent(new Event('ue:refresh'));
 
         if (categoryHint) {
             categoryHint.innerHTML = '<span style="color: #0284c7; font-weight: 600;">&#10003;</span> Showing maintenance categories for <strong>' + label + '</strong>.';

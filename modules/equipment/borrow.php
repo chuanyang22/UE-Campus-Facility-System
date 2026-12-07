@@ -50,7 +50,7 @@ if ($preselectedBookingId !== '') {
     }
 }
 
-$catalog = $eqService->getCatalog($selectedVenueCategory);
+$catalog = $eqService->getCatalog(null);
 
 $formData = [
     'BookingID'   => $preselectedBookingId,
@@ -252,23 +252,7 @@ function onBookingChange() {
         }
 
         // Sync custom .ue-select-menu next to #ItemName
-        const wrap = itemSel.nextElementSibling;
-        if (wrap && wrap.classList.contains('ue-select-wrap')) {
-            const items = wrap.querySelectorAll('.ue-select-item');
-            Array.prototype.forEach.call(itemSel.options, function(o, idx) {
-                if (!items[idx]) return;
-                if (!o.value) {
-                    items[idx].style.display = '';
-                    return;
-                }
-                const ok = !o.hidden;
-                items[idx].style.display = ok ? '' : 'none';
-                items[idx].disabled = o.disabled;
-                items[idx].style.opacity = o.disabled ? '0.5' : '';
-                items[idx].style.cursor = o.disabled ? 'not-allowed' : '';
-            });
-            itemSel.dispatchEvent(new Event('change'));
-        }
+        itemSel.dispatchEvent(new Event('ue:refresh'));
     }
 }
 

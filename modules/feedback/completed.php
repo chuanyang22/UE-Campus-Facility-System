@@ -97,9 +97,11 @@ require_once __DIR__ . '/../../includes/header.php';
                             &#9997; <?= htmlspecialchars(t('btn_rate_review')) ?>
                         </a>
                     <?php endif; ?>
-                    <a href="../maintenance/report.php?facility_id=<?= urlencode($b['FacilityID']) ?>" class="btn btn-cancel" style="padding: 0.55rem 0.8rem; font-size: 0.82rem;">
-                        <?= htmlspecialchars(t('btn_report_short')) ?>
-                    </a>
+                    <?php if ((time() - strtotime($b['BookingDate'] . ' ' . $b['EndTime'])) <= 7 * 86400): ?>
+                        <a href="../maintenance/report.php?facility_id=<?= urlencode($b['FacilityID']) ?>" class="btn btn-cancel" style="padding: 0.55rem 0.8rem; font-size: 0.82rem;">
+                            <?= htmlspecialchars(t('btn_report_short')) ?>
+                        </a>
+                    <?php endif; ?>
                 </div>
             </div>
         <?php endforeach; ?>

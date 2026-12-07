@@ -25,7 +25,7 @@ if (AuthService::isTechnician()) {
 $forUser = null;
 $requestedForUserId = trim((string)($_REQUEST['for_user_id'] ?? ''));
 if ($isAdmin && $requestedForUserId !== '') {
-    $uStmt = getDB()->prepare('SELECT UserID, FullName FROM user WHERE UserID = ? LIMIT 1');
+    $uStmt = getDB()->prepare("SELECT UserID, FullName FROM user WHERE UserID = ? AND AccountStatus = 'Active' AND UserRole IN ('Student', 'Staff') LIMIT 1");
     $uStmt->execute([$requestedForUserId]);
     $forUser = $uStmt->fetch() ?: null;
 }
@@ -35,7 +35,10 @@ $bookingUserId = $forUser ? $forUser['UserID'] : $currentUser['UserID'];
 // Handle booking submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'quick_book') {
     if ($isAdmin && !$forUser) {
-        AuthService::setFlash('danger', 'Administrators manage facilities and do not make bookings.');
+        $msg = $requestedForUserId !== ''
+            ? 'Selected user is not eligible for assisted booking (must be an Active Student or Staff account).'
+            : 'Administrators manage facilities and do not make bookings.';
+        AuthService::setFlash('danger', $msg);
         header('Location: index.php#facility-directory');
         exit;
     }

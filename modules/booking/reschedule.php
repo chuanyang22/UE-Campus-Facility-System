@@ -45,7 +45,7 @@ if ($booking['BookingStatus'] !== 'Confirmed') {
 $todayDate = date('Y-m-d');
 $maxDate   = date('Y-m-d', strtotime('+2 days'));
 $selDate   = trim((string)($_POST['BookingDate'] ?? $booking['BookingDate']));
-if ($selDate < $todayDate || $selDate > $maxDate) {
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' && ($selDate < $todayDate || $selDate > $maxDate)) {
     $selDate = $todayDate;
 }
 

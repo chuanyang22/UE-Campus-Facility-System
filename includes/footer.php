@@ -333,8 +333,7 @@ function initUeCustomSelects() {
 
         function syncFromSelect() {
             var opt = sel.options[sel.selectedIndex];
-            var optText = opt ? (window.ueT ? window.ueT(opt.text) : opt.text) : '';
-            lbl.textContent = optText;
+            lbl.textContent = opt ? opt.text : '';
             menu.querySelectorAll('.ue-select-item').forEach(function (item) {
                 item.classList.toggle('is-active', item.dataset.val === sel.value);
             });
@@ -383,12 +382,6 @@ function initUeCustomSelects() {
         });
 
         sel.addEventListener('change', syncFromSelect);
-        if (typeof MutationObserver !== 'undefined') {
-            var selObs = new MutationObserver(function () {
-                buildOptions();
-            });
-            selObs.observe(sel, { childList: true });
-        }
         sel.style.display = 'none';
         sel.parentNode.insertBefore(wrap, sel.nextSibling);
         wrap.appendChild(btn);

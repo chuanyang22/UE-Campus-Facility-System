@@ -391,35 +391,51 @@ function renderBookingCard(array $b, bool $isAdmin, array $currentUser): void {
                 <?php endif; ?>
             </div>
 
-            <!-- Actions -->
-            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
-                <a href="receipt.php?id=<?= urlencode($b['BookingID']) ?>" class="btn btn-outline-blue" style="font-size: 0.85rem; padding: 0.45rem 0.9rem;">
+            <!-- Actions (2-column grid) -->
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; align-items: stretch;">
+                <a href="receipt.php?id=<?= urlencode($b['BookingID']) ?>" class="btn btn-outline-blue" style="font-size: 0.85rem; padding: 0.45rem 0.9rem; width: 100%; box-sizing: border-box; justify-content: center;">
                     View Pass / Receipt
                 </a>
                 
                 <?php if (!$isAdmin && in_array($status, ['Confirmed', 'Checked-In'], true)): ?>
-                    <a href="../equipment/borrow.php?booking_id=<?= urlencode($b['BookingID']) ?>" class="btn btn-outline-blue" style="font-size: 0.85rem; padding: 0.45rem 0.9rem; background: #faf5ff; color: #6b21a8; border-color: #d8b4fe;">
+                    <a href="../equipment/borrow.php?booking_id=<?= urlencode($b['BookingID']) ?>" class="btn btn-outline-blue" style="font-size: 0.85rem; padding: 0.45rem 0.9rem; background: #faf5ff; color: #6b21a8; border-color: #d8b4fe; width: 100%; box-sizing: border-box; justify-content: center;">
                         + Equipment
                     </a>
                 <?php endif; ?>
 
                 <?php if ($status === 'Completed' && !$isAdmin): ?>
-                    <a href="../feedback/submit.php?booking_id=<?= urlencode($b['BookingID']) ?>" class="btn btn-primary-blue" style="font-size: 0.85rem; padding: 0.45rem 0.9rem;">
-                        ★ Rate Session
-                    </a>
+                    <?php if (!empty($b['FeedbackID'])): ?>
+                        <a href="../feedback/edit.php?id=<?= urlencode($b['FeedbackID']) ?>" class="btn btn-outline-blue" style="font-size: 0.85rem; padding: 0.45rem 0.9rem; width: 100%; box-sizing: border-box; justify-content: center;">
+                            &#9998; Edit Review
+                        </a>
+                    <?php else: ?>
+                        <a href="../feedback/submit.php?booking_id=<?= urlencode($b['BookingID']) ?>" class="btn btn-primary-blue" style="font-size: 0.85rem; padding: 0.45rem 0.9rem; width: 100%; box-sizing: border-box; justify-content: center;">
+                            ★ Rate Session
+                        </a>
+                    <?php endif; ?>
                 <?php endif; ?>
 
                 <?php if ($canCancel): ?>
-                    <a href="reschedule.php?id=<?= urlencode($b['BookingID']) ?>" class="btn btn-outline-blue" style="font-size: 0.85rem; padding: 0.45rem 0.85rem;">
+                    <a href="reschedule.php?id=<?= urlencode($b['BookingID']) ?>" class="btn btn-outline-blue" style="font-size: 0.85rem; padding: 0.45rem 0.85rem; width: 100%; box-sizing: border-box; justify-content: center;">
                         Reschedule
                     </a>
                     <form method="POST" action="cancel.php" style="margin: 0;" onsubmit="return confirm('Are you sure you want to cancel booking <?= htmlspecialchars($b['BookingID'], ENT_QUOTES) ?>? This will release your time slot and all equipment holds.');">
                         <input type="hidden" name="id" value="<?= htmlspecialchars($b['BookingID']) ?>">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(AuthService::getCsrfToken()) ?>">
-                        <button type="submit" class="btn btn-danger-red" style="font-size: 0.85rem; padding: 0.45rem 0.85rem;">
+                        <button type="submit" class="btn btn-danger-red" style="font-size: 0.85rem; padding: 0.45rem 0.85rem; width: 100%; box-sizing: border-box; justify-content: center;">
                             Cancel
                         </button>
                     </form>
+                <?php endif; ?>
+
+                <?php
+                    $isCompletedWithin7Days = ($status === 'Completed') && ((time() - strtotime($b['BookingDate'] . ' ' . $b['EndTime'])) <= 7 * 86400);
+                    $canReportDefect = in_array($status, ['Confirmed', 'Checked-In'], true) || $isCompletedWithin7Days;
+                ?>
+                <?php if ($canReportDefect): ?>
+                    <a href="../maintenance/report.php?facility_id=<?= urlencode($b['FacilityID']) ?>" class="btn btn-cancel" style="font-size: 0.85rem; padding: 0.45rem 0.85rem; width: 100%; box-sizing: border-box; justify-content: center;">
+                        &#128295; <?= htmlspecialchars(t('btn_report_short')) ?>
+                    </a>
                 <?php endif; ?>
             </div>
         </div>

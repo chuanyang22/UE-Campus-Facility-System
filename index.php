@@ -325,14 +325,14 @@ require_once __DIR__ . '/includes/header.php';
                         <?php if ($status === 'Confirmed'): ?>
                             <button type="button" 
                                     class="btn btn-primary-blue" 
-                                    onclick="openQrModal(<?= js_str($b['BookingID']) ?>, <?= js_str($b['FacilityName']) ?>, <?= js_str($b['BookingDate']) ?>, <?= js_str(substr($b['StartTime'], 0, 5) . ' - ' . substr($b['EndTime'], 0, 5)) ?>)" 
+                                    onclick="openQrModal(<?= js_attr($b['BookingID']) ?>, <?= js_attr($b['FacilityName']) ?>, <?= js_attr($b['BookingDate']) ?>, <?= js_attr(substr($b['StartTime'], 0, 5) . ' - ' . substr($b['EndTime'], 0, 5)) ?>)" 
                                     style="flex: 1; padding: 0.55rem; font-size: 0.85rem; font-weight: 700; display: inline-flex; justify-content: center; align-items: center; gap: 0.4rem;">
                                 &#128241; <?= htmlspecialchars(t('btn_qr_checkin')) ?>
                             </button>
                         <?php elseif ($status === 'Checked-In'): ?>
                             <button type="button" 
                                     class="btn btn-cancel" 
-                                    onclick="openQrModal(<?= js_str($b['BookingID']) ?>, <?= js_str($b['FacilityName']) ?>, <?= js_str($b['BookingDate']) ?>, <?= js_str(substr($b['StartTime'], 0, 5) . ' - ' . substr($b['EndTime'], 0, 5)) ?>, true)" 
+                                    onclick="openQrModal(<?= js_attr($b['BookingID']) ?>, <?= js_attr($b['FacilityName']) ?>, <?= js_attr($b['BookingDate']) ?>, <?= js_attr(substr($b['StartTime'], 0, 5) . ' - ' . substr($b['EndTime'], 0, 5)) ?>, true)" 
                                     style="flex: 1; padding: 0.55rem; font-size: 0.85rem;">
                                 <?= htmlspecialchars(t('btn_view_qr')) ?>
                             </button>
@@ -711,7 +711,7 @@ require_once __DIR__ . '/includes/header.php';
                         <?= htmlspecialchars(t('btn_report')) ?>
                     </a>
                     <?php if ($isAdmin): ?>
-                        <form method="POST" action="index.php#facility-directory" onsubmit="return confirm(<?= js_str('Delete facility ' . $card['display_name'] . '?') ?>);" style="margin: 0;">
+                        <form method="POST" action="index.php#facility-directory" onsubmit="return confirm(<?= js_attr('Delete facility ' . $card['display_name'] . '?') ?>);" style="margin: 0;">
                             <input type="hidden" name="action" value="delete_facility">
                             <input type="hidden" name="facility_id" value="<?= htmlspecialchars($card['facility_id']) ?>">
                             <button type="submit" class="btn btn-danger-red" style="padding: 0.5rem 0.75rem; font-size: 0.82rem;">
