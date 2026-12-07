@@ -556,7 +556,7 @@ function applyEquipmentFilters() {
 
     var visibleCount = 0;
     document.querySelectorAll('.eq-loan-row').forEach(function (row) {
-        var matchSearch   = !keyword || (row.getAttribute('data-search') || '').includes(keyword);
+        var matchSearch   = !keyword || (row.getAttribute('data-search') || '').includes(keyword) || (row.textContent || '').toLowerCase().includes(keyword);
         var matchCategory = (category === 'ALL') || (row.getAttribute('data-category') === category);
         var matchStatus   = (status === 'ALL') || (row.getAttribute('data-status') === status);
 

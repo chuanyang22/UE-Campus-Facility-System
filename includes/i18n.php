@@ -581,6 +581,364 @@ class I18n {
         $lang = self::getLang();
         return self::$translations[$lang][$key] ?? self::$translations['en'][$key] ?? $key;
     }
+
+    private static ?array $phraseCache = null;
+    private static ?array $phraseLowerCache = null;
+    private static ?array $patternCache = null;
+    private static bool $bufferStarted = false;
+
+    private static function loadDictionaries(): void {
+        if (self::$phraseCache !== null) {
+            return;
+        }
+        self::$phraseCache = ['zh' => [], 'ms' => []];
+        self::$phraseLowerCache = ['zh' => [], 'ms' => []];
+        self::$patternCache = ['zh' => [], 'ms' => []];
+
+        // 1. Seed exact phrase mappings from built-in key table (en -> zh / ms)
+        foreach (['zh', 'ms'] as $lang) {
+            foreach (self::$translations['en'] as $k => $enVal) {
+                if (!empty(self::$translations[$lang][$k])) {
+                    $normEn = trim((string)preg_replace('/\s+/u', ' ', $enVal));
+                    self::$phraseCache[$lang][$normEn] = self::$translations[$lang][$k];
+                }
+            }
+        }
+
+        // 2. Load full-site phrases & regex patterns
+        $dictFile = __DIR__ . '/i18n_phrases.php';
+        if (is_file($dictFile)) {
+            $loaded = require $dictFile;
+            foreach (['zh', 'ms'] as $lang) {
+                if (!empty($loaded['phrases'][$lang]) && is_array($loaded['phrases'][$lang])) {
+                    foreach ($loaded['phrases'][$lang] as $en => $tr) {
+                        $normEn = trim((string)preg_replace('/\s+/u', ' ', (string)$en));
+                        self::$phraseCache[$lang][$normEn] = (string)$tr;
+                    }
+                }
+                if (!empty($loaded['patterns'][$lang]) && is_array($loaded['patterns'][$lang])) {
+                    self::$patternCache[$lang] = $loaded['patterns'][$lang];
+                }
+            }
+        }
+
+        // 3. Build lowercase lookup index
+        foreach (['zh', 'ms'] as $lang) {
+            foreach (self::$phraseCache[$lang] as $en => $tr) {
+                $low = mb_strtolower($en, 'UTF-8');
+                if (!isset(self::$phraseLowerCache[$lang][$low])) {
+                    self::$phraseLowerCache[$lang][$low] = $tr;
+                }
+            }
+        }
+    }
+
+    private static function lookupExactOrWrapped(string $norm, string $lang): ?string {
+        if (isset(self::$phraseCache[$lang][$norm])) {
+            return self::$phraseCache[$lang][$norm];
+        }
+        $low = mb_strtolower($norm, 'UTF-8');
+        if (isset(self::$phraseLowerCache[$lang][$low])) {
+            return self::$phraseLowerCache[$lang][$low];
+        }
+
+        // Strip outer non-word decorators (icons, arrows, asterisks, colons, brackets) and retry
+        if (preg_match('/^([←→↑↓•★☆✓✔✕×⚠⚡🗺📊📋📦📍📜📷🖨🚨💡ℹ🏢🏸📚⏱👥🌐+\-\s\(\[\{#️]*)([A-Za-z0-9].*?[A-Za-z0-9\.\?\!%\)])([\s\*:→↓\)\]\}…]*)$/u', $norm, $m)) {
+            $pre  = $m[1];
+            $core = trim($m[2]);
+            $suf  = $m[3];
+            if ($core !== '' && $core !== $norm) {
+                $hit = self::$phraseCache[$lang][$core]
+                    ?? self::$phraseLowerCache[$lang][mb_strtolower($core, 'UTF-8')]
+                    ?? null;
+                if ($hit !== null) {
+                    if ($lang === 'zh' && trim($suf) === ':') {
+                        $suf = str_replace(':', '：', $suf);
+                    }
+                    return $pre . $hit . $suf;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static function matchSingleSegment(string $norm, string $lang, int $depth = 0): ?string {
+        if ($norm === '' || !preg_match('/[A-Za-z]{2,}/', $norm)) {
+            return null;
+        }
+
+        $direct = self::lookupExactOrWrapped($norm, $lang);
+        if ($direct !== null) {
+            return $direct;
+        }
+
+        // Short English date literals: "07 Dec" or "05 Nov 2026"
+        if (preg_match('/^(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?:\s+(\d{4}))?$/', $norm, $dm)) {
+            $day = str_pad($dm[1], 2, '0', STR_PAD_LEFT);
+            $monMapZh = ['Jan' => '1', 'Feb' => '2', 'Mar' => '3', 'Apr' => '4', 'May' => '5', 'Jun' => '6', 'Jul' => '7', 'Aug' => '8', 'Sep' => '9', 'Oct' => '10', 'Nov' => '11', 'Dec' => '12'];
+            $monMapMs = ['Jan' => 'Jan', 'Feb' => 'Feb', 'Mar' => 'Mac', 'Apr' => 'Apr', 'May' => 'Mei', 'Jun' => 'Jun', 'Jul' => 'Jul', 'Aug' => 'Ogo', 'Sep' => 'Sep', 'Oct' => 'Okt', 'Nov' => 'Nov', 'Dec' => 'Dis'];
+            if ($lang === 'zh') {
+                $mNum = $monMapZh[$dm[2]] ?? $dm[2];
+                return !empty($dm[3]) ? "{$dm[3]}年{$mNum}月{$day}日" : "{$mNum}月{$day}日";
+            }
+            if ($lang === 'ms') {
+                $mMs = $monMapMs[$dm[2]] ?? $dm[2];
+                return !empty($dm[3]) ? "{$day} {$mMs} {$dm[3]}" : "{$day} {$mMs}";
+            }
+        }
+
+        if ($depth > 1) {
+            return null;
+        }
+
+        foreach (self::$patternCache[$lang] as $regex => $replacement) {
+            if (@preg_match($regex, $norm, $matches)) {
+                $out = $replacement;
+                for ($i = 1, $n = count($matches); $i < $n; $i++) {
+                    $cap = trim($matches[$i]);
+                    $capTr = ($cap !== '') ? (self::matchSingleSegment($cap, $lang, $depth + 1) ?? $matches[$i]) : $matches[$i];
+                    $out = str_replace('$' . $i, $capTr, $out);
+                }
+                return $out;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Translate an arbitrary plain-text UI string or dynamic phrase.
+     */
+    public static function translateText(string $raw, ?string $lang = null): string {
+        $lang = $lang ?? self::getLang();
+        if ($lang === 'en' || !in_array($lang, ['zh', 'ms'], true)) {
+            return $raw;
+        }
+        if ($raw === '' || !preg_match('/[A-Za-z]{2,}/', $raw)) {
+            return $raw;
+        }
+
+        self::loadDictionaries();
+
+        if (!preg_match('/^(\s*)(.*?)(\s*)$/su', $raw, $ws)) {
+            return $raw;
+        }
+        $lead = $ws[1];
+        $body = $ws[2];
+        $tail = $ws[3];
+
+        $norm = trim((string)preg_replace('/\s+/u', ' ', $body));
+        if ($norm === '') {
+            return $raw;
+        }
+
+        // 1. Whole string match (exact, wrapped, or pattern)
+        $hit = self::matchSingleSegment($norm, $lang);
+        if ($hit !== null) {
+            return $lead . $hit . $tail;
+        }
+
+        // 2. Compound separator split (' • ', ' | ', ' — ')
+        foreach ([' • ', ' | ', ' — '] as $sep) {
+            if (str_contains($norm, $sep)) {
+                $parts = explode($sep, $norm);
+                $changed = false;
+                foreach ($parts as $idx => $part) {
+                    $pNorm = trim($part);
+                    $pHit = self::matchSingleSegment($pNorm, $lang);
+                    if ($pHit !== null && $pHit !== $pNorm) {
+                        $parts[$idx] = $pHit;
+                        $changed = true;
+                    }
+                }
+                if ($changed) {
+                    return $lead . implode($sep, $parts) . $tail;
+                }
+            }
+        }
+
+        // 3. Multi-line text (e.g., Facility Rules textarea display or confirm blocks)
+        if (str_contains($body, "\n")) {
+            $lines = preg_split('/(\r?\n)/', $body, -1, PREG_SPLIT_DELIM_CAPTURE);
+            if (is_array($lines) && count($lines) > 1) {
+                $changed = false;
+                foreach ($lines as $i => $ln) {
+                    if ($i % 2 === 1) continue; // delimiter
+                    $lnNorm = trim((string)preg_replace('/\s+/u', ' ', $ln));
+                    if ($lnNorm === '') continue;
+                    $lnHit = self::matchSingleSegment($lnNorm, $lang);
+                    if ($lnHit !== null && $lnHit !== $lnNorm) {
+                        $lines[$i] = $lnHit;
+                        $changed = true;
+                    }
+                }
+                if ($changed) {
+                    return $lead . implode('', $lines) . $tail;
+                }
+            }
+        }
+
+        return $raw;
+    }
+
+    /**
+     * Translate visible text nodes and safe UI attributes inside rendered HTML
+     * without touching scripts, styles, inline code, textarea values, or form attributes.
+     */
+    public static function translateHtmlBuffer(string $html, ?string $lang = null): string {
+        $lang = $lang ?? self::getLang();
+        if ($lang === 'en' || !in_array($lang, ['zh', 'ms'], true) || $html === '') {
+            return $html;
+        }
+
+        self::loadDictionaries();
+
+        $holds = [];
+        $stash = static function (string $chunk) use (&$holds): string {
+            $key = "<\x00UEH" . count($holds) . "\x00>";
+            $holds[$key] = $chunk;
+            return $key;
+        };
+
+        // Preserve comments, <script>, <style>, and <code> blocks verbatim
+        $work = (string)preg_replace_callback(
+            '/<!--.*?-->|<(script|style|code)\b[^>]*>.*?<\/\1>/isu',
+            static fn(array $m): string => $stash($m[0]),
+            $html
+        );
+
+        // Preserve <textarea> inner value verbatim while still allowing <textarea> attributes (like placeholder) to translate
+        $work = (string)preg_replace_callback(
+            '/(<textarea\b[^>]*>)(.*?)(<\/textarea>)/isu',
+            static fn(array $m): string => $m[1] . $stash($m[2]) . $m[3],
+            $work
+        );
+
+        // Translate safe UI attributes on tags (respecting '>' inside quoted attributes) and text nodes between tags
+        $work = (string)preg_replace_callback(
+            '/(<(?:[^>"\']|"[^"]*"|\'[^\']*\')*>)|([^<]+)/su',
+            static function (array $m) use ($lang): string {
+                if ($m[1] !== '') {
+                    $tag = $m[1];
+                    if (!preg_match('/\b(?:placeholder|title|aria-label)\s*=/i', $tag)) {
+                        return $tag;
+                    }
+                    return (string)preg_replace_callback(
+                        '/\b(placeholder|title|aria-label)(\s*=\s*)(["\'])(.*?)\3/isu',
+                        static function (array $am) use ($lang): string {
+                            $val = $am[4];
+                            if ($val === '' || str_contains($val, "\x00UEH")) {
+                                return $am[0];
+                            }
+                            $decoded = html_entity_decode($val, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                            $tr = self::translateText($decoded, $lang);
+                            if ($tr === $decoded) {
+                                return $am[0];
+                            }
+                            return $am[1] . $am[2] . $am[3] . htmlspecialchars($tr, ENT_QUOTES, 'UTF-8') . $am[3];
+                        },
+                        $tag
+                    );
+                }
+
+                $txt = $m[2];
+                if ($txt === '' || str_contains($txt, "\x00UEH") || !preg_match('/[A-Za-z]{2,}/', $txt)) {
+                    return $txt;
+                }
+                $decoded = html_entity_decode($txt, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $tr = self::translateText($decoded, $lang);
+                if ($tr === $decoded) {
+                    return $txt;
+                }
+                return htmlspecialchars($tr, ENT_NOQUOTES, 'UTF-8');
+            },
+            $work
+        );
+
+        if (!empty($holds)) {
+            $work = strtr($work, $holds);
+        }
+
+        return $work;
+    }
+
+    /**
+     * Start output-buffered full-page HTML translation for non-English sessions.
+     */
+    public static function startOutputTranslation(): void {
+        if (self::$bufferStarted || PHP_SAPI === 'cli') {
+            return;
+        }
+        if (self::getLang() === 'en') {
+            return;
+        }
+        self::$bufferStarted = true;
+        ob_start([self::class, 'translateHtmlBuffer']);
+    }
+
+    /**
+     * Export client-side dictionary & localized calendar labels for dynamic JS modals/widgets.
+     */
+    public static function getClientConfig(): array {
+        $lang = self::getLang();
+        $calendars = [
+            'en' => [
+                'months' => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+                'monthsShort' => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+                'weekdays' => ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'],
+                'selectDate' => 'Select date',
+                'clear' => 'Clear',
+                'today' => 'Today',
+            ],
+            'zh' => [
+                'months' => ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'],
+                'monthsShort' => ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+                'weekdays' => ['日', '一', '二', '三', '四', '五', '六'],
+                'selectDate' => '选择日期',
+                'clear' => '清除',
+                'today' => '今天',
+            ],
+            'ms' => [
+                'months' => ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'],
+                'monthsShort' => ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'],
+                'weekdays' => ['Ah', 'Is', 'Se', 'Ra', 'Kh', 'Ju', 'Sa'],
+                'selectDate' => 'Pilih tarikh',
+                'clear' => 'Padam',
+                'today' => 'Hari Ini',
+            ],
+        ];
+
+        if ($lang === 'en') {
+            return [
+                'lang' => 'en',
+                'calendar' => $calendars['en'],
+                'phrases' => new stdClass(),
+                'patterns' => [],
+            ];
+        }
+
+        self::loadDictionaries();
+        $jsPatterns = [];
+        foreach (self::$patternCache[$lang] as $phpRegex => $rep) {
+            // Convert '/^...$/i' to ['source', 'flags', 'replacement']
+            $delim = $phpRegex[0];
+            $lastPos = strrpos($phpRegex, $delim);
+            if ($lastPos !== false && $lastPos > 0) {
+                $body = substr($phpRegex, 1, $lastPos - 1);
+                $flags = substr($phpRegex, $lastPos + 1);
+                $jsFlags = str_contains($flags, 'i') ? 'i' : '';
+                $jsPatterns[] = [$body, $jsFlags, $rep];
+            }
+        }
+
+        return [
+            'lang' => $lang,
+            'calendar' => $calendars[$lang] ?? $calendars['en'],
+            'phrases' => self::$phraseCache[$lang],
+            'patterns' => $jsPatterns,
+        ];
+    }
 }
 
 function t(string $key): string {

@@ -1189,8 +1189,10 @@ function filterFacilitiesLive() {
         if (q !== '') {
             const nameWords = name.split(/\s+/);
             const blockWords = block.split(/\s+/);
+            const cardText = (card.textContent || '').toLowerCase();
             searchMatch = name.startsWith(q)
                 || block.startsWith(q)
+                || cardText.includes(q)
                 || nameWords.some(function(w) { return w.startsWith(q); })
                 || blockWords.some(function(w) { return w.startsWith(q); });
         }

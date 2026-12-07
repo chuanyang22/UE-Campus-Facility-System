@@ -7,6 +7,9 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../includes/auth.php';
+require_once __DIR__ . '/../../includes/i18n.php';
+$currentLang = I18n::getLang();
+I18n::startOutputTranslation();
 AuthService::enforceCsrf('forgot_password.php');
 require_once __DIR__ . '/../../services/UserService.php';
 
@@ -33,7 +36,7 @@ $scriptName = $_SERVER['SCRIPT_NAME'] ?? '';
 $baseUrl    = (strpos($scriptName, '/UE-Campus-Facility-System') !== false) ? '/UE-Campus-Facility-System/' : '/';
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="<?= htmlspecialchars($currentLang) ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">

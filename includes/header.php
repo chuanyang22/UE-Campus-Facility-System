@@ -10,6 +10,7 @@ require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/i18n.php';
 
 $currentLang = I18n::getLang();
+I18n::startOutputTranslation();
 $currentUser = AuthService::getCurrentUser();
 $demoUsers   = AuthService::getDemoUsers();
 $flash       = AuthService::getFlash();
@@ -35,7 +36,7 @@ $isAdmin      = $isLoggedIn && ($currentUser['UserRole'] ?? '') === 'Admin';
 $isTechnician = $isLoggedIn && ($currentUser['UserRole'] ?? '') === 'Technician';
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="<?= htmlspecialchars($currentLang) ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
