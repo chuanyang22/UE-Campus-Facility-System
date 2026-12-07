@@ -286,7 +286,8 @@ function applyFacilityDirFilters() {
         var cAircond  = card.getAttribute('data-aircond') || '';
         var cStatus   = card.getAttribute('data-status') || '';
 
-        var ok = (!keyword || cSearch.includes(keyword))
+        var cText     = (card.textContent || '').toLowerCase();
+        var ok = (!keyword || cSearch.includes(keyword) || cText.includes(keyword))
             && (!category || cCategory === category)
             && (!minCap || cCap >= minCap)
             && (aircond === '' || cAircond === aircond)

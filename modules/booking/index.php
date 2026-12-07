@@ -440,7 +440,7 @@ function applyBookingFilters() {
         section.querySelectorAll('.booking-date-group').forEach(function(group) {
             let groupVisible = 0;
             group.querySelectorAll('.booking-card-item').forEach(function(card) {
-                const matchSearch   = !keyword || (card.getAttribute('data-search') || '').includes(keyword);
+                const matchSearch   = !keyword || (card.getAttribute('data-search') || '').includes(keyword) || (card.textContent || '').toLowerCase().includes(keyword);
                 const matchStatus   = (status === 'ALL') || (card.getAttribute('data-status') === status);
                 const matchCategory = (category === 'ALL') || (card.getAttribute('data-category') === category);
                 const matchDate     = !dateVal || (card.getAttribute('data-date') === dateVal);
