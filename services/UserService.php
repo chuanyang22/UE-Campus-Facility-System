@@ -36,7 +36,17 @@ class UserService {
                 ExpiresAt DATETIME NOT NULL,
                 CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            $this->db->exec("ALTER TABLE login_otps ADD COLUMN IF NOT EXISTS Attempts INT NOT NULL DEFAULT 0");
         } catch (Throwable $e) {}
+        // Foreign keys (match campus_facility_db.sql); errors ignored if already present
+        foreach ([
+            'ALTER TABLE password_resets ADD CONSTRAINT fk_pw_reset_user FOREIGN KEY (UserID) REFERENCES user (UserID) ON DELETE CASCADE ON UPDATE CASCADE',
+            'ALTER TABLE login_otps ADD CONSTRAINT fk_login_otp_user FOREIGN KEY (UserID) REFERENCES user (UserID) ON DELETE CASCADE ON UPDATE CASCADE',
+        ] as $fkSql) {
+            try {
+                $this->db->exec($fkSql);
+            } catch (Throwable $e) {}
+        }
     }
 
     /**
@@ -309,17 +319,18 @@ class UserService {
         $resetStmt->execute([$userId]);
         $resetAt = $resetStmt->fetchColumn() ?: null;
 
+        // Same 3-day independent strike expiry as BookingService::getUserPenaltyStatus()
+        $nsSql = "SELECT COUNT(*) FROM booking
+                  WHERE UserID = ? AND BookingStatus = 'No-Show'
+                    AND DATE_ADD(CONCAT(BookingDate, ' ', StartTime), INTERVAL 15 MINUTE) > DATE_SUB(NOW(), INTERVAL 3 DAY)";
+        $nsParams = [$userId];
         if ($resetAt) {
-            $nsStmt = $this->db->prepare(
-                "SELECT COUNT(*) FROM booking
-                 WHERE UserID = ? AND BookingStatus = 'No-Show'
-                   AND CONCAT(BookingDate, ' ', StartTime) > ?"
-            );
-            $nsStmt->execute([$userId, $resetAt]);
-            $activeNoShows = (int)$nsStmt->fetchColumn();
-        } else {
-            $activeNoShows = (int)($row['no_show_count'] ?? 0);
+            $nsSql .= " AND CONCAT(BookingDate, ' ', StartTime) > ?";
+            $nsParams[] = $resetAt;
         }
+        $nsStmt = $this->db->prepare($nsSql);
+        $nsStmt->execute($nsParams);
+        $activeNoShows = (int)$nsStmt->fetchColumn();
 
         return [
             'total_bookings'     => (int)($row['total_bookings'] ?? 0),
@@ -503,8 +514,6 @@ class UserService {
         $role = trim((string)($data['UserRole'] ?? ''));
         if (!in_array($role, ['Student', 'Staff', 'Admin', 'Technician'], true)) {
             $errors['UserRole'] = 'Invalid user role selected.';
-        } elseif (($roleIdErr = self::validateUserIdForRole($userId, $role)) !== null) {
-            $errors['UserRole'] = "Role '{$role}' does not match User ID '{$userId}'. {$roleIdErr}";
         }
 
         $requiredDomain = self::getRequiredEmailDomainForRole($role !== '' ? $role : 'Student');
@@ -649,6 +658,17 @@ class UserService {
                 'path'    => null,
             ];
         }
+
+        $imgInfo = @getimagesizefromstring($binary);
+        $mimeToExt = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp'];
+        if ($imgInfo === false || !isset($mimeToExt[$imgInfo['mime'] ?? ''])) {
+            return [
+                'success' => false,
+                'message' => 'Uploaded file is not a valid PNG, JPG, or WebP image.',
+                'path'    => null,
+            ];
+        }
+        $ext = $mimeToExt[$imgInfo['mime']];
 
         $uploadDir = __DIR__ . '/../assets/uploads/avatars';
         if (!is_dir($uploadDir)) {
@@ -816,12 +836,20 @@ class UserService {
 
         $otpHash = hash('sha256', $code);
         $stmt = $this->db->prepare(
-            'SELECT id FROM login_otps WHERE UserID = ? AND OtpHash = ? AND ExpiresAt >= NOW() LIMIT 1'
+            'SELECT id, OtpHash, Attempts FROM login_otps WHERE UserID = ? AND ExpiresAt >= NOW() ORDER BY id DESC LIMIT 1'
         );
-        $stmt->execute([$userId, $otpHash]);
-        $found = $stmt->fetchColumn();
+        $stmt->execute([$userId]);
+        $row = $stmt->fetch();
 
-        if (!$found) {
+        if (!$row) {
+            return ['success' => false, 'message' => 'Invalid or expired verification code. Please try again or resend a new code.'];
+        }
+        if ((int)$row['Attempts'] >= 5) {
+            $this->db->prepare('DELETE FROM login_otps WHERE UserID = ?')->execute([$userId]);
+            return ['success' => false, 'message' => 'Too many incorrect attempts. Please sign in again to receive a new code.'];
+        }
+        if (!hash_equals((string)$row['OtpHash'], $otpHash)) {
+            $this->db->prepare('UPDATE login_otps SET Attempts = Attempts + 1 WHERE id = ?')->execute([(int)$row['id']]);
             return ['success' => false, 'message' => 'Invalid or expired verification code. Please try again or resend a new code.'];
         }
 

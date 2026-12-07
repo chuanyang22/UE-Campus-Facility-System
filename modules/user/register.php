@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../includes/auth.php';
+AuthService::enforceCsrf('register.php');
 require_once __DIR__ . '/../../services/UserService.php';
 
 $pageTitle = 'Register Account — UE Campus Facility Booking System';
@@ -83,7 +84,7 @@ require_once __DIR__ . '/../../includes/header.php';
 <div class="ui-card" style="max-width: 680px; margin: 0 auto;">
     <!-- Mode Switcher Tabs -->
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 1.5rem; background: var(--body-bg); padding: 0.35rem; border-radius: 10px; border: 1px solid var(--border-color);">
-        <a href="login.php" class="btn btn-cancel" style="text-align: center; font-weight: 600; background: transparent;">
+        <a href="login.php<?= !empty($_SESSION['redirect_after_login']) ? '?from_guard=1' : '' ?>" class="btn btn-cancel" style="text-align: center; font-weight: 600; background: transparent;">
             Sign In
         </a>
         <a href="register.php" class="btn btn-primary-blue" style="text-align: center; font-weight: 700;">
@@ -342,7 +343,7 @@ require_once __DIR__ . '/../../includes/header.php';
 
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-top: 1.25rem; flex-wrap: wrap;">
             <span style="font-size: 0.86rem; color: var(--text-muted);">
-                Already have an account? <a href="login.php" style="color: var(--primary-blue); font-weight: 700;">Sign in &rarr;</a>
+                Already have an account? <a href="login.php<?= !empty($_SESSION['redirect_after_login']) ? '?from_guard=1' : '' ?>" style="color: var(--primary-blue); font-weight: 700;">Sign in &rarr;</a>
             </span>
             <button type="submit" class="btn btn-primary-blue" style="padding: 0.65rem 1.5rem; font-weight: 700;">
                 Create Account

@@ -174,7 +174,7 @@ require_once __DIR__ . '/../../includes/header.php';
             <!-- Official Admin Reply Box if present -->
             <?php if (!empty($rev['AdminRemarks'])): ?>
                 <div class="admin-reply-box">
-                    <strong>Official Facility Admin Reply (Admin A0012):</strong> <?= htmlspecialchars($rev['AdminRemarks']) ?>
+                    <strong>Official Facility Admin Reply (<?= !empty($rev['RepliedByUserID']) ? 'Admin ' . htmlspecialchars($rev['RepliedByUserID']) : 'Facility Admin' ?>):</strong> <?= htmlspecialchars($rev['AdminRemarks']) ?>
                 </div>
             <?php endif; ?>
         </div>

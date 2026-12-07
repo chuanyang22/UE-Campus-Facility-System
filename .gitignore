@@ -8,3 +8,5 @@ desktop.ini
 
 # Logs
 *.log
+
+includes/remember_secret.key

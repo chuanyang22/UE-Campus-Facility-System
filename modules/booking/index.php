@@ -141,7 +141,8 @@ require_once __DIR__ . '/../../includes/header.php';
                 </div>
             <?php endif; ?>
         </div>
-        <form method="POST" action="../../index.php" style="margin: 0;">
+        <form method="POST" action="../../index.php" style="margin: 0;<?= $isAdmin ? '' : ' display: none;' ?>">
+            <input type="hidden" name="user_id" value="<?= htmlspecialchars((string)($targetUserId ?? $currentUser['UserID'])) ?>">
             <input type="hidden" name="action" value="clear_penalty">
             <button type="submit" class="btn btn-outline-blue" style="padding: 0.4rem 0.8rem; font-size: 0.82rem; background: #fff;">
                 Reset Penalty (Demo)
@@ -341,7 +342,7 @@ function renderBookingCard(array $b, bool $isAdmin, array $currentUser): void {
 
     $isSports = ($b['FacilityCategory'] ?? '') === 'Sports';
     $catBadgeStyle = $isSports ? 'background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0;' : 'background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe;';
-    $canCancel = in_array($status, ['Confirmed'], true) && ($b['BookingDate'] >= date('Y-m-d'));
+    $canCancel = in_array($status, ['Confirmed'], true) && ($b['BookingDate'] >= date('Y-m-d')) && (strtotime($b['BookingDate'] . ' ' . $b['StartTime']) + 900 >= time());
     $eqCount = (int)($b['EquipmentCount'] ?? 0);
     $searchBlob = strtolower(trim(($b['BookingID'] ?? '') . ' ' . ($b['FacilityName'] ?? '') . ' ' . ($b['LocationBlock'] ?? '') . ' ' . ($b['Purpose'] ?? '')));
     ?>
@@ -402,7 +403,7 @@ function renderBookingCard(array $b, bool $isAdmin, array $currentUser): void {
                     </a>
                 <?php endif; ?>
 
-                <?php if ($status === 'Completed'): ?>
+                <?php if ($status === 'Completed' && !$isAdmin): ?>
                     <a href="../feedback/submit.php?booking_id=<?= urlencode($b['BookingID']) ?>" class="btn btn-primary-blue" style="font-size: 0.85rem; padding: 0.45rem 0.9rem;">
                         ★ Rate Session
                     </a>

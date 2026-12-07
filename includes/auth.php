@@ -12,10 +12,17 @@ if (session_status() === PHP_SESSION_NONE) {
 
 require_once __DIR__ . '/db.php';
 
+/**
+ * Safely encode a value as a JS string literal (safe inside <script> and HTML attributes).
+ */
+function js_str($value): string {
+    $json = json_encode((string)$value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
+    return $json === false ? '""' : $json;
+}
+
 class AuthService {
     private const REMEMBER_COOKIE = 'ue_remember_token';
     private const REMEMBER_ID_COOKIE = 'ue_remember_id';
-    private const REMEMBER_SECRET = 'UE_Campus_Facility_2026_Key';
 
     public static function ensureDemoUsers(): void {
         try {
@@ -42,19 +49,50 @@ class AuthService {
         $user = $stmt->fetch();
 
         if ($user && ($user['AccountStatus'] ?? '') === 'Active') {
+            if (session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
+                session_regenerate_id(true);
+            }
             $_SESSION['user'] = $user;
             return true;
         }
         return false;
     }
 
+    private static function isHttps(): bool {
+        return !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    }
+
+    private static function rememberSecret(): string {
+        static $secret = null;
+        if ($secret !== null) {
+            return $secret;
+        }
+        $file = __DIR__ . '/remember_secret.key';
+        $secret = is_file($file) ? trim((string)file_get_contents($file)) : '';
+        if ($secret === '') {
+            $secret = bin2hex(random_bytes(32));
+            @file_put_contents($file, $secret, LOCK_EX);
+        }
+        return $secret;
+    }
+
+    private static function rememberSignature(string $uid, int $exp, string $pwHash): string {
+        return hash_hmac('sha256', $uid . '|' . $exp . '|' . hash('sha256', $pwHash), self::rememberSecret());
+    }
+
     public static function setRememberCookie(string $userId, string $identifier = ''): void {
-        $sig = hash_hmac('sha256', $userId, self::REMEMBER_SECRET);
-        $val = base64_encode($userId . '|' . $sig);
+        $stmt = getDB()->prepare('SELECT PasswordHash FROM user WHERE UserID = ?');
+        $stmt->execute([$userId]);
+        $pwHash = (string)$stmt->fetchColumn();
+        if ($pwHash === '') {
+            return;
+        }
         $exp = time() + (30 * 24 * 60 * 60); // 30 days
+        $val = base64_encode($userId . '|' . $exp . '|' . self::rememberSignature($userId, $exp, $pwHash));
         setcookie(self::REMEMBER_COOKIE, $val, [
             'expires'  => $exp,
             'path'     => '/',
+            'secure'   => self::isHttps(),
             'httponly' => true,
             'samesite' => 'Lax',
         ]);
@@ -62,6 +100,7 @@ class AuthService {
             setcookie(self::REMEMBER_ID_COOKIE, $identifier, [
                 'expires'  => $exp,
                 'path'     => '/',
+                'secure'   => self::isHttps(),
                 'samesite' => 'Lax',
             ]);
         }
@@ -80,19 +119,58 @@ class AuthService {
             return;
         }
         $decoded = base64_decode((string)$_COOKIE[self::REMEMBER_COOKIE], true);
-        if (!$decoded || !str_contains($decoded, '|')) {
+        if (!$decoded || substr_count($decoded, '|') < 2) {
             return;
         }
-        [$uid, $sig] = explode('|', $decoded, 2);
-        $expected = hash_hmac('sha256', $uid, self::REMEMBER_SECRET);
-        if (hash_equals($expected, $sig)) {
+        [$uid, $expRaw, $sig] = explode('|', $decoded, 3);
+        $exp = (int)$expRaw;
+        if ($uid === '' || $exp <= time()) {
+            return;
+        }
+        try {
+            $stmt = getDB()->prepare('SELECT PasswordHash FROM user WHERE UserID = ?');
+            $stmt->execute([$uid]);
+            $pwHash = (string)$stmt->fetchColumn();
+        } catch (Throwable $e) {
+            return;
+        }
+        if ($pwHash === '') {
+            return;
+        }
+        if (hash_equals(self::rememberSignature($uid, $exp, $pwHash), $sig)) {
             self::setActiveUser($uid);
         }
     }
 
     public static function isLoggedIn(): bool {
         self::tryAutoLoginFromCookie();
-        return isset($_SESSION['user']) && !empty($_SESSION['user']['UserID']);
+        if (empty($_SESSION['user']['UserID'])) {
+            return false;
+        }
+
+        // Re-verify account status & role from the database (once per request per user)
+        static $verified = [];
+        $uid = (string)$_SESSION['user']['UserID'];
+        if (!array_key_exists($uid, $verified)) {
+            $verified[$uid] = false;
+            try {
+                $stmt = getDB()->prepare('SELECT UserRole, AccountStatus FROM user WHERE UserID = ?');
+                $stmt->execute([$uid]);
+                $row = $stmt->fetch();
+                if ($row && $row['AccountStatus'] === 'Active') {
+                    $_SESSION['user']['UserRole']      = $row['UserRole'];
+                    $_SESSION['user']['AccountStatus'] = $row['AccountStatus'];
+                    $verified[$uid] = true;
+                }
+            } catch (Throwable $e) {
+                error_log('Session verification failed: ' . $e->getMessage());
+            }
+        }
+        if (!$verified[$uid]) {
+            unset($_SESSION['user']);
+            return false;
+        }
+        return true;
     }
 
     public static function getCurrentUser(): array {
@@ -188,13 +266,31 @@ class AuthService {
         }
         return hash_equals($sessionToken, $token);
     }
+
+    /**
+     * Reject any POST request that lacks a valid CSRF token (redirects to $redirect).
+     */
+    public static function enforceCsrf(string $redirect = 'index.php'): void {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            return;
+        }
+        if (!self::verifyCsrfToken(isset($_POST['csrf_token']) ? (string)$_POST['csrf_token'] : null)) {
+            self::setFlash('danger', 'Invalid or expired security token. Please try again.');
+            header('Location: ' . $redirect);
+            exit;
+        }
+    }
 }
 
 // Handle logout GET request
 if (isset($_GET['logout'])) {
     AuthService::logout();
     AuthService::setFlash('info', 'You have signed out.');
-    $redirectUrl = strtok($_SERVER['REQUEST_URI'], '?');
-    header('Location: ' . $redirectUrl);
+    $path = (string)parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
+    $path = '/' . ltrim(str_replace('\\', '/', $path), '/');
+    if (!preg_match('#^/[A-Za-z0-9_\-./]*$#', $path)) {
+        $path = '/';
+    }
+    header('Location: ' . $path);
     exit;
 }

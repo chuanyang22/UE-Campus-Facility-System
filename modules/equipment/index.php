@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../includes/auth.php';
+AuthService::enforceCsrf('index.php?tab=catalog');
 require_once __DIR__ . '/../../services/EquipmentService.php';
 
 $pageTitle = 'Equipment — UE Campus Facility Booking System';
@@ -321,7 +322,7 @@ require_once __DIR__ . '/../../includes/header.php';
                                                 Inspect Return
                                             </a>
                                         <?php elseif (in_array($loan['BorrowStatus'], ['Returned', 'Damaged', 'Lost'], true)): ?>
-                                            <form method="POST" action="retire.php" style="margin: 0;" onsubmit="return confirm('Retire equipment record <?= htmlspecialchars($loan['EquipmentID'], ENT_QUOTES) ?> from the database?');">
+                                            <form method="POST" action="retire.php" style="margin: 0;" onsubmit="return confirm(<?= js_str('Retire equipment record ' . $loan['EquipmentID'] . ' from the database?') ?>);">
                                                 <input type="hidden" name="id" value="<?= htmlspecialchars($loan['EquipmentID']) ?>">
                                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(AuthService::getCsrfToken()) ?>">
                                                 <button type="submit" class="btn btn-danger-red" style="font-size: 0.78rem; padding: 0.35rem 0.7rem;">
@@ -330,7 +331,7 @@ require_once __DIR__ . '/../../includes/header.php';
                                             </form>
                                         <?php endif; ?>
                                     <?php elseif ($loan['BorrowStatus'] === 'Borrowed'): ?>
-                                        <form method="POST" action="cancel.php" style="margin: 0;" onsubmit="return confirm('Cancel borrowed item <?= htmlspecialchars($loan['ItemName'], ENT_QUOTES) ?> (<?= htmlspecialchars($loan['EquipmentID'], ENT_QUOTES) ?>)?');">
+                                        <form method="POST" action="cancel.php" style="margin: 0;" onsubmit="return confirm(<?= js_str('Cancel borrowed item ' . $loan['ItemName'] . ' (' . $loan['EquipmentID'] . ')?') ?>);">
                                             <input type="hidden" name="id" value="<?= htmlspecialchars($loan['EquipmentID']) ?>">
                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(AuthService::getCsrfToken()) ?>">
                                             <button type="submit" class="btn btn-danger-red" style="font-size: 0.78rem; padding: 0.35rem 0.65rem;">
@@ -412,12 +413,12 @@ require_once __DIR__ . '/../../includes/header.php';
                                                     "UnitLabel"   => $item["unit"],
                                                     "SuitableFor" => $item["suitable"],
                                                     "Description" => $item["desc"],
-                                                ], JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'
+                                                ], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG) ?>)'
                                                 class="btn btn-outline-blue"
                                                 style="font-size: 0.76rem; padding: 0.25rem 0.65rem;">
                                             Edit / Stock
                                         </button>
-                                        <form method="POST" style="margin: 0;" onsubmit="return confirm('Delete <?= htmlspecialchars($item['name'], ENT_QUOTES) ?> from the catalog?');">
+                                        <form method="POST" style="margin: 0;" onsubmit="return confirm(<?= js_str('Delete ' . $item['name'] . ' from the catalog?') ?>);">
                                             <input type="hidden" name="action" value="delete_catalog">
                                             <input type="hidden" name="CatalogID" value="<?= (int)$item['catalog_id'] ?>">
                                             <button type="submit" class="btn btn-danger-red" style="font-size: 0.76rem; padding: 0.25rem 0.65rem;">

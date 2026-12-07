@@ -8,12 +8,18 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../includes/auth.php';
+AuthService::enforceCsrf('floor_plan.php');
 require_once __DIR__ . '/../../services/FacilityService.php';
 
 $pageTitle = 'Interactive Campus Floor Plan — UE Campus Facility Booking System';
 $activeNav = 'floor_plan';
 
 $facilityService = new FacilityService();
+if (AuthService::isTechnician()) {
+    header('Location: ../maintenance/index.php');
+    exit;
+}
+
 $isLoggedIn      = AuthService::isLoggedIn();
 $isAdmin         = AuthService::isAdmin();
 
@@ -41,6 +47,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'move_
 }
 
 $todayDate  = date('Y-m-d');
+
+// Latest closing time across all facilities (default 21:00, capped at 22:00)
+$globalCloseMins = 21 * 60;
+foreach ($facilityService->getFacilities([]) as $__fac) {
+    if (preg_match('/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/', (string)($__fac['OperatingHours'] ?? ''), $__m)) {
+        $__c = (int)$__m[3] * 60 + (int)$__m[4];
+        if ($__c > $globalCloseMins && $__c <= 22 * 60) {
+            $globalCloseMins = $__c;
+        }
+    }
+}
 $maxDate    = date('Y-m-d', strtotime('+2 days'));
 $targetDate = trim((string)($_GET['date'] ?? $todayDate));
 if ($targetDate < $todayDate || $targetDate > $maxDate) {
@@ -50,8 +67,8 @@ if ($targetDate < $todayDate || $targetDate > $maxDate) {
 $nowMins      = ((int)date('H')) * 60 + (int)date('i');
 $nextSlotMins = (int)(ceil($nowMins / 30) * 30);
 $earliestMin  = ($targetDate === $todayDate) ? max(8 * 60, $nextSlotMins) : 8 * 60;
-if ($earliestMin > 20 * 60 + 30) {
-    $earliestMin = 20 * 60 + 30;
+if ($earliestMin > $globalCloseMins - 30) {
+    $earliestMin = $globalCloseMins - 30;
 }
 
 $toMins = static function (string $hhmm): int {
@@ -66,11 +83,11 @@ $toLabel = static function (int $mins): string {
 };
 
 $reqStartMins = isset($_GET['start_time']) ? $toMins(trim((string)$_GET['start_time'])) : -1;
-$startMins    = ($reqStartMins >= $earliestMin && $reqStartMins <= 20 * 60 + 30) ? $reqStartMins : $earliestMin;
+$startMins    = ($reqStartMins >= $earliestMin && $reqStartMins <= $globalCloseMins - 30) ? $reqStartMins : $earliestMin;
 
 $reqEndMins = isset($_GET['end_time']) ? $toMins(trim((string)$_GET['end_time'])) : -1;
-$minEndMins = min(21 * 60, $startMins + 30);
-$endMins    = ($reqEndMins >= $minEndMins && $reqEndMins <= 21 * 60) ? $reqEndMins : min(21 * 60, $startMins + 120);
+$minEndMins = min($globalCloseMins, $startMins + 30);
+$endMins    = ($reqEndMins >= $minEndMins && $reqEndMins <= $globalCloseMins) ? $reqEndMins : min($globalCloseMins, $startMins + 120);
 
 $startTime  = $toHHMM($startMins);
 $endTime    = $toHHMM($endMins);
@@ -681,6 +698,7 @@ function closeFloorPreview() {
 <?php endif; ?>
 
 var fpTodayStr = <?= json_encode($todayDate) ?>;
+var fpCloseMins = <?= (int)$globalCloseMins ?>;
 var fpStartMins = <?= (int)$startMins ?>;
 var fpEndMins   = <?= (int)$endMins ?>;
 
@@ -705,7 +723,7 @@ function getFpMinStartMins() {
         var now = new Date();
         var nowMins = now.getHours() * 60 + now.getMinutes();
         var nextSlot = Math.ceil(nowMins / 30) * 30;
-        return Math.min(20 * 60 + 30, Math.max(8 * 60, nextSlot));
+        return Math.min(fpCloseMins - 30, Math.max(8 * 60, nextSlot));
     }
     return 8 * 60;
 }
@@ -713,9 +731,9 @@ function getFpMinStartMins() {
 function renderFpTimePopups() {
     var minStart = getFpMinStartMins();
     if (fpStartMins < minStart) fpStartMins = minStart;
-    var minEnd = Math.min(21 * 60, fpStartMins + 30);
-    if (fpEndMins < minEnd) fpEndMins = Math.min(21 * 60, fpStartMins + 120);
-    if (fpEndMins > 21 * 60) fpEndMins = 21 * 60;
+    var minEnd = Math.min(fpCloseMins, fpStartMins + 30);
+    if (fpEndMins < minEnd) fpEndMins = Math.min(fpCloseMins, fpStartMins + 120);
+    if (fpEndMins > fpCloseMins) fpEndMins = fpCloseMins;
 
     document.getElementById('fpStart').value = fpMinsToHHMM(fpStartMins);
     document.getElementById('fpStartLabel').textContent = fpMinsToLabel(fpStartMins);
@@ -727,7 +745,7 @@ function renderFpTimePopups() {
     startPopup.innerHTML = '';
     endPopup.innerHTML   = '';
 
-    for (var m = minStart; m <= 20 * 60 + 30; m += 30) {
+    for (var m = minStart; m <= fpCloseMins - 30; m += 30) {
         (function (slotMins) {
             var btn = document.createElement('button');
             btn.type = 'button';
@@ -743,7 +761,7 @@ function renderFpTimePopups() {
         })(m);
     }
 
-    for (var em = minEnd; em <= 21 * 60; em += 30) {
+    for (var em = minEnd; em <= fpCloseMins; em += 30) {
         (function (slotMins) {
             var btn = document.createElement('button');
             btn.type = 'button';

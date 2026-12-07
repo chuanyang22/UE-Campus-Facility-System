@@ -264,6 +264,13 @@ class EquipmentService {
             $suitable = 'All';
         }
 
+        if (mb_strlen($unit) > 30) {
+            return ['success' => false, 'message' => 'Unit label cannot exceed 30 characters.'];
+        }
+        if (mb_strlen($desc) > 500) {
+            return ['success' => false, 'message' => 'Description cannot exceed 500 characters.'];
+        }
+
         $dup = $this->db->prepare("SELECT 1 FROM equipment_catalog WHERE LOWER(ItemName) = LOWER(?) LIMIT 1");
         $dup->execute([$name]);
         if ($dup->fetchColumn()) {
@@ -311,6 +318,13 @@ class EquipmentService {
         }
         if (!in_array($suitable, ['All', 'Sports', 'Academic'], true)) {
             $suitable = 'All';
+        }
+
+        if (mb_strlen($unit) > 30) {
+            return ['success' => false, 'message' => 'Unit label cannot exceed 30 characters.'];
+        }
+        if (mb_strlen($desc) > 500) {
+            return ['success' => false, 'message' => 'Description cannot exceed 500 characters.'];
         }
 
         $dup = $this->db->prepare("SELECT 1 FROM equipment_catalog WHERE LOWER(ItemName) = LOWER(?) AND CatalogID != ? LIMIT 1");
@@ -508,10 +522,11 @@ class EquipmentService {
                 'id'      => $equipmentId,
             ];
         } catch (PDOException $e) {
+            error_log('Equipment loan error: ' . $e->getMessage());
             return [
                 'success' => false,
-                'message' => 'Database error recording equipment loan: ' . $e->getMessage(),
-                'errors'  => ['general' => $e->getMessage()],
+                'message' => 'Could not record the equipment loan. Please try again.',
+                'errors'  => ['general' => 'Could not record the equipment loan. Please try again.'],
                 'id'      => null,
             ];
         }
@@ -655,7 +670,7 @@ class EquipmentService {
                 'message' => "Equipment {$equipmentId} ({$loan['ItemName']}) updated to status '{$status}'. Inspection condition recorded: '{$conditionNotes}'.",
             ];
         } catch (PDOException $e) {
-            return ['success' => false, 'message' => 'Database error updating equipment: ' . $e->getMessage()];
+            error_log('Equipment update error: ' . $e->getMessage()); return ['success' => false, 'message' => 'Could not update the equipment record. Please try again.'];
         }
     }
 
@@ -680,6 +695,11 @@ class EquipmentService {
         }
 
         try {
+            if (in_array($loan['BorrowStatus'], ['Damaged', 'Lost'], true)) {
+                // Permanently write off lost/damaged stock so available_stock stays accurate
+                $adj = $this->db->prepare("UPDATE equipment_catalog SET TotalStock = GREATEST(0, TotalStock - ?) WHERE ItemName = ?");
+                $adj->execute([(int)$loan['BorrowedQty'], $loan['ItemName']]);
+            }
             $stmt = $this->db->prepare("DELETE FROM equipment WHERE EquipmentID = ?");
             $stmt->execute([$equipmentId]);
 
@@ -688,7 +708,7 @@ class EquipmentService {
                 'message' => "Equipment record {$equipmentId} ({$loan['ItemName']}) has been successfully retired from the database.",
             ];
         } catch (PDOException $e) {
-            return ['success' => false, 'message' => 'Database error retiring equipment: ' . $e->getMessage()];
+            error_log('Equipment retire error: ' . $e->getMessage()); return ['success' => false, 'message' => 'Could not retire the equipment record. Please try again.'];
         }
     }
 

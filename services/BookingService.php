@@ -210,7 +210,7 @@ class BookingService {
                 'bookingId' => $bookingId,
             ];
         } catch (PDOException $e) {
-            return ['success' => false, 'message' => 'Database error during check-in: ' . $e->getMessage()];
+            error_log('Check-in error: ' . $e->getMessage()); return ['success' => false, 'message' => 'Could not complete check-in. Please try again.'];
         }
     }
 
@@ -245,6 +245,9 @@ class BookingService {
 
             foreach ($expiredBookings as $exp) {
                 $updateStmt->execute([$exp['BookingID']]);
+                // Release any equipment holds tied to the expired booking
+                $this->db->prepare("UPDATE equipment SET BorrowStatus = 'Returned', ConditionOnReturn = 'Auto-Released (No-Show)' WHERE BookingID = ? AND BorrowStatus = 'Borrowed'")
+                         ->execute([$exp['BookingID']]);
                 $releasedCount++;
                 $releasedIds[] = $exp['BookingID'];
                 $affectedUsers[$exp['UserID']] = true;
@@ -387,9 +390,9 @@ class BookingService {
         );
 
         for ($i = 1; $i <= $count; $i++) {
-            $demoId = sprintf('BK-OVD%02d', $i);
+            $demoId = 'BK-D' . strtoupper(substr(md5($userId), 0, 4)) . $i;
             $facId  = $facilities[($i - 1) % count($facilities)];
-            $this->db->prepare("DELETE FROM booking WHERE BookingID = ?")->execute([$demoId]);
+            $this->db->prepare("DELETE FROM booking WHERE BookingID = ? AND UserID = ?")->execute([$demoId, $userId]);
             $stmt->execute([$demoId, $userId, $facId, $today, $startTime, $endTime]);
             $createdIds[] = $demoId;
         }
@@ -550,7 +553,7 @@ class BookingService {
                 'message'    => "Booking confirmed for {$facility['FacilityName']}! You can now test QR Check-In below.",
             ];
         } catch (PDOException $e) {
-            return ['success' => false, 'message' => 'Database error creating booking: ' . $e->getMessage()];
+            error_log('Create booking error: ' . $e->getMessage()); return ['success' => false, 'message' => 'Could not create the booking. Please try again.'];
         }
     }
 
@@ -796,7 +799,7 @@ class BookingService {
                 'message'     => "New facility '{$facilityName}' ({$facilityId}) added successfully!",
             ];
         } catch (PDOException $e) {
-            return ['success' => false, 'message' => 'Database error adding facility: ' . $e->getMessage()];
+            error_log('Add facility error: ' . $e->getMessage()); return ['success' => false, 'message' => 'Could not add the facility. Please try again.'];
         }
     }
 
@@ -898,6 +901,43 @@ class BookingService {
             ];
         }
 
+        // Aligned with createQuickBooking() rules
+        $extra = [];
+        if ($bookingDate > date('Y-m-d', strtotime('+2 days'))) {
+            $extra['BookingDate'] = 'Bookings can only be made for today or up to 2 days in advance.';
+        }
+        $bounds = $this->getFacilityOperatingBounds($facility);
+        $sTs = strtotime("1970-01-01 {$startTime} UTC");
+        $eTs = strtotime("1970-01-01 {$endTime} UTC");
+        if ($sTs === false || $eTs === false || $sTs < $bounds['minTs'] || $eTs > $bounds['maxTs'] || $eTs <= $sTs) {
+            $extra['StartTime'] = "Booking time must be between {$bounds['openLabel']} and {$bounds['closeLabel']}, with end time after start time.";
+        } elseif (($sTs % 1800) !== 0 || ($eTs % 1800) !== 0) {
+            $extra['StartTime'] = 'Booking slots must be in 30-minute intervals (e.g., 08:00, 08:30).';
+        } elseif (($eTs - $sTs) > 10800) {
+            $extra['EndTime'] = 'Maximum booking duration is 3 hours per session.';
+        }
+        if (empty($extra)) {
+            $uc = $this->db->prepare(
+                "SELECT f.FacilityName, b.StartTime, b.EndTime FROM booking b
+                 JOIN facility f ON b.FacilityID = f.FacilityID
+                 WHERE b.UserID = ? AND b.BookingDate = ? AND b.BookingStatus IN ('Confirmed', 'Checked-In')
+                   AND b.StartTime < ? AND b.EndTime > ? LIMIT 1"
+            );
+            $uc->execute([$userId, $bookingDate, $endTime, $startTime]);
+            if ($userClash = $uc->fetch()) {
+                $extra['conflict'] = "Booking conflict: You already reserved {$userClash['FacilityName']} (" . substr($userClash['StartTime'], 0, 5) . ' - ' . substr($userClash['EndTime'], 0, 5) . '). You cannot book two venues at the same time.';
+            }
+        }
+        if (!empty($extra)) {
+            return [
+                'success'     => false,
+                'conflict'    => false,
+                'errors'      => $extra,
+                'message'     => 'Please correct the highlighted form errors.',
+                'suggestions' => null,
+            ];
+        }
+
         // Time slot conflict check
         $conflict = $this->detectTimeConflict($facilityId, $bookingDate, $startTime, $endTime);
         if ($conflict) {
@@ -970,11 +1010,12 @@ class BookingService {
                     'errors'     => [],
                 ];
             } catch (PDOException $e2) {
+                error_log('Create booking fallback error: ' . $e2->getMessage());
                 return [
                     'success'  => false,
                     'conflict' => false,
-                    'errors'   => ['general' => $e2->getMessage()],
-                    'message'  => 'Database error creating booking: ' . $e2->getMessage(),
+                    'errors'   => ['general' => 'Could not create the booking. Please try again.'],
+                    'message'  => 'Could not create the booking. Please try again.',
                 ];
             }
         }
@@ -1029,6 +1070,10 @@ class BookingService {
             return ['success' => false, 'message' => "Cannot cancel an expired no-show reservation."];
         }
 
+        if (!$isAdmin && strtotime($booking['BookingDate'] . ' ' . $booking['StartTime']) + 900 < time()) {
+            return ['success' => false, 'message' => 'Cannot cancel: the 15-minute check-in grace window for this booking has already expired.'];
+        }
+
         try {
             $this->db->beginTransaction();
 
@@ -1050,7 +1095,7 @@ class BookingService {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
             }
-            return ['success' => false, 'message' => 'Error cancelling booking: ' . $e->getMessage()];
+            error_log('Cancel booking error: ' . $e->getMessage()); return ['success' => false, 'message' => 'Could not cancel the booking. Please try again.'];
         }
     }
 
@@ -1074,6 +1119,9 @@ class BookingService {
         }
         if ($booking['BookingStatus'] !== 'Confirmed') {
             return ['success' => false, 'message' => "Cannot reschedule: Only Confirmed bookings can be rescheduled (current status: '{$booking['BookingStatus']}')."];
+        }
+        if (!$isAdmin && strtotime($booking['BookingDate'] . ' ' . $booking['StartTime']) + 900 < time()) {
+            return ['success' => false, 'message' => 'Cannot reschedule: the 15-minute check-in grace window for this booking has already expired.'];
         }
 
         $penalty = $this->getUserPenaltyStatus($booking['UserID']);

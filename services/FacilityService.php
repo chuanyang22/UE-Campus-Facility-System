@@ -347,7 +347,7 @@ class FacilityService {
             $closeHm = '21:00';
             if (preg_match('/(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})/', (string)($f['OperatingHours'] ?? ''), $m)) {
                 $openHm  = $m[1];
-                $closeHm = ($m[2] === '22:00') ? '21:00' : $m[2];
+                $closeHm = $m[2];
             }
 
             $outsideHours = ($sHm < $openHm || $eHmCheck > $closeHm || $eHmCheck <= $sHm);

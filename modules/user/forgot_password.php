@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../includes/auth.php';
+AuthService::enforceCsrf('forgot_password.php');
 require_once __DIR__ . '/../../services/UserService.php';
 require_once __DIR__ . '/../../services/MailService.php';
 
@@ -21,22 +22,20 @@ $email       = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = trim((string)($_POST['email'] ?? ''));
-    $res   = $userService->createPasswordResetToken($email);
 
-    if ($res['success']) {
-        $scheme   = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-        $host     = $_SERVER['HTTP_HOST'] ?? 'localhost';
-        $dir      = rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\');
-        $resetUrl = "{$scheme}://{$host}{$dir}/reset_password.php?token=" . urlencode($res['token']);
-
-        $mailRes = MailService::sendPasswordResetEmail($res['user']['CampusEmail'], $res['user']['FullName'], $resetUrl);
-        if ($mailRes['sent']) {
-            $successMsg = 'A password reset link has been sent to ' . htmlspecialchars($res['user']['CampusEmail']) . '. Please check your inbox (and spam folder).';
-        } else {
-            $errorMsg = 'Email could not be sent: ' . $mailRes['error'] . ' Please configure GMAIL_USER and GMAIL_APP_PASS in includes/mail_config.php.';
-        }
+    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $errorMsg = 'Please enter a valid email address.';
     } else {
-        $errorMsg = $res['message'];
+        $res = $userService->createPasswordResetToken($email);
+        if ($res['success']) {
+            $resetUrl = rtrim((string)APP_BASE_URL, '/') . '/modules/user/reset_password.php?token=' . urlencode($res['token']);
+            $mailRes  = MailService::sendPasswordResetEmail($res['user']['CampusEmail'], $res['user']['FullName'], $resetUrl);
+            if (!$mailRes['sent']) {
+                error_log('Password reset email failed: ' . $mailRes['error']);
+            }
+        }
+        // Generic response (prevents account enumeration)
+        $successMsg = 'If an account exists for that email address, a password reset link has been sent. Please check your inbox (and spam folder).';
     }
 }
 

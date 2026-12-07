@@ -6,6 +6,11 @@
 
 declare(strict_types=1);
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit('CLI only');
+}
+
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../services/MaintenanceService.php';
 require_once __DIR__ . '/../services/FeedbackService.php';
@@ -72,6 +77,7 @@ $criticalDefect = [
     'FacilityID'       => 'FAC-02',
     'ReportedByUserID' => 'S240112',
     'IssueTitle'       => 'Ceiling Water Leakage Hazard',
+    'DefectCategory'   => 'Electrical & Power Supply',
     'IssueDescription' => 'Severe ceiling water leak above electrical socket board near window.',
     'UrgencyLevel'     => 'Critical',
     'ScheduledDate'    => date('Y-m-d'),

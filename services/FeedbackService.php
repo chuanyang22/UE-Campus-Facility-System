@@ -13,6 +13,9 @@ class FeedbackService {
 
     public function __construct() {
         $this->db = getDB();
+        try {
+            $this->db->exec("ALTER TABLE feedback ADD COLUMN IF NOT EXISTS RepliedByUserID VARCHAR(10) DEFAULT NULL");
+        } catch (Throwable $e) {}
     }
 
     /**
@@ -97,8 +100,8 @@ class FeedbackService {
             error_log('Error saving feedback: ' . $e->getMessage());
             return [
                 'success' => false,
-                'message' => 'Database error while recording feedback: ' . $e->getMessage(),
-                'errors'  => ['general' => $e->getMessage()],
+                'message' => 'Could not record your feedback. Please try again.',
+                'errors'  => ['general' => 'Could not record your feedback. Please try again.'],
                 'id'      => null,
             ];
         }
@@ -195,11 +198,11 @@ class FeedbackService {
             }
 
             try {
-                $stmt = $this->db->prepare("UPDATE feedback SET AdminRemarks = ? WHERE FeedbackID = ?");
-                $stmt->execute([$adminRemarks !== '' ? $adminRemarks : null, $feedbackId]);
+                $stmt = $this->db->prepare("UPDATE feedback SET AdminRemarks = ?, RepliedByUserID = ? WHERE FeedbackID = ?");
+                $stmt->execute([$adminRemarks !== '' ? $adminRemarks : null, ($adminRemarks !== '' && $actingUserId !== null) ? $actingUserId : null, $feedbackId]);
                 return ['success' => true, 'message' => "Admin response saved for feedback {$feedbackId}."];
             } catch (PDOException $e) {
-                return ['success' => false, 'message' => 'Database error: ' . $e->getMessage()];
+                error_log('Feedback DB error: ' . $e->getMessage()); return ['success' => false, 'message' => 'A database error occurred. Please try again.'];
             }
         } else {
             // Student updating rating and UserComments (sync CleanlinessRating if unified single rating used)
@@ -218,6 +221,8 @@ class FeedbackService {
             $comments = trim((string)($data['UserComments'] ?? ''));
             if ($comments === '') {
                 $errors['UserComments'] = 'Review comment is required.';
+            } elseif (mb_strlen($comments) < 5) {
+                $errors['UserComments'] = 'Review comment must be at least 5 characters.';
             } elseif (mb_strlen($comments) > 300) {
                 $errors['UserComments'] = 'Comments cannot exceed 300 characters.';
             }
@@ -239,7 +244,7 @@ class FeedbackService {
                 $stmt->execute([$cleanliness, $condition, $overall, $comments, $feedbackId]);
                 return ['success' => true, 'message' => "Your review {$feedbackId} has been successfully updated with new score {$overall}/5."];
             } catch (PDOException $e) {
-                return ['success' => false, 'message' => 'Database error: ' . $e->getMessage()];
+                error_log('Feedback DB error: ' . $e->getMessage()); return ['success' => false, 'message' => 'A database error occurred. Please try again.'];
             }
         }
     }
@@ -258,7 +263,7 @@ class FeedbackService {
             $stmt->execute([$feedbackId]);
             return ['success' => true, 'message' => "Review {$feedbackId} has been successfully deleted by administrator."];
         } catch (PDOException $e) {
-            return ['success' => false, 'message' => 'Error deleting review: ' . $e->getMessage()];
+            error_log('Review delete error: ' . $e->getMessage()); return ['success' => false, 'message' => 'Could not delete the review. Please try again.'];
         }
     }
 
@@ -347,7 +352,7 @@ class FeedbackService {
 
             if (!$row) {
                 $errors['BookingID'] = "Booking ID '{$bookingId}' does not exist.";
-            } elseif ($actingUserId !== null && !$isAdmin && $row['UserID'] !== $actingUserId) {
+            } elseif ($actingUserId !== null && $row['UserID'] !== $actingUserId) {
                 $errors['BookingID'] = 'Unauthorized: You can only submit feedback for your own bookings.';
             } elseif ($row['BookingStatus'] !== 'Completed') {
                 $errors['BookingID'] = "Reviews can only be submitted for completed sessions. Current status is '{$row['BookingStatus']}'.";
@@ -386,7 +391,9 @@ class FeedbackService {
         $comments = trim((string)($data['UserComments'] ?? ''));
         if ($comments === '') {
             $errors['UserComments'] = 'Review comment is required.';
-        } elseif (mb_strlen($comments) > 300) {
+        } elseif (mb_strlen($comments) < 5) {
+                $errors['UserComments'] = 'Review comment must be at least 5 characters.';
+            } elseif (mb_strlen($comments) > 300) {
             $errors['UserComments'] = 'Comments cannot exceed 300 characters.';
         }
 

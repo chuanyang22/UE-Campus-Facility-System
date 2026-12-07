@@ -8,9 +8,11 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/includes/auth.php';
+AuthService::enforceCsrf('index.php');
 require_once __DIR__ . '/services/BookingService.php';
 require_once __DIR__ . '/services/MaintenanceService.php';
 require_once __DIR__ . '/services/FeedbackService.php';
+require_once __DIR__ . '/services/FacilityService.php';
 
 $pageTitle = 'Home — UE Campus Facility Booking System';
 $activeNav = 'facilities';
@@ -60,6 +62,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'seed_overdue_demo' || $action === 'seed_2_overdue' || $action === 'seed_3_overdue') {
         AuthService::requireLogin('index.php#no-show-engine');
         $count = $action === 'seed_3_overdue' ? 3 : ($action === 'seed_2_overdue' ? 2 : 1);
+        if ($isAdmin) {
+            AuthService::setFlash('danger', 'Administrators do not have personal demo bookings.');
+            header('Location: index.php#no-show-engine');
+            exit;
+        }
         $bookingService->seedOverdueDemoBookings($count, $currentUser['UserID']);
         AuthService::setFlash('info', "Seeded {$count} unclaimed overdue booking(s) (scheduled 25 mins ago). Click 'Run Auto-Release Engine Now' to test no-show cancellation.");
         header('Location: index.php#no-show-engine');
@@ -68,7 +75,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'clear_penalty') {
         AuthService::requireLogin('index.php');
-        $bookingService->clearUserPenalty($currentUser['UserID']);
+        if (!$isAdmin) {
+            AuthService::setFlash('danger', 'Only administrators can reset booking penalties.');
+            header('Location: index.php');
+            exit;
+        }
+        $penaltyTarget = trim((string)($_POST['user_id'] ?? ''));
+        if ($penaltyTarget === '') {
+            $penaltyTarget = $currentUser['UserID'];
+        }
+        $bookingService->clearUserPenalty($penaltyTarget);
+        AuthService::setFlash('info', 'Booking penalty cleared for ' . $penaltyTarget . '.');
+        header('Location: modules/booking/index.php?user_id=' . urlencode($penaltyTarget));
+        exit;
         AuthService::setFlash('info', 'Booking penalty cleared for testing.');
         header('Location: index.php');
         exit;
@@ -106,7 +125,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $facCat   = (string)($_POST['category'] ?? 'Academic');
         $facBlock = (string)($_POST['location_block'] ?? '');
         $facCap   = (int)($_POST['capacity'] ?? 1);
-        $res = $bookingService->createFacility($facName, $facCat, $facBlock, $facCap);
+        $res = (new FacilityService())->addFacility([
+            'FacilityName'       => trim($facName),
+            'Category'           => $facCat,
+            'LocationBlock'      => trim($facBlock),
+            'Capacity'           => $facCap,
+            'HasAircond'         => '1',
+            'OperatingHours'     => '08:00 - 21:00',
+            'AvailabilityStatus' => 'Available',
+        ]);
+        if (!$res['success'] && !empty($res['errors'])) {
+            $res['message'] = implode(' ', $res['errors']);
+        }
         AuthService::setFlash($res['success'] ? 'success' : 'danger', $res['message']);
         header('Location: index.php#facility-directory');
         exit;
@@ -114,7 +144,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'delete_facility' && $isAdmin) {
         $facId = trim((string)($_POST['facility_id'] ?? ''));
-        $res = $bookingService->deleteFacility($facId);
+        $res = (new FacilityService())->deleteFacility($facId);
         AuthService::setFlash($res['success'] ? 'success' : 'danger', $res['message']);
         header('Location: index.php#facility-directory');
         exit;
@@ -295,14 +325,14 @@ require_once __DIR__ . '/includes/header.php';
                         <?php if ($status === 'Confirmed'): ?>
                             <button type="button" 
                                     class="btn btn-primary-blue" 
-                                    onclick="openQrModal('<?= htmlspecialchars($b['BookingID']) ?>', '<?= htmlspecialchars($b['FacilityName'], ENT_QUOTES) ?>', '<?= htmlspecialchars($b['BookingDate']) ?>', '<?= htmlspecialchars(substr($b['StartTime'], 0, 5)) ?> - <?= htmlspecialchars(substr($b['EndTime'], 0, 5)) ?>')" 
+                                    onclick="openQrModal(<?= js_str($b['BookingID']) ?>, <?= js_str($b['FacilityName']) ?>, <?= js_str($b['BookingDate']) ?>, <?= js_str(substr($b['StartTime'], 0, 5) . ' - ' . substr($b['EndTime'], 0, 5)) ?>)" 
                                     style="flex: 1; padding: 0.55rem; font-size: 0.85rem; font-weight: 700; display: inline-flex; justify-content: center; align-items: center; gap: 0.4rem;">
                                 &#128241; <?= htmlspecialchars(t('btn_qr_checkin')) ?>
                             </button>
                         <?php elseif ($status === 'Checked-In'): ?>
                             <button type="button" 
                                     class="btn btn-cancel" 
-                                    onclick="openQrModal('<?= htmlspecialchars($b['BookingID']) ?>', '<?= htmlspecialchars($b['FacilityName'], ENT_QUOTES) ?>', '<?= htmlspecialchars($b['BookingDate']) ?>', '<?= htmlspecialchars(substr($b['StartTime'], 0, 5)) ?> - <?= htmlspecialchars(substr($b['EndTime'], 0, 5)) ?>', true)" 
+                                    onclick="openQrModal(<?= js_str($b['BookingID']) ?>, <?= js_str($b['FacilityName']) ?>, <?= js_str($b['BookingDate']) ?>, <?= js_str(substr($b['StartTime'], 0, 5) . ' - ' . substr($b['EndTime'], 0, 5)) ?>, true)" 
                                     style="flex: 1; padding: 0.55rem; font-size: 0.85rem;">
                                 <?= htmlspecialchars(t('btn_view_qr')) ?>
                             </button>
@@ -512,7 +542,7 @@ require_once __DIR__ . '/includes/header.php';
                     &bull; <span class="penalty-countdown" data-ban-until="<?= htmlspecialchars(date('c', strtotime($penaltyStatus['ban_until']))) ?>" style="font-weight: 800; color: #b91c1c;"></span>
                 </div>
             </div>
-            <form method="POST" action="index.php#facility-directory" style="margin: 0;">
+            <form method="POST" action="index.php#facility-directory" style="margin: 0;<?= $isAdmin ? '' : ' display: none;' ?>">
                 <input type="hidden" name="action" value="clear_penalty">
                 <button type="submit" class="btn btn-cancel" style="font-size: 0.8rem; padding: 0.45rem 0.85rem;">
                     <?= htmlspecialchars(t('btn_clear_penalty')) ?>
@@ -681,7 +711,7 @@ require_once __DIR__ . '/includes/header.php';
                         <?= htmlspecialchars(t('btn_report')) ?>
                     </a>
                     <?php if ($isAdmin): ?>
-                        <form method="POST" action="index.php#facility-directory" onsubmit="return confirm('Delete facility <?= htmlspecialchars($card['display_name'], ENT_QUOTES) ?>?');" style="margin: 0;">
+                        <form method="POST" action="index.php#facility-directory" onsubmit="return confirm(<?= js_str('Delete facility ' . $card['display_name'] . '?') ?>);" style="margin: 0;">
                             <input type="hidden" name="action" value="delete_facility">
                             <input type="hidden" name="facility_id" value="<?= htmlspecialchars($card['facility_id']) ?>">
                             <button type="submit" class="btn btn-danger-red" style="padding: 0.5rem 0.75rem; font-size: 0.82rem;">
@@ -1189,7 +1219,7 @@ if (searchEl) {
         $targetFacId = trim((string)$_GET['book_facility']);
         foreach ($facilities as $facItem) {
             if ($facItem['FacilityID'] === $targetFacId && $facItem['AvailabilityStatus'] === 'Available') {
-                echo "document.addEventListener('DOMContentLoaded', function() { openQuickBookModal('" . htmlspecialchars($facItem['FacilityID'], ENT_QUOTES) . "', '" . htmlspecialchars($facItem['FacilityName'], ENT_QUOTES) . "'); });\n";
+                echo "document.addEventListener('DOMContentLoaded', function() { openQuickBookModal(" . js_str($facItem['FacilityID']) . ", " . js_str($facItem['FacilityName']) . "); });\n";
                 break;
             }
         }

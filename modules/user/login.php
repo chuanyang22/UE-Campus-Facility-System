@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../includes/auth.php';
+AuthService::enforceCsrf('login.php');
 require_once __DIR__ . '/../../services/UserService.php';
 require_once __DIR__ . '/../../services/MailService.php';
 
@@ -78,7 +79,7 @@ require_once __DIR__ . '/../../includes/header.php';
             <a href="login.php" class="btn btn-primary-blue" style="text-align: center; font-weight: 700;">
                 Sign In
             </a>
-            <a href="register.php" class="btn btn-cancel" style="text-align: center; font-weight: 600; background: transparent;">
+            <a href="register.php<?= !empty($_SESSION['redirect_after_login']) ? '?from_guard=1' : '' ?>" class="btn btn-cancel" style="text-align: center; font-weight: 600; background: transparent;">
                 Register
             </a>
         </div>

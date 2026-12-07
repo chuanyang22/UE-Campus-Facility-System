@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../includes/auth.php';
+AuthService::enforceCsrf('index.php');
 require_once __DIR__ . '/../../services/FacilityService.php';
 
 if (!AuthService::isAdmin()) {
@@ -299,7 +300,7 @@ require_once __DIR__ . '/../../includes/header.php';
                     Permanently removes this facility from the catalog so inactive venues do not clutter the directory. Deletion is blocked if active bookings or historical records exist.
                 </p>
 
-                <form method="POST" onsubmit="return confirm('Permanently delete <?= htmlspecialchars($facility['FacilityName'], ENT_QUOTES) ?> (<?= htmlspecialchars($facility['FacilityID'], ENT_QUOTES) ?>)? This cannot be undone.');">
+                <form method="POST" onsubmit="return confirm(<?= js_str('Permanently delete ' . $facility['FacilityName'] . ' (' . $facility['FacilityID'] . ')? This cannot be undone.') ?>);">
                     <input type="hidden" name="action" value="delete">
                     <button type="submit" class="btn btn-danger-red">
                         Delete <?= htmlspecialchars($facility['FacilityID']) ?>

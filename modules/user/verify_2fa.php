@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../includes/auth.php';
+AuthService::enforceCsrf('verify_2fa.php');
 require_once __DIR__ . '/../../services/UserService.php';
 require_once __DIR__ . '/../../services/MailService.php';
 
@@ -48,6 +49,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $res  = $userService->verifyLoginOtp($user['UserID'], $code);
 
         if ($res['success']) {
+            if (!headers_sent()) {
+                session_regenerate_id(true);
+            }
             $_SESSION['user'] = $user;
             if (!empty($pending['remember_me'])) {
                 AuthService::setRememberCookie($user['UserID'], (string)($pending['identifier'] ?? ''));

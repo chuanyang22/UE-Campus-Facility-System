@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../includes/auth.php';
+AuthService::enforceCsrf('index.php');
 require_once __DIR__ . '/../../services/BookingService.php';
 
 AuthService::requireLogin($_SERVER['REQUEST_URI'] ?? '');

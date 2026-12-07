@@ -22,6 +22,12 @@ if (AuthService::isTechnician()) {
     exit;
 }
 
+if ($isAdmin) {
+    AuthService::setFlash('info', 'Administrators moderate reviews; they do not submit session feedback.');
+    header('Location: index.php');
+    exit;
+}
+
 $completedBookings = $service->getCompletedBookingsWithFeedbackStatus(
     $isAdmin ? null : $currentUser['UserID']
 );

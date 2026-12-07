@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../includes/auth.php';
+AuthService::enforceCsrf('report.php');
 require_once __DIR__ . '/../../services/MaintenanceService.php';
 
 AuthService::requireLogin($_SERVER['REQUEST_URI'] ?? '');
@@ -98,7 +99,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors['DefectCategory'] = 'Defect category must be selected.';
     }
 
-    $result = $service->reportDefect($formData);
+    $errors = array_merge($errors, $service->validateDefectInput($formData));
+    $result = ['success' => false, 'errors' => []];
+    if (empty($errors)) {
+        $result = $service->reportDefect($formData);
+    }
 
     if ($result['success'] && empty($errors)) {
         AuthService::setFlash('success', $result['message']);

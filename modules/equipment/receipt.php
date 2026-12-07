@@ -11,6 +11,11 @@ require_once __DIR__ . '/../../services/EquipmentService.php';
 
 AuthService::requireLogin($_SERVER['REQUEST_URI'] ?? '');
 
+if (AuthService::isTechnician()) {
+    header('Location: ../maintenance/index.php');
+    exit;
+}
+
 $eqService   = new EquipmentService();
 $currentUser = AuthService::getCurrentUser();
 $isAdmin     = AuthService::isAdmin();

@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../includes/auth.php';
+AuthService::enforceCsrf('edit_profile.php');
 require_once __DIR__ . '/../../services/UserService.php';
 
 $pageTitle = 'Edit Profile — UE Campus Facility Booking System';

@@ -126,6 +126,7 @@ CREATE TABLE `feedback` (
   `OverallScore` decimal(2,1) NOT NULL,
   `UserComments` text DEFAULT NULL,
   `AdminRemarks` varchar(300) DEFAULT NULL,
+  `RepliedByUserID` varchar(10) DEFAULT NULL,
   `SubmissionDate` datetime DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
@@ -222,6 +223,21 @@ CREATE TABLE `equipment_catalog` (
 
 -- --------------------------------------------------------
 
+INSERT INTO `equipment_catalog` (`ItemName`, `Category`, `TotalStock`, `UnitLabel`, `SuitableFor`, `Description`) VALUES
+('Badminton Racket', 'Sports Gear', 24, 'rackets', 'Sports', 'Tournament-grade graphite badminton racket with protective cover.'),
+('Badminton Shuttlecock Tube (6 pcs)', 'Sports Gear', 20, 'tubes', 'Sports', 'Nylon durable training shuttlecocks suitable for indoor sports halls.'),
+('Futsal Training Ball (Size 4)', 'Sports Gear', 8, 'balls', 'Sports', 'Low-bounce synthetic leather futsal ball for outdoor/indoor court games.'),
+('Volleyball Official (Size 5)', 'Sports Gear', 6, 'balls', 'Sports', 'Soft-touch cushioned volleyball suitable for multi-purpose hall play.'),
+('Type-C to HDMI Converter', 'AV Accessories', 15, 'units', 'Academic', 'Plug-and-play USB-C to 4K HDMI adapter for Mac, Windows, and iPad presentation.'),
+('Wireless Presentation Clicker', 'AV Accessories', 10, 'units', 'Academic', '2.4GHz wireless slide presenter with red laser pointer and USB receiver dongle.'),
+('HDMI 2.0 Ultra-HD Cable (3m)', 'AV Accessories', 14, 'cables', 'Academic', 'High-speed braided HDMI cable for connecting laptops to wall projector plates.'),
+('Wireless Lapel Microphone Set', 'AV Accessories', 4, 'sets', 'Academic', 'Rechargeable wireless lavalier mic with receiver for lecture rooms and presentations.'),
+('Whiteboard Marker Set (4 colors)', 'Stationery', 25, 'sets', 'Academic', 'Low-odor dry erase markers in Black, Blue, Red and Green with bullet tips.'),
+('Magnetic Whiteboard Duster', 'Stationery', 18, 'pieces', 'Academic', 'Ergonomic felt magnetic whiteboard eraser with marker holder slot.'),
+('Flipchart Paper Pad & Stand', 'Stationery', 6, 'sets', 'Academic', '50-sheet plain easel paper pad on portable tripod stand for group brainstorming.');
+
+-- --------------------------------------------------------
+
 --
 -- Table structure for table `password_resets`
 --
@@ -249,6 +265,7 @@ CREATE TABLE `login_otps` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `UserID` varchar(10) NOT NULL,
   `OtpHash` varchar(64) NOT NULL,
+  `Attempts` int(11) NOT NULL DEFAULT 0,
   `ExpiresAt` datetime NOT NULL,
   `CreatedAt` datetime DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),

@@ -503,6 +503,20 @@ function initUeCustomDates() {
     });
 }
 </script>
+<script>
+(function () {
+    var csrfToken = <?= json_encode(AuthService::getCsrfToken()) ?>;
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('form').forEach(function (f) {
+            if ((f.getAttribute('method') || '').toLowerCase() !== 'post') return;
+            if (f.querySelector('input[name="csrf_token"]')) return;
+            var i = document.createElement('input');
+            i.type = 'hidden'; i.name = 'csrf_token'; i.value = csrfToken;
+            f.appendChild(i);
+        });
+    });
+})();
+</script>
 <script src="<?= $baseUrl ?>assets/js/app.js"></script>
 </body>
 </html>

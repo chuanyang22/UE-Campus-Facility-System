@@ -10,6 +10,8 @@ require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/services/BookingService.php';
 require_once __DIR__ . '/services/FacilityService.php';
 
+AuthService::requireLogin('facility_details.php' . (($_SERVER['QUERY_STRING'] ?? '') !== '' ? '?' . $_SERVER['QUERY_STRING'] : ''));
+AuthService::enforceCsrf('facility_details.php');
 $bookingService = new BookingService();
 $currentUser    = AuthService::getCurrentUser();
 $isAdmin        = AuthService::isAdmin();
@@ -164,6 +166,20 @@ require_once __DIR__ . '/includes/header.php';
 
 $isSelectedAvailable = ($selectedFacility['AvailabilityStatus'] === 'Available');
 $isSports = ($selectedFacility['Category'] === 'Sports');
+
+// Dynamic operating hours for the selected facility (defaults to 08:00 - 21:00)
+$openMins  = 8 * 60;
+$closeMins = 21 * 60;
+if (preg_match('/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/', (string)($selectedFacility['OperatingHours'] ?? ''), $opm)) {
+    $oM = (int)$opm[1] * 60 + (int)$opm[2];
+    $cM = (int)$opm[3] * 60 + (int)$opm[4];
+    if ($cM > $oM) {
+        $openMins  = $oM;
+        $closeMins = $cM;
+    }
+}
+$openStr  = sprintf('%02d:%02d:00', intdiv($openMins, 60), $openMins % 60);
+$closeStr = sprintf('%02d:%02d:00', intdiv($closeMins, 60), $closeMins % 60);
 ?>
 
 <!-- Header -->
@@ -267,7 +283,7 @@ $isSports = ($selectedFacility['Category'] === 'Sports');
         <div style="margin-bottom: 1.5rem;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem; flex-wrap: wrap; gap: 0.5rem;">
                 <label style="font-size: 0.88rem; font-weight: 700; color: var(--text-heading); margin: 0;">
-                    <?= count($groupUnits) > 1 ? '3.' : '2.' ?> Select Time Range (8:00 AM – 9:00 PM) *
+                    <?= count($groupUnits) > 1 ? '3.' : '2.' ?> Select Time Range (<?= htmlspecialchars(FacilityService::formatOperatingHours((string)($selectedFacility['OperatingHours'] ?? '08:00 - 21:00'))) ?>) *
                 </label>
             </div>
             <div style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.75rem;">
@@ -285,7 +301,7 @@ $isSports = ($selectedFacility['Category'] === 'Sports');
                     <?php
                         $nowTs = time();
                         $visibleSlotCount = 0;
-                        for ($m = 8 * 60; $m <= 21 * 60; $m += 30):
+                        for ($m = $openMins; $m <= $closeMins; $m += 30):
                             $slotTimeStr = sprintf('%02d:%02d:00', intdiv($m, 60), $m % 60);
                             $slotNextStr = sprintf('%02d:%02d:00', intdiv($m + 30, 60), ($m + 30) % 60);
                             $slotVal     = sprintf('%02d:%02d', intdiv($m, 60), $m % 60);
@@ -303,7 +319,7 @@ $isSports = ($selectedFacility['Category'] === 'Sports');
 
                             $allConflicts = array_merge($bookedSlots, $userBookedSlots);
                             if (!$isBooked) {
-                                if ($m < 21 * 60) {
+                                if ($m < $closeMins) {
                                     foreach ($allConflicts as $bs) {
                                         if ($bs['StartTime'] < $slotNextStr && $bs['EndTime'] > $slotTimeStr) {
                                             $isBooked = true;
@@ -315,7 +331,7 @@ $isSports = ($selectedFacility['Category'] === 'Sports');
                                     }
                                 } else {
                                     foreach ($allConflicts as $bs) {
-                                        if ($bs['StartTime'] < '21:00:00' && $bs['EndTime'] > '20:30:00') {
+                                        if ($bs['StartTime'] < $slotTimeStr && $bs['EndTime'] > sprintf('%02d:%02d:00', intdiv($m - 30, 60), ($m - 30) % 60)) {
                                             $isBooked = true;
                                             if (!empty($bs['FacilityName'])) {
                                                 $bookedTitle = "You already booked {$bs['FacilityName']} during this time";
@@ -408,7 +424,7 @@ $isSports = ($selectedFacility['Category'] === 'Sports');
                     if ($nsStart === '' || $nsEnd === '') continue;
                     $nsStartFull = strlen($nsStart) === 5 ? $nsStart . ':00' : $nsStart;
                     $nsEndFull   = strlen($nsEnd) === 5 ? $nsEnd . ':00' : $nsEnd;
-                    if ($nsStartFull < '08:00:00' || $nsEndFull > '21:00:00') continue;
+                    if ($nsStartFull < $openStr || $nsEndFull > $closeStr) continue;
 
                     // Skip if overlaps with any of this user's existing bookings
                     $userConflict = false;
@@ -556,8 +572,8 @@ function handleSlotClick(mins) {
 
     if (firstClickMins === null || secondClickMins !== null) {
         // Start a fresh selection (cannot start at 9:00 PM)
-        if (mins >= 21 * 60) {
-            showRangeError('9:00 PM is the closing time and can only be selected as an End Time.');
+        if (mins >= <?= (int)$closeMins ?>) {
+            showRangeError('The closing time can only be selected as an End Time.');
             return;
         }
         firstClickMins = mins;

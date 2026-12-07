@@ -11,6 +11,11 @@ require_once __DIR__ . '/../../services/EquipmentService.php';
 
 AuthService::requireLogin('modules/equipment/index.php');
 
+if (AuthService::isTechnician()) {
+    header('Location: ../maintenance/index.php');
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     AuthService::setFlash('danger', 'Invalid request method. Equipment borrow cancellation must use POST.');
     header('Location: index.php');

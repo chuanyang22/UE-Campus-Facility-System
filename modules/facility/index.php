@@ -14,6 +14,11 @@ $pageTitle = 'Facility Catalog & Directory — UE Campus Facility Booking System
 $activeNav = 'facility_dir';
 
 $facilityService = new FacilityService();
+if (AuthService::isTechnician()) {
+    header('Location: ../maintenance/index.php');
+    exit;
+}
+
 $isLoggedIn      = AuthService::isLoggedIn();
 $isAdmin         = AuthService::isAdmin();
 

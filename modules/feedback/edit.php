@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../includes/auth.php';
+AuthService::enforceCsrf('edit.php');
 require_once __DIR__ . '/../../services/FeedbackService.php';
 
 $pageTitle = 'Admin Feedback Moderation & Official Reply Panel';
@@ -77,20 +78,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
         $db = getDB();
-        $check = $db->query("SELECT FeedbackID FROM feedback WHERE FeedbackID = 'FB-505'")->fetchColumn();
-        if (!$check) {
-            $demoBookingId = 'BK-SPAM01';
-            $bExists = $db->prepare("SELECT BookingID FROM booking WHERE BookingID = ?");
-            $bExists->execute([$demoBookingId]);
-            if (!$bExists->fetchColumn()) {
-                $db->prepare("INSERT INTO booking (BookingID, UserID, FacilityID, BookingDate, StartTime, EndTime, Purpose, BookingStatus)
-                              VALUES (?, 'S240112', 'FAC-01', DATE_SUB(CURDATE(), INTERVAL 1 DAY), '09:00:00', '10:00:00', 'Demo Session for Spam Moderation', 'Completed')")
+        try {
+            $check = $db->query("SELECT FeedbackID FROM feedback WHERE FeedbackID = 'FB-505'")->fetchColumn();
+            if (!$check) {
+                $seedUser = $db->query("SELECT UserID FROM user WHERE UserRole = 'Student' AND AccountStatus = 'Active' ORDER BY (UserID = 'S240112') DESC, UserID ASC LIMIT 1")->fetchColumn();
+                $seedFac  = $db->query("SELECT FacilityID FROM facility ORDER BY (FacilityID = 'FAC-01') DESC, FacilityID ASC LIMIT 1")->fetchColumn();
+                if (!$seedUser || !$seedFac) {
+                    AuthService::setFlash('danger', 'Cannot seed demo review: no active student or facility exists.');
+                    header('Location: edit.php');
+                    exit;
+                }
+                $demoBookingId = 'BK-SPAM01';
+                $bExists = $db->prepare("SELECT BookingID FROM booking WHERE BookingID = ?");
+                $bExists->execute([$demoBookingId]);
+                if (!$bExists->fetchColumn()) {
+                    $db->prepare("INSERT INTO booking (BookingID, UserID, FacilityID, BookingDate, StartTime, EndTime, Purpose, BookingStatus)
+                                  VALUES (?, ?, ?, DATE_SUB(CURDATE(), INTERVAL 1 DAY), '09:00:00', '10:00:00', 'Demo Session for Spam Moderation', 'Completed')")
+                       ->execute([$demoBookingId, $seedUser, $seedFac]);
+                }
+                $db->prepare("INSERT INTO feedback (FeedbackID, BookingID, CleanlinessRating, ConditionRating, OverallScore, UserComments, AdminRemarks, SubmissionDate)
+                              VALUES ('FB-505', ?, 1, 1, 1.0, 'Buy cheap exam notes at spam-link.example.com!!!', 'Flagged for irrelevant spam content.', NOW())")
                    ->execute([$demoBookingId]);
+                AuthService::setFlash('info', 'Demo spam review #FB-505 re-seeded for testing FR-6.4.');
             }
-            $db->prepare("INSERT INTO feedback (FeedbackID, BookingID, CleanlinessRating, ConditionRating, OverallScore, UserComments, AdminRemarks, SubmissionDate)
-                          VALUES ('FB-505', ?, 1, 1, 1.0, 'Buy cheap exam notes at spam-link.example.com!!!', 'Flagged for irrelevant spam content.', NOW())")
-               ->execute([$demoBookingId]);
-            AuthService::setFlash('info', 'Demo spam review #FB-505 re-seeded for testing FR-6.4.');
+        } catch (PDOException $e) {
+            error_log('Demo spam seed error: ' . $e->getMessage());
+            AuthService::setFlash('danger', 'Could not seed the demo spam review.');
         }
         header('Location: edit.php');
         exit;
@@ -275,8 +288,7 @@ require_once __DIR__ . '/../../includes/header.php';
                            class="form-control"
                            style="flex: 1; min-width: 320px;"
                            placeholder="Post official admin response..."
-                           maxlength="300"
-                           required>
+                           maxlength="300">
                     <button type="submit" class="btn btn-primary-blue" style="white-space: nowrap; padding: 0.65rem 1.25rem;">
                         Publish Admin Reply
                     </button>

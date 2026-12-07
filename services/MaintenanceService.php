@@ -139,8 +139,8 @@ class MaintenanceService {
             error_log('Error logging defect: ' . $e->getMessage());
             return [
                 'success' => false,
-                'message' => 'Database error while saving ticket: ' . $e->getMessage(),
-                'errors'  => ['general' => $e->getMessage()],
+                'message' => 'Could not save the ticket. Please try again.',
+                'errors'  => ['general' => 'Could not save the ticket. Please try again.'],
                 'id'      => null,
                 'locked'  => false,
             ];
@@ -243,6 +243,9 @@ class MaintenanceService {
         }
 
         $notes = trim((string)($data['TechnicianResolutionNotes'] ?? ''));
+        if (array_key_exists('TechnicianResolutionNotes', $data) && $notes === '') {
+            return ['success' => false, 'message' => 'Technician resolution notes are required.'];
+        }
         if (mb_strlen($notes) > 1000) {
             return ['success' => false, 'message' => 'Technician resolution notes cannot exceed 1000 characters.'];
         }
@@ -308,7 +311,7 @@ class MaintenanceService {
                 $this->db->rollBack();
             }
             error_log('Error updating ticket: ' . $e->getMessage());
-            return ['success' => false, 'message' => 'Database error: ' . $e->getMessage()];
+            error_log('Maintenance DB error: ' . $e->getMessage()); return ['success' => false, 'message' => 'A database error occurred. Please try again.'];
         }
     }
 
@@ -335,7 +338,7 @@ class MaintenanceService {
             $this->db->beginTransaction();
 
             $stmt = $this->db->prepare("UPDATE maintenance SET LockdownStatus = 'Approved_Locked' WHERE MaintenanceID = ?");
-            $stmt->execute([$maintenanceId]);
+            $stmt->execute([$ticket['MaintenanceID']]);
 
             $lockStmt = $this->db->prepare("UPDATE facility SET AvailabilityStatus = 'Under Maintenance' WHERE FacilityID = ?");
             $lockStmt->execute([$facilityId]);
@@ -350,7 +353,7 @@ class MaintenanceService {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
             }
-            return ['success' => false, 'message' => 'Database error: ' . $e->getMessage()];
+            error_log('Maintenance DB error: ' . $e->getMessage()); return ['success' => false, 'message' => 'A database error occurred. Please try again.'];
         }
     }
 
@@ -364,14 +367,14 @@ class MaintenanceService {
         }
         try {
             $stmt = $this->db->prepare("UPDATE maintenance SET LockdownStatus = 'Rejected_Unlocked' WHERE MaintenanceID = ?");
-            $stmt->execute([$maintenanceId]);
+            $stmt->execute([$ticket['MaintenanceID']]);
 
             return [
                 'success' => true,
                 'message' => "Lockdown request dismissed. Venue {$ticket['FacilityName']} remains Available.",
             ];
         } catch (PDOException $e) {
-            return ['success' => false, 'message' => 'Database error: ' . $e->getMessage()];
+            error_log('Maintenance DB error: ' . $e->getMessage()); return ['success' => false, 'message' => 'A database error occurred. Please try again.'];
         }
     }
 
@@ -435,7 +438,7 @@ class MaintenanceService {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
             }
-            return ['success' => false, 'message' => 'Cannot delete ticket: ' . $e->getMessage()];
+            error_log('Ticket delete error: ' . $e->getMessage()); return ['success' => false, 'message' => 'Cannot delete this ticket right now. Please try again.'];
         }
     }
 
@@ -504,6 +507,13 @@ class MaintenanceService {
             } elseif (mb_strlen($title) > 100) {
                 $errors['IssueTitle'] = 'Issue Title cannot exceed 100 characters.';
             }
+        }
+
+        $cat = trim($data['DefectCategory'] ?? '');
+        if ($cat === '') {
+            $errors['DefectCategory'] = 'Defect category must be selected.';
+        } elseif (mb_strlen($cat) > 100) {
+            $errors['DefectCategory'] = 'Defect category cannot exceed 100 characters.';
         }
 
         $urgency = trim($data['UrgencyLevel'] ?? '');

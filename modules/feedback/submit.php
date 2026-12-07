@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../includes/auth.php';
+AuthService::enforceCsrf('completed.php');
 require_once __DIR__ . '/../../services/FeedbackService.php';
 
 $pageTitle = 'Submit Session Feedback & Star Rating';
@@ -18,6 +19,12 @@ $currentUser = AuthService::getCurrentUser();
 
 if (AuthService::isTechnician()) {
     header('Location: ../maintenance/index.php');
+    exit;
+}
+
+if (AuthService::isAdmin()) {
+    AuthService::setFlash('info', 'Administrators moderate reviews; they do not submit session feedback.');
+    header('Location: index.php');
     exit;
 }
 
@@ -42,11 +49,11 @@ $formData = [
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $ratingVal = (float)($_POST['OverallRating'] ?? 4.0);
+    $ratingRaw = trim((string)($_POST['OverallRating'] ?? ''));
     $formData = [
         'BookingID'         => trim((string)($_POST['BookingID'] ?? '')),
-        'ConditionRating'   => $ratingVal,
-        'CleanlinessRating' => $ratingVal,
+        'ConditionRating'   => $ratingRaw,
+        'CleanlinessRating' => $ratingRaw,
         'UserComments'      => trim((string)($_POST['UserComments'] ?? '')),
     ];
 
@@ -102,21 +109,24 @@ require_once __DIR__ . '/../../includes/header.php';
             </label>
             <div style="display: flex; align-items: center; gap: 0.75rem;">
                 <div class="stars-interactive" id="overallStarsGroup">
-                    <span class="star-span active" data-val="1">&#9733;</span>
-                    <span class="star-span active" data-val="2">&#9733;</span>
-                    <span class="star-span active" data-val="3">&#9733;</span>
-                    <span class="star-span active" data-val="4">&#9733;</span>
+                    <span class="star-span" data-val="1">&#9733;</span>
+                    <span class="star-span" data-val="2">&#9733;</span>
+                    <span class="star-span" data-val="3">&#9733;</span>
+                    <span class="star-span" data-val="4">&#9733;</span>
                     <span class="star-span" data-val="5">&#9733;</span>
                 </div>
-                <strong id="overallText" style="font-size: 0.95rem; color: #1e293b;">(4 / 5)</strong>
-                <input type="hidden" name="OverallRating" id="OverallRatingInput" value="4">
+                <strong id="overallText" style="font-size: 0.95rem; color: #1e293b;">(Select a rating)</strong>
+                <input type="hidden" name="OverallRating" id="OverallRatingInput" value="">
+                <?php if (isset($errors['ConditionRating'])): ?>
+                    <span style="color: #dc2626; font-size: 0.85rem;">Please select a star rating (1–5).</span>
+                <?php endif; ?>
             </div>
         </div>
 
         <!-- Review Comment with Dynamic Character Counter -->
         <div class="form-group">
             <label for="UserComments">Review Comment *</label>
-            <textarea id="UserComments" name="UserComments" rows="3" class="form-control <?= isset($errors['UserComments']) ? 'is-invalid' : '' ?>" placeholder="Share your experience regarding facility cleanliness, equipment condition, or temperature..." maxlength="300" required><?= htmlspecialchars($formData['UserComments']) ?></textarea>
+            <textarea id="UserComments" name="UserComments" rows="3" class="form-control <?= isset($errors['UserComments']) ? 'is-invalid' : '' ?>" placeholder="Share your experience regarding facility cleanliness, equipment condition, or temperature..." minlength="5" maxlength="300" required><?= htmlspecialchars($formData['UserComments']) ?></textarea>
             
             <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.35rem;">
                 <div>

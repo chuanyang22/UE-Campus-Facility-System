@@ -50,7 +50,7 @@ elseif ($status === 'No-Show')   $badgeClass = 'badge-critical';
 // Generate QR Code SVG
 $qrSvg = BookingService::generateSvgQrCode($booking['BookingID'] . '|' . $booking['FacilityID'] . '|' . $booking['BookingDate'] . '|' . $booking['StartTime'], 180);
 
-$canCancel = in_array($status, ['Confirmed'], true) && ($booking['BookingDate'] >= date('Y-m-d'));
+$canCancel = in_array($status, ['Confirmed'], true) && ($booking['BookingDate'] >= date('Y-m-d')) && (strtotime($booking['BookingDate'] . ' ' . $booking['StartTime']) + 900 >= time());
 $canBorrow = !$isAdmin && in_array($status, ['Confirmed', 'Checked-In'], true);
 
 $maxCapacity = (int)($booking['Capacity'] ?? $booking['MaxCapacity'] ?? $booking['FacilityCapacity'] ?? 0);

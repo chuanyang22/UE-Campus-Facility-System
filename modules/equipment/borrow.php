@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../includes/auth.php';
+AuthService::enforceCsrf('borrow.php');
 require_once __DIR__ . '/../../services/BookingService.php';
 require_once __DIR__ . '/../../services/EquipmentService.php';
 
