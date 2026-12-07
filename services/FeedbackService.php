@@ -19,15 +19,29 @@ class FeedbackService {
      * Generate the next sequential FeedbackID (e.g., FB-6002)
      */
     public function generateNextFeedbackId(): string {
-        $stmt = $this->db->query("SELECT FeedbackID FROM feedback ORDER BY FeedbackID DESC LIMIT 1");
+        $stmt = $this->db->query("SELECT FeedbackID FROM feedback WHERE FeedbackID REGEXP '^FB-[0-9]+$' ORDER BY CAST(SUBSTRING(FeedbackID, 4) AS UNSIGNED) DESC LIMIT 1");
         $lastId = $stmt->fetchColumn();
 
-        if ($lastId && preg_match('/FB-(\d+)/', (string)$lastId, $matches)) {
+        $nextNum = 6001;
+        if ($lastId && preg_match('/^FB-(\d+)$/', (string)$lastId, $matches)) {
             $nextNum = (int)$matches[1] + 1;
-            return sprintf('FB-%04d', $nextNum);
         }
 
-        return 'FB-6001';
+        return sprintf('FB-%04d', $nextNum);
+    }
+
+    private function syncCompletedBookings(): void {
+        try {
+            $this->db->exec(
+                "UPDATE booking
+                 SET BookingStatus = 'Completed',
+                     CheckOutTime = COALESCE(CheckOutTime, CONCAT(BookingDate, ' ', EndTime))
+                 WHERE BookingStatus = 'Checked-In'
+                   AND CONCAT(BookingDate, ' ', EndTime) <= NOW()"
+            );
+        } catch (Throwable $e) {
+            // Ignore if schema differs
+        }
     }
 
     /**
@@ -35,13 +49,14 @@ class FeedbackService {
      * 
      * @return array [success => bool, message => string, errors => array, id => string|null]
      */
-    public function submitFeedback(array $data): array {
+    public function submitFeedback(array $data, ?string $actingUserId = null, bool $isAdmin = false): array {
+        $this->syncCompletedBookings();
         // Default CleanlinessRating to ConditionRating when unified single-rating UI is used
         if ((!isset($data['CleanlinessRating']) || $data['CleanlinessRating'] === '') && isset($data['ConditionRating'])) {
             $data['CleanlinessRating'] = $data['ConditionRating'];
         }
 
-        $errors = $this->validateFeedbackInput($data);
+        $errors = $this->validateFeedbackInput($data, $actingUserId, $isAdmin);
         if (!empty($errors)) {
             return [
                 'success' => false,
@@ -52,10 +67,10 @@ class FeedbackService {
         }
 
         $bookingId    = trim($data['BookingID']);
-        $cleanliness  = (int)$data['CleanlinessRating'];
-        $condition    = (int)$data['ConditionRating'];
+        $cleanliness  = round((float)$data['CleanlinessRating'], 1);
+        $condition    = round((float)$data['ConditionRating'], 1);
         $overallScore = round(($cleanliness + $condition) / 2.0, 1);
-        $userComments = !empty($data['UserComments']) ? trim($data['UserComments']) : null;
+        $userComments = trim((string)$data['UserComments']);
         $feedbackId   = $this->generateNextFeedbackId();
 
         try {
@@ -156,17 +171,21 @@ class FeedbackService {
     /**
      * 6.3 Edit Review / Post Admin Reply (Update)
      */
-    public function updateReview(string $feedbackId, array $data, bool $isAdmin = false): array {
+    public function updateReview(string $feedbackId, array $data, bool $isAdmin = false, ?string $actingUserId = null): array {
         $review = $this->getReviewById($feedbackId);
         if (!$review) {
             return ['success' => false, 'message' => 'Feedback record not found.'];
+        }
+
+        if (!$isAdmin && $actingUserId !== null && $review['UserID'] !== $actingUserId) {
+            return ['success' => false, 'message' => 'Unauthorized: You can only edit your own reviews.'];
         }
 
         $errors = [];
 
         if ($isAdmin) {
             // Admin updating AdminRemarks
-            $adminRemarks = trim($data['AdminRemarks'] ?? '');
+            $adminRemarks = trim((string)($data['AdminRemarks'] ?? ''));
             if (mb_strlen($adminRemarks) > 300) {
                 $errors['AdminRemarks'] = 'Admin Remarks cannot exceed 300 characters.';
             }
@@ -177,35 +196,39 @@ class FeedbackService {
 
             try {
                 $stmt = $this->db->prepare("UPDATE feedback SET AdminRemarks = ? WHERE FeedbackID = ?");
-                $stmt->execute([$adminRemarks ?: null, $feedbackId]);
+                $stmt->execute([$adminRemarks !== '' ? $adminRemarks : null, $feedbackId]);
                 return ['success' => true, 'message' => "Admin response saved for feedback {$feedbackId}."];
             } catch (PDOException $e) {
                 return ['success' => false, 'message' => 'Database error: ' . $e->getMessage()];
             }
         } else {
             // Student updating rating and UserComments (sync CleanlinessRating if unified single rating used)
-            $condition   = filter_var($data['ConditionRating'] ?? null, FILTER_VALIDATE_INT);
+            $condition   = filter_var($data['ConditionRating'] ?? null, FILTER_VALIDATE_FLOAT);
             $cleanliness = (isset($data['CleanlinessRating']) && $data['CleanlinessRating'] !== '')
-                ? filter_var($data['CleanlinessRating'], FILTER_VALIDATE_INT)
+                ? filter_var($data['CleanlinessRating'], FILTER_VALIDATE_FLOAT)
                 : $condition;
 
-            if ($cleanliness === false || $cleanliness < 1 || $cleanliness > 5) {
-                $errors['CleanlinessRating'] = 'Rating must be a whole number between 1 and 5.';
+            if ($cleanliness === false || $cleanliness < 1.0 || $cleanliness > 5.0) {
+                $errors['CleanlinessRating'] = 'Rating must be between 1.0 and 5.0.';
             }
-            if ($condition === false || $condition < 1 || $condition > 5) {
-                $errors['ConditionRating'] = 'Facility Rating must be a whole number between 1 and 5.';
+            if ($condition === false || $condition < 1.0 || $condition > 5.0) {
+                $errors['ConditionRating'] = 'Facility Rating must be between 1.0 and 5.0.';
             }
 
-            $comments = trim($data['UserComments'] ?? '');
-            if (mb_strlen($comments) > 1000) {
-                $errors['UserComments'] = 'Comments cannot exceed 1000 characters.';
+            $comments = trim((string)($data['UserComments'] ?? ''));
+            if ($comments === '') {
+                $errors['UserComments'] = 'Review comment is required.';
+            } elseif (mb_strlen($comments) > 300) {
+                $errors['UserComments'] = 'Comments cannot exceed 300 characters.';
             }
 
             if (!empty($errors)) {
                 return ['success' => false, 'message' => 'Validation error.', 'errors' => $errors];
             }
 
-            $overall = round(($cleanliness + $condition) / 2.0, 1);
+            $cleanliness = round((float)$cleanliness, 1);
+            $condition   = round((float)$condition, 1);
+            $overall     = round(($cleanliness + $condition) / 2.0, 1);
 
             try {
                 $stmt = $this->db->prepare(
@@ -213,7 +236,7 @@ class FeedbackService {
                      SET CleanlinessRating = ?, ConditionRating = ?, OverallScore = ?, UserComments = ? 
                      WHERE FeedbackID = ?"
                 );
-                $stmt->execute([$cleanliness, $condition, $overall, $comments ?: null, $feedbackId]);
+                $stmt->execute([$cleanliness, $condition, $overall, $comments, $feedbackId]);
                 return ['success' => true, 'message' => "Your review {$feedbackId} has been successfully updated with new score {$overall}/5."];
             } catch (PDOException $e) {
                 return ['success' => false, 'message' => 'Database error: ' . $e->getMessage()];
@@ -262,6 +285,7 @@ class FeedbackService {
      * Checks completed bookings that have not yet been reviewed.
      */
     public function getCompletedBookingsWithoutFeedback(?string $userId = null): array {
+        $this->syncCompletedBookings();
         $sql = "SELECT b.*, f.FacilityName, f.LocationBlock, u.FullName AS UserName
                 FROM booking b
                 JOIN facility f ON b.FacilityID = f.FacilityID
@@ -285,6 +309,7 @@ class FeedbackService {
      * Get all Completed bookings for a user (or all users for Admin) along with any existing feedback.
      */
     public function getCompletedBookingsWithFeedbackStatus(?string $userId = null): array {
+        $this->syncCompletedBookings();
         $sql = "SELECT b.*, f.FacilityName, f.LocationBlock, f.Category AS FacilityCategory,
                        fb.FeedbackID, fb.OverallScore
                 FROM booking b
@@ -307,23 +332,25 @@ class FeedbackService {
     /**
      * Input validation for Feedback submission
      */
-    public function validateFeedbackInput(array $data): array {
+    public function validateFeedbackInput(array $data, ?string $actingUserId = null, bool $isAdmin = false): array {
         $errors = [];
 
         // 1. BookingID presence & existence check
-        $bookingId = trim($data['BookingID'] ?? '');
+        $bookingId = trim((string)($data['BookingID'] ?? ''));
         if ($bookingId === '') {
             $errors['BookingID'] = 'Completed booking session must be selected.';
         } else {
-            // Existence check
-            $stmt = $this->db->prepare("SELECT BookingStatus FROM booking WHERE BookingID = ?");
+            // Existence & ownership check
+            $stmt = $this->db->prepare("SELECT BookingStatus, UserID FROM booking WHERE BookingID = ?");
             $stmt->execute([$bookingId]);
-            $status = $stmt->fetchColumn();
+            $row = $stmt->fetch();
 
-            if ($status === false) {
+            if (!$row) {
                 $errors['BookingID'] = "Booking ID '{$bookingId}' does not exist.";
-            } elseif ($status !== 'Completed') {
-                $errors['BookingID'] = "Reviews can only be submitted for completed sessions. Current status is '{$status}'.";
+            } elseif ($actingUserId !== null && !$isAdmin && $row['UserID'] !== $actingUserId) {
+                $errors['BookingID'] = 'Unauthorized: You can only submit feedback for your own bookings.';
+            } elseif ($row['BookingStatus'] !== 'Completed') {
+                $errors['BookingID'] = "Reviews can only be submitted for completed sessions. Current status is '{$row['BookingStatus']}'.";
             } else {
                 // Uniqueness check (1 feedback per booking)
                 $dupStmt = $this->db->prepare("SELECT FeedbackID FROM feedback WHERE BookingID = ?");
@@ -335,30 +362,32 @@ class FeedbackService {
             }
         }
 
-        // 2. CleanlinessRating range check (integer 1 to 5)
+        // 2. CleanlinessRating range check (1.0 to 5.0)
         if (!isset($data['CleanlinessRating']) || $data['CleanlinessRating'] === '') {
             $errors['CleanlinessRating'] = 'Cleanliness Rating is mandatory.';
         } else {
-            $cleanInt = filter_var($data['CleanlinessRating'], FILTER_VALIDATE_INT);
-            if ($cleanInt === false || $cleanInt < 1 || $cleanInt > 5) {
-                $errors['CleanlinessRating'] = 'Cleanliness Rating must be an integer between 1 and 5.';
+            $cleanFloat = filter_var($data['CleanlinessRating'], FILTER_VALIDATE_FLOAT);
+            if ($cleanFloat === false || $cleanFloat < 1.0 || $cleanFloat > 5.0) {
+                $errors['CleanlinessRating'] = 'Cleanliness Rating must be between 1.0 and 5.0.';
             }
         }
 
-        // 3. ConditionRating range check (integer 1 to 5)
+        // 3. ConditionRating range check (1.0 to 5.0)
         if (!isset($data['ConditionRating']) || $data['ConditionRating'] === '') {
             $errors['ConditionRating'] = 'Facility Condition Rating is mandatory.';
         } else {
-            $condInt = filter_var($data['ConditionRating'], FILTER_VALIDATE_INT);
-            if ($condInt === false || $condInt < 1 || $condInt > 5) {
-                $errors['ConditionRating'] = 'Facility Condition Rating must be an integer between 1 and 5.';
+            $condFloat = filter_var($data['ConditionRating'], FILTER_VALIDATE_FLOAT);
+            if ($condFloat === false || $condFloat < 1.0 || $condFloat > 5.0) {
+                $errors['ConditionRating'] = 'Facility Condition Rating must be between 1.0 and 5.0.';
             }
         }
 
-        // 4. UserComments size check (max 1000)
-        $comments = trim($data['UserComments'] ?? '');
-        if (mb_strlen($comments) > 1000) {
-            $errors['UserComments'] = 'Comments cannot exceed 1000 characters.';
+        // 4. UserComments presence & size check (1 to 300 chars)
+        $comments = trim((string)($data['UserComments'] ?? ''));
+        if ($comments === '') {
+            $errors['UserComments'] = 'Review comment is required.';
+        } elseif (mb_strlen($comments) > 300) {
+            $errors['UserComments'] = 'Comments cannot exceed 300 characters.';
         }
 
         return $errors;

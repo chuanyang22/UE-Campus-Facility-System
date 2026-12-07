@@ -17,7 +17,19 @@ if (AuthService::isTechnician()) {
     exit;
 }
 
-$bookingId = trim((string)($_GET['id'] ?? $_POST['id'] ?? ''));
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    AuthService::setFlash('danger', 'Invalid request method. Bookings must be cancelled via POST.');
+    header('Location: index.php');
+    exit;
+}
+
+if (!AuthService::verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+    AuthService::setFlash('danger', 'Invalid or expired security token.');
+    header('Location: index.php');
+    exit;
+}
+
+$bookingId = trim((string)($_POST['id'] ?? ''));
 $service   = new BookingService();
 $currentUser = AuthService::getCurrentUser();
 

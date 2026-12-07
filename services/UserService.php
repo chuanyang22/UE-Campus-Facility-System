@@ -185,8 +185,8 @@ class UserService {
         }
 
         $fullName = trim((string)($data['FullName'] ?? ''));
-        if ($fullName === '' || mb_strlen($fullName) < 2 || mb_strlen($fullName) > 100) {
-            $errors['FullName'] = 'Full name must be between 2 and 100 characters.';
+        if ($fullName === '' || mb_strlen($fullName) < 2 || mb_strlen($fullName) > 100 || !preg_match('/[A-Za-z]/', $fullName)) {
+            $errors['FullName'] = 'Full name must be 2–100 characters and contain letters.';
         }
 
         $requiredDomain = self::getRequiredEmailDomainForRole($role !== '' ? $role : 'Student');
@@ -210,8 +210,9 @@ class UserService {
         }
 
         $phone = trim((string)($data['PhoneNo'] ?? ''));
-        if ($phone === '' || !preg_match('/^[0-9+\-\s]{8,15}$/', $phone)) {
-            $errors['PhoneNo'] = 'Phone number must be 8–15 digits (e.g., 012-3456789).';
+        $phoneDigits = preg_replace('/\D/', '', $phone);
+        if ($phone === '' || !preg_match('/^[0-9+\-\s]{8,15}$/', $phone) || strlen($phoneDigits) < 8) {
+            $errors['PhoneNo'] = 'Phone number must contain 8–15 digits (e.g., 012-3456789).';
         }
 
         $password = (string)($data['Password'] ?? '');
@@ -395,13 +396,14 @@ class UserService {
         $errors = [];
 
         $fullName = trim((string)($data['FullName'] ?? ''));
-        if ($fullName === '' || mb_strlen($fullName) < 2 || mb_strlen($fullName) > 100) {
-            $errors['FullName'] = 'Full name must be between 2 and 100 characters.';
+        if ($fullName === '' || mb_strlen($fullName) < 2 || mb_strlen($fullName) > 100 || !preg_match('/[A-Za-z]/', $fullName)) {
+            $errors['FullName'] = 'Full name must be 2–100 characters and contain letters.';
         }
 
         $phoneNo = trim((string)($data['PhoneNo'] ?? ''));
-        if ($phoneNo === '' || !preg_match('/^[0-9+\-\s]{8,15}$/', $phoneNo)) {
-            $errors['PhoneNo'] = 'Phone number must be 8–15 digits (e.g., 012-3456789).';
+        $phoneDigits = preg_replace('/\D/', '', $phoneNo);
+        if ($phoneNo === '' || !preg_match('/^[0-9+\-\s]{8,15}$/', $phoneNo) || strlen($phoneDigits) < 8) {
+            $errors['PhoneNo'] = 'Phone number must contain 8–15 digits (e.g., 012-3456789).';
         }
 
         $dob = trim((string)($data['DateOfBirth'] ?? ''));
@@ -409,8 +411,8 @@ class UserService {
             $d = DateTime::createFromFormat('Y-m-d', $dob);
             if (!$d || $d->format('Y-m-d') !== $dob) {
                 $errors['DateOfBirth'] = 'Please enter a valid date of birth (YYYY-MM-DD).';
-            } elseif ($dob > date('Y-m-d')) {
-                $errors['DateOfBirth'] = 'Date of birth cannot be in the future.';
+            } elseif ($dob < '1900-01-01' || $dob > date('Y-m-d')) {
+                $errors['DateOfBirth'] = 'Date of birth must be between 1900-01-01 and today.';
             }
         } else {
             $dob = null;
@@ -494,8 +496,8 @@ class UserService {
 
         $errors = [];
         $fullName = trim((string)($data['FullName'] ?? ''));
-        if ($fullName === '' || mb_strlen($fullName) < 2 || mb_strlen($fullName) > 100) {
-            $errors['FullName'] = 'Full name must be between 2 and 100 characters.';
+        if ($fullName === '' || mb_strlen($fullName) < 2 || mb_strlen($fullName) > 100 || !preg_match('/[A-Za-z]/', $fullName)) {
+            $errors['FullName'] = 'Full name must be 2–100 characters and contain letters.';
         }
 
         $role = trim((string)($data['UserRole'] ?? ''));
@@ -526,8 +528,9 @@ class UserService {
         }
 
         $phoneNo = trim((string)($data['PhoneNo'] ?? ''));
-        if ($phoneNo === '' || !preg_match('/^[0-9+\-\s]{8,15}$/', $phoneNo)) {
-            $errors['PhoneNo'] = 'Phone number must be 8–15 digits.';
+        $phoneDigits = preg_replace('/\D/', '', $phoneNo);
+        if ($phoneNo === '' || !preg_match('/^[0-9+\-\s]{8,15}$/', $phoneNo) || strlen($phoneDigits) < 8) {
+            $errors['PhoneNo'] = 'Phone number must contain 8–15 digits.';
         }
 
         $status = trim((string)($data['AccountStatus'] ?? ''));

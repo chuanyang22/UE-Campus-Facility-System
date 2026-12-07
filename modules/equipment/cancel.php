@@ -11,7 +11,19 @@ require_once __DIR__ . '/../../services/EquipmentService.php';
 
 AuthService::requireLogin('modules/equipment/index.php');
 
-$equipmentId = trim((string)($_GET['id'] ?? ''));
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    AuthService::setFlash('danger', 'Invalid request method. Equipment borrow cancellation must use POST.');
+    header('Location: index.php');
+    exit;
+}
+
+if (!AuthService::verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+    AuthService::setFlash('danger', 'Invalid or expired security token.');
+    header('Location: index.php');
+    exit;
+}
+
+$equipmentId = trim((string)($_POST['id'] ?? ''));
 if ($equipmentId === '') {
     AuthService::setFlash('danger', 'Invalid equipment borrow ID.');
     header('Location: index.php');

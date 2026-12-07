@@ -412,11 +412,13 @@ function renderBookingCard(array $b, bool $isAdmin, array $currentUser): void {
                     <a href="reschedule.php?id=<?= urlencode($b['BookingID']) ?>" class="btn btn-outline-blue" style="font-size: 0.85rem; padding: 0.45rem 0.85rem;">
                         Reschedule
                     </a>
-                    <a href="cancel.php?id=<?= urlencode($b['BookingID']) ?>" 
-                       onclick="return confirm('Are you sure you want to cancel booking <?= htmlspecialchars($b['BookingID']) ?>? This will release your time slot and all equipment holds.');" 
-                       class="btn btn-danger-red" style="font-size: 0.85rem; padding: 0.45rem 0.85rem;">
-                        Cancel
-                    </a>
+                    <form method="POST" action="cancel.php" style="margin: 0;" onsubmit="return confirm('Are you sure you want to cancel booking <?= htmlspecialchars($b['BookingID'], ENT_QUOTES) ?>? This will release your time slot and all equipment holds.');">
+                        <input type="hidden" name="id" value="<?= htmlspecialchars($b['BookingID']) ?>">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(AuthService::getCsrfToken()) ?>">
+                        <button type="submit" class="btn btn-danger-red" style="font-size: 0.85rem; padding: 0.45rem 0.85rem;">
+                            Cancel
+                        </button>
+                    </form>
                 <?php endif; ?>
             </div>
         </div>

@@ -16,8 +16,14 @@ declare(strict_types=1);
             <p>&copy; <?= date('Y') ?> Assignment Team. All rights reserved.</p>
         </div>
         <ul class="footer-modules">
-            <li><a href="<?= $baseUrl ?>modules/maintenance/index.php"><?= htmlspecialchars(t('footer_maint')) ?></a></li>
-            <li><a href="<?= $baseUrl ?>modules/feedback/index.php"><?= htmlspecialchars(t('footer_fb')) ?></a></li>
+            <?php if (!empty($isAdmin) || !empty($isTechnician)): ?>
+                <li><a href="<?= $baseUrl ?>modules/maintenance/index.php"><?= htmlspecialchars(t('footer_maint')) ?></a></li>
+            <?php elseif (!empty($isLoggedIn)): ?>
+                <li><a href="<?= $baseUrl ?>modules/maintenance/report.php"><?= htmlspecialchars(t('btn_report_defect')) ?></a></li>
+            <?php endif; ?>
+            <?php if (empty($isTechnician)): ?>
+                <li><a href="<?= $baseUrl ?>modules/feedback/index.php"><?= htmlspecialchars(t('footer_fb')) ?></a></li>
+            <?php endif; ?>
         </ul>
     </div>
 </footer>

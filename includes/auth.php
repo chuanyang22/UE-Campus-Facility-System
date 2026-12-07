@@ -41,7 +41,7 @@ class AuthService {
         $stmt->execute([$userId]);
         $user = $stmt->fetch();
 
-        if ($user) {
+        if ($user && ($user['AccountStatus'] ?? '') === 'Active') {
             $_SESSION['user'] = $user;
             return true;
         }
@@ -165,24 +165,35 @@ class AuthService {
         }
         return null;
     }
+
+    public static function getCsrfToken(): string {
+        if (empty($_SESSION['csrf_token'])) {
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        }
+        return (string)$_SESSION['csrf_token'];
+    }
+
+    public static function sanitizeRedirectTarget(string $target, string $fallback = 'index.php'): string {
+        $target = trim($target);
+        if ($target === '' || preg_match('#^(?:[a-z][a-z0-9+.-]*:|//)#i', $target) || str_contains($target, '\\') || str_contains($target, "\r") || str_contains($target, "\n")) {
+            return $fallback;
+        }
+        return $target;
+    }
+
+    public static function verifyCsrfToken(?string $token): bool {
+        $sessionToken = $_SESSION['csrf_token'] ?? '';
+        if (!is_string($token) || $token === '' || $sessionToken === '') {
+            return false;
+        }
+        return hash_equals($sessionToken, $token);
+    }
 }
 
-// Handle quick switch GET request or logout
+// Handle logout GET request
 if (isset($_GET['logout'])) {
     AuthService::logout();
     AuthService::setFlash('info', 'You have signed out.');
-    $redirectUrl = strtok($_SERVER['REQUEST_URI'], '?');
-    header('Location: ' . $redirectUrl);
-    exit;
-}
-
-if (isset($_GET['switch_user'])) {
-    $targetId = trim((string)$_GET['switch_user']);
-    if ($targetId === '') {
-        AuthService::logout();
-    } else {
-        AuthService::setActiveUser($targetId);
-    }
     $redirectUrl = strtok($_SERVER['REQUEST_URI'], '?');
     header('Location: ' . $redirectUrl);
     exit;

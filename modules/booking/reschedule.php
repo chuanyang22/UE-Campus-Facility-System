@@ -52,6 +52,7 @@ $selStart = trim((string)($_POST['StartTime'] ?? substr($booking['StartTime'], 0
 $selEnd   = trim((string)($_POST['EndTime'] ?? substr($booking['EndTime'], 0, 5)));
 
 $errorMsg = '';
+$suggestions = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $res = $bookingService->rescheduleBooking($bookingId, $currentUser['UserID'], $selDate, $selStart, $selEnd, $isAdmin);
     if ($res['success']) {
@@ -60,6 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
     $errorMsg = $res['message'];
+    $suggestions = $res['suggestions'] ?? null;
 }
 
 $pageTitle = 'Reschedule Booking — ' . $bookingId;
@@ -93,6 +95,22 @@ require_once __DIR__ . '/../../includes/header.php';
     <?php if ($errorMsg !== ''): ?>
         <div class="alert-banner-red" style="padding: 0.85rem 1rem; border-radius: 8px; margin-bottom: 1.25rem;">
             <?= htmlspecialchars($errorMsg) ?>
+        </div>
+    <?php endif; ?>
+
+    <?php if (!empty($suggestions['nearest_slots'])): ?>
+        <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 0.9rem 1rem; margin-bottom: 1.25rem;">
+            <div style="font-size: 0.84rem; font-weight: 700; color: #92400e; margin-bottom: 0.5rem;">
+                &#128161; Suggested Free Slots on <?= htmlspecialchars(date('d M Y', strtotime($selDate))) ?>:
+            </div>
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                <?php foreach ($suggestions['nearest_slots'] as $ns): ?>
+                    <button type="button" class="btn btn-outline-blue" style="font-size: 0.8rem; padding: 0.35rem 0.75rem;"
+                            onclick="document.getElementById('StartTime').value='<?= htmlspecialchars($ns['StartTime'], ENT_QUOTES) ?>'; document.getElementById('EndTime').value='<?= htmlspecialchars($ns['EndTime'], ENT_QUOTES) ?>'; document.getElementById('StartTime').dispatchEvent(new Event('change')); document.getElementById('EndTime').dispatchEvent(new Event('change'));">
+                        <?= htmlspecialchars($ns['StartTime'] . ' – ' . $ns['EndTime']) ?>
+                    </button>
+                <?php endforeach; ?>
+            </div>
         </div>
     <?php endif; ?>
 

@@ -42,15 +42,15 @@ $formData = [
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $ratingVal = (int)($_POST['OverallRating'] ?? 4);
+    $ratingVal = (float)($_POST['OverallRating'] ?? 4.0);
     $formData = [
-        'BookingID'         => $_POST['BookingID'] ?? '',
+        'BookingID'         => trim((string)($_POST['BookingID'] ?? '')),
         'ConditionRating'   => $ratingVal,
         'CleanlinessRating' => $ratingVal,
-        'UserComments'      => $_POST['UserComments'] ?? '',
+        'UserComments'      => trim((string)($_POST['UserComments'] ?? '')),
     ];
 
-    $result = $service->submitFeedback($formData);
+    $result = $service->submitFeedback($formData, $currentUser['UserID'], AuthService::isAdmin());
 
     if ($result['success']) {
         AuthService::setFlash('success', $result['message']);
@@ -74,7 +74,7 @@ require_once __DIR__ . '/../../includes/header.php';
 </div>
 
 <div class="ui-card">
-    <form method="POST" action="submit.php" novalidate>
+    <form method="POST" action="submit.php">
 
         <!-- Completed Booking Session Selector -->
         <div class="form-group">

@@ -321,18 +321,22 @@ require_once __DIR__ . '/../../includes/header.php';
                                                 Inspect Return
                                             </a>
                                         <?php elseif (in_array($loan['BorrowStatus'], ['Returned', 'Damaged', 'Lost'], true)): ?>
-                                            <a href="retire.php?id=<?= urlencode($loan['EquipmentID']) ?>"
-                                               onclick="return confirm('Retire equipment record <?= htmlspecialchars($loan['EquipmentID']) ?> from the database?');"
-                                               class="btn btn-danger-red" style="font-size: 0.78rem; padding: 0.35rem 0.7rem;">
-                                                Retire
-                                            </a>
+                                            <form method="POST" action="retire.php" style="margin: 0;" onsubmit="return confirm('Retire equipment record <?= htmlspecialchars($loan['EquipmentID'], ENT_QUOTES) ?> from the database?');">
+                                                <input type="hidden" name="id" value="<?= htmlspecialchars($loan['EquipmentID']) ?>">
+                                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(AuthService::getCsrfToken()) ?>">
+                                                <button type="submit" class="btn btn-danger-red" style="font-size: 0.78rem; padding: 0.35rem 0.7rem;">
+                                                    Retire
+                                                </button>
+                                            </form>
                                         <?php endif; ?>
                                     <?php elseif ($loan['BorrowStatus'] === 'Borrowed'): ?>
-                                        <a href="cancel.php?id=<?= urlencode($loan['EquipmentID']) ?>"
-                                           onclick="return confirm('Cancel borrowed item <?= htmlspecialchars($loan['ItemName'], ENT_QUOTES) ?> (<?= htmlspecialchars($loan['EquipmentID'], ENT_QUOTES) ?>)?');"
-                                           class="btn btn-danger-red" style="font-size: 0.78rem; padding: 0.35rem 0.65rem;">
-                                            Cancel
-                                        </a>
+                                        <form method="POST" action="cancel.php" style="margin: 0;" onsubmit="return confirm('Cancel borrowed item <?= htmlspecialchars($loan['ItemName'], ENT_QUOTES) ?> (<?= htmlspecialchars($loan['EquipmentID'], ENT_QUOTES) ?>)?');">
+                                            <input type="hidden" name="id" value="<?= htmlspecialchars($loan['EquipmentID']) ?>">
+                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(AuthService::getCsrfToken()) ?>">
+                                            <button type="submit" class="btn btn-danger-red" style="font-size: 0.78rem; padding: 0.35rem 0.65rem;">
+                                                Cancel
+                                            </button>
+                                        </form>
                                     <?php endif; ?>
                                 </div>
                             </td>

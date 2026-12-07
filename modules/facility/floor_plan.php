@@ -510,10 +510,11 @@ function openFloorPreview(data) {
     if (bookBtn) {
         if (data.live_state === 'available') {
             var bookingQuery = 'facility_details.php?facility_id=' + encodeURIComponent(data.id)
-                + '&date=' + encodeURIComponent(fpDate);
+                + '&date=' + encodeURIComponent(fpDate)
+                + '&start_time=' + encodeURIComponent(fpStart)
+                + '&end_time=' + encodeURIComponent(fpEnd);
             bookBtn.href = fpIsLoggedIn
-                ? '../../facility_details.php?facility_id=' + encodeURIComponent(data.id)
-                    + '&date=' + encodeURIComponent(fpDate)
+                ? '../../' + bookingQuery
                 : '../user/login.php?redirect=' + encodeURIComponent(bookingQuery);
             bookBtn.style.display = 'inline-block';
         } else {

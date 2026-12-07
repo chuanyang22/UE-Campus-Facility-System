@@ -129,7 +129,7 @@ require_once __DIR__ . '/../../includes/header.php';
                 <div class="form-group">
                     <label for="UserRole">2. User Role *</label>
                     <select id="UserRole" name="UserRole" class="form-select" onchange="syncAdminCreateFields()">
-                        <?php foreach (['Student', 'Technician', 'Admin'] as $r): ?>
+                        <?php foreach (['Student', 'Staff', 'Technician', 'Admin'] as $r): ?>
                             <option value="<?= $r ?>" <?= ($_POST['UserRole'] ?? 'Student') === $r ? 'selected' : '' ?>><?= $r ?></option>
                         <?php endforeach; ?>
                     </select>
@@ -319,6 +319,9 @@ require_once __DIR__ . '/../../includes/header.php';
                 }
                 if (role === 'Technician') {
                     return { regex: /^T[0-9]{4}$/, maxLen: 5, example: 'T0001', desc: "Must start with 'T' followed by 4 digits (e.g. T0001)." };
+                }
+                if (role === 'Staff') {
+                    return { regex: /^U[0-9]{4}$/, maxLen: 5, example: 'U0001', desc: "Must start with 'U' followed by 4 digits (e.g. U0001)." };
                 }
                 return { regex: /^S[0-9]{6}$/, maxLen: 7, example: 'S000001', desc: "Must start with 'S' followed by 6 digits (e.g. S000001)." };
             }

@@ -9,8 +9,13 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../services/FeedbackService.php';
 
-$feedbackId = $_GET['id'] ?? '';
-$service    = new FeedbackService();
+$service = new FeedbackService();
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    AuthService::setFlash('danger', 'Invalid request method. Reviews must be deleted via POST.');
+    header('Location: index.php');
+    exit;
+}
 
 if (!AuthService::isAdmin()) {
     AuthService::setFlash('danger', 'Unauthorized: Only Facility Administrators can moderate and delete reviews (Process 6.4).');
@@ -18,7 +23,15 @@ if (!AuthService::isAdmin()) {
     exit;
 }
 
-if (!empty($feedbackId)) {
+if (!AuthService::verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+    AuthService::setFlash('danger', 'Invalid or expired security token.');
+    header('Location: index.php');
+    exit;
+}
+
+$feedbackId = trim((string)($_POST['id'] ?? $_POST['FeedbackID'] ?? ''));
+
+if ($feedbackId !== '') {
     $result = $service->deleteReview($feedbackId);
     if ($result['success']) {
         AuthService::setFlash('success', $result['message']);

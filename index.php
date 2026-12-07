@@ -37,8 +37,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
 
     if ($action === 'qr_check_in') {
-        $bId = trim($_POST['booking_id'] ?? '');
-        $checkInResult = $bookingService->processQrCheckIn($bId);
+        AuthService::requireLogin('index.php#my-reservations');
+        $bId = trim((string)($_POST['booking_id'] ?? ''));
+        $checkInResult = $bookingService->processQrCheckIn($bId, $currentUser['UserID'], $isAdmin);
         if ($checkInResult['success']) {
             AuthService::setFlash('success', $checkInResult['message']);
         } else {
@@ -49,6 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'run_auto_release') {
+        AuthService::requireLogin('index.php#no-show-engine');
         $autoReleaseResult = $bookingService->runNoShowAutoRelease();
         AuthService::setFlash('info', $autoReleaseResult['message']);
         header('Location: index.php#no-show-engine');
@@ -56,14 +58,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'seed_overdue_demo' || $action === 'seed_2_overdue' || $action === 'seed_3_overdue') {
+        AuthService::requireLogin('index.php#no-show-engine');
         $count = $action === 'seed_3_overdue' ? 3 : ($action === 'seed_2_overdue' ? 2 : 1);
-        $bookingService->seedOverdueDemoBookings($count);
+        $bookingService->seedOverdueDemoBookings($count, $currentUser['UserID']);
         AuthService::setFlash('info', "Seeded {$count} unclaimed overdue booking(s) (scheduled 25 mins ago). Click 'Run Auto-Release Engine Now' to test no-show cancellation.");
         header('Location: index.php#no-show-engine');
         exit;
     }
 
     if ($action === 'clear_penalty') {
+        AuthService::requireLogin('index.php');
         $bookingService->clearUserPenalty($currentUser['UserID']);
         AuthService::setFlash('info', 'Booking penalty cleared for testing.');
         header('Location: index.php');

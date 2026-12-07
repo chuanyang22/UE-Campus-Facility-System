@@ -26,24 +26,25 @@ class MaintenanceService {
             $this->db->exec("ALTER TABLE maintenance ADD COLUMN IF NOT EXISTS DefectCategory VARCHAR(100) DEFAULT 'General'");
             $this->db->exec("ALTER TABLE maintenance ADD COLUMN IF NOT EXISTS AssignedTechnician VARCHAR(100) DEFAULT 'Encik Hafiz Rahman'");
             $this->db->exec("ALTER TABLE maintenance ADD COLUMN IF NOT EXISTS LockdownStatus VARCHAR(50) DEFAULT 'None'");
+            $this->db->exec("ALTER TABLE maintenance ADD COLUMN IF NOT EXISTS TechnicianResolutionNotes TEXT DEFAULT NULL");
         } catch (Throwable $e) {
             // Ignore if restricted or already exists
         }
     }
 
     /**
-     * Generate next sequential ticket ID (e.g., MT-1043)
+     * Generate next sequential ticket ID (e.g., MT-5003)
      */
     public function generateNextMaintenanceId(): string {
-        $stmt = $this->db->query("SELECT MaintenanceID FROM maintenance ORDER BY MaintenanceID DESC LIMIT 1");
+        $stmt = $this->db->query("SELECT MaintenanceID FROM maintenance WHERE MaintenanceID REGEXP '^MT-[0-9]+$' ORDER BY CAST(SUBSTRING(MaintenanceID, 4) AS UNSIGNED) DESC LIMIT 1");
         $lastId = $stmt->fetchColumn();
 
-        if ($lastId && preg_match('/MT-(\d+)/', (string)$lastId, $matches)) {
+        $nextNum = 5001;
+        if ($lastId && preg_match('/^MT-(\d+)$/', (string)$lastId, $matches)) {
             $nextNum = (int)$matches[1] + 1;
-            return sprintf('MT-%04d', $nextNum);
         }
 
-        return 'MT-1043';
+        return sprintf('MT-%04d', $nextNum);
     }
 
     /**
@@ -224,15 +225,32 @@ class MaintenanceService {
             return ['success' => false, 'message' => 'Maintenance ticket not found.'];
         }
 
-        $technician = trim($data['AssignedTechnician'] ?? 'Encik Hafiz Rahman');
-        $rawStatus  = trim($data['TicketRepairStatus'] ?? $data['MaintenanceStatus'] ?? 'In-Progress');
-        $notes      = trim($data['TechnicianResolutionNotes'] ?? '');
+        $allowedTechnicians = [
+            'Encik Hafiz Rahman',
+            'Encik Hafiz Rahman (Electrical Unit)',
+            'Mr. Tan Wei Ming (General Maintenance)',
+            'Mr. Rajan (AV & IT Specialist)',
+        ];
+        $technician = trim((string)($data['AssignedTechnician'] ?? ($ticket['AssignedTechnician'] ?? 'Encik Hafiz Rahman')));
+        if ($technician === '' || !in_array($technician, $allowedTechnicians, true)) {
+            return ['success' => false, 'message' => 'Please select a valid assigned technician.'];
+        }
 
-        // Map status strings from mockup
-        if (str_contains($rawStatus, 'Resolved') || $rawStatus === 'Completed') {
+        $rawStatus = trim((string)($data['TicketRepairStatus'] ?? $data['MaintenanceStatus'] ?? ''));
+        $allowedStatuses = ['Open', 'Pending', 'In Progress', 'In-Progress', 'Resolved', 'Completed'];
+        if (!in_array($rawStatus, $allowedStatuses, true)) {
+            return ['success' => false, 'message' => 'Invalid ticket repair status selected.'];
+        }
+
+        $notes = trim((string)($data['TechnicianResolutionNotes'] ?? ''));
+        if (mb_strlen($notes) > 1000) {
+            return ['success' => false, 'message' => 'Technician resolution notes cannot exceed 1000 characters.'];
+        }
+
+        if ($rawStatus === 'Resolved' || $rawStatus === 'Completed') {
             $dbStatus = 'Completed';
-            $resDate = date('Y-m-d');
-        } elseif (str_contains($rawStatus, 'In Progress') || $rawStatus === 'In-Progress') {
+            $resDate = !empty($data['ResolutionDate']) ? trim((string)$data['ResolutionDate']) : date('Y-m-d');
+        } elseif ($rawStatus === 'In Progress' || $rawStatus === 'In-Progress') {
             $dbStatus = 'In-Progress';
             $resDate = null;
         } else {
@@ -249,22 +267,23 @@ class MaintenanceService {
                 "UPDATE maintenance 
                  SET AssignedTechnician = ?, 
                      MaintenanceStatus = ?, 
-                     ResolutionDate = ?
+                     ResolutionDate = ?,
+                     TechnicianResolutionNotes = ?
                  WHERE MaintenanceID = ?"
             );
-            $stmt->execute([$technician, $dbStatus, $resDate, $ticket['MaintenanceID']]);
+            $stmt->execute([$technician, $dbStatus, $resDate, $notes !== '' ? $notes : null, $ticket['MaintenanceID']]);
 
-            // Feature 5.5 Auto-Unlock:
+            // Feature 5.5 Auto-Unlock: restore facility only when zero active tickets remain
             $unlocked = false;
             if ($dbStatus === 'Completed') {
                 $checkStmt = $this->db->prepare(
                     "SELECT COUNT(*) FROM maintenance 
-                     WHERE FacilityID = ? AND MaintenanceID != ? AND MaintenanceStatus IN ('Pending', 'In-Progress') AND UrgencyLevel = 'Critical'"
+                     WHERE FacilityID = ? AND MaintenanceID != ? AND MaintenanceStatus IN ('Pending', 'In-Progress')"
                 );
                 $checkStmt->execute([$facilityId, $ticket['MaintenanceID']]);
-                $remainingCritical = (int)$checkStmt->fetchColumn();
+                $remainingActive = (int)$checkStmt->fetchColumn();
 
-                if ($remainingCritical === 0 && $ticket['FacilityStatus'] === 'Under Maintenance') {
+                if ($remainingActive === 0 && $ticket['FacilityStatus'] === 'Under Maintenance') {
                     $restoreStmt = $this->db->prepare(
                         "UPDATE facility SET AvailabilityStatus = 'Available' WHERE FacilityID = ?"
                     );
@@ -386,11 +405,11 @@ class MaintenanceService {
             $stmt = $this->db->prepare("DELETE FROM maintenance WHERE MaintenanceID = ?");
             $stmt->execute([$ticket['MaintenanceID']]);
 
-            // Check if deleting ticket clears last critical issue
+            // Check if deleting ticket clears last active issue
             $facilityId = $ticket['FacilityID'];
             $checkStmt = $this->db->prepare(
                 "SELECT COUNT(*) FROM maintenance 
-                 WHERE FacilityID = ? AND MaintenanceStatus IN ('Pending', 'In-Progress') AND UrgencyLevel = 'Critical'"
+                 WHERE FacilityID = ? AND MaintenanceStatus IN ('Pending', 'In-Progress')"
             );
             $checkStmt->execute([$facilityId]);
             $remaining = (int)$checkStmt->fetchColumn();
@@ -423,14 +442,20 @@ class MaintenanceService {
     public function getStatistics(): array {
         $totalActive = (int)$this->db->query("SELECT COUNT(*) FROM maintenance WHERE MaintenanceStatus IN ('Pending', 'In-Progress')")->fetchColumn();
         $inProgress = (int)$this->db->query("SELECT COUNT(*) FROM maintenance WHERE MaintenanceStatus = 'In-Progress'")->fetchColumn();
-        $resolvedMonth = (int)$this->db->query("SELECT COUNT(*) FROM maintenance WHERE MaintenanceStatus = 'Completed'")->fetchColumn();
+        $resolvedMonth = (int)$this->db->query(
+            "SELECT COUNT(*) FROM maintenance
+             WHERE MaintenanceStatus = 'Completed'
+               AND ResolutionDate IS NOT NULL
+               AND MONTH(ResolutionDate) = MONTH(CURDATE())
+               AND YEAR(ResolutionDate) = YEAR(CURDATE())"
+        )->fetchColumn();
         $lockedVenues = (int)$this->db->query("SELECT COUNT(*) FROM facility WHERE AvailabilityStatus = 'Under Maintenance'")->fetchColumn();
 
         return [
-            'total_active'   => $totalActive ?: 14,
-            'locked_venues'  => $lockedVenues ?: 2,
-            'in_progress'    => $inProgress ?: 5,
-            'resolved_month' => $resolvedMonth ?: 28,
+            'total_active'   => $totalActive,
+            'locked_venues'  => $lockedVenues,
+            'in_progress'    => $inProgress,
+            'resolved_month' => $resolvedMonth,
         ];
     }
 

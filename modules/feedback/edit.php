@@ -14,24 +14,31 @@ $pageTitle = 'Admin Feedback Moderation & Official Reply Panel';
 $activeNav = 'feedback';
 
 $service = new FeedbackService();
+AuthService::requireLogin($_SERVER['REQUEST_URI'] ?? '');
 $currentUser = AuthService::getCurrentUser();
 $isAdmin = AuthService::isAdmin();
+$csrfToken = AuthService::getCsrfToken();
 
 if (AuthService::isTechnician()) {
     header('Location: ../maintenance/index.php');
     exit;
 }
 
-$feedbackId = $_GET['id'] ?? '';
-$action     = $_POST['action'] ?? '';
+$feedbackId = trim((string)($_GET['id'] ?? ''));
+$action     = trim((string)($_POST['action'] ?? ''));
 $returnTo   = trim((string)($_GET['return_to'] ?? $_POST['return_to'] ?? ''));
 
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'update_admin_reply') {
-        $targetId = trim($_POST['FeedbackID'] ?? '');
-        $adminReply = trim($_POST['AdminRemarks'] ?? '');
-        $res = $service->updateReview($targetId, ['AdminRemarks' => $adminReply], true);
+        if (!$isAdmin) {
+            AuthService::setFlash('danger', 'Unauthorized: Administrator access is required.');
+            header('Location: index.php');
+            exit;
+        }
+        $targetId = trim((string)($_POST['FeedbackID'] ?? ''));
+        $adminReply = trim((string)($_POST['AdminRemarks'] ?? ''));
+        $res = $service->updateReview($targetId, ['AdminRemarks' => $adminReply], true, $currentUser['UserID']);
         if ($res['success']) {
             AuthService::setFlash('success', "Official Admin reply updated successfully for {$targetId}! (FR-6.3)");
         } else {
@@ -42,7 +49,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'delete_review') {
-        $targetId = trim($_POST['FeedbackID'] ?? '');
+        if (!$isAdmin) {
+            AuthService::setFlash('danger', 'Unauthorized: Administrator access is required.');
+            header('Location: index.php');
+            exit;
+        }
+        if (!AuthService::verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            AuthService::setFlash('danger', 'Invalid or expired security token. Please try again.');
+            header('Location: edit.php');
+            exit;
+        }
+        $targetId = trim((string)($_POST['FeedbackID'] ?? ''));
         $res = $service->deleteReview($targetId);
         if ($res['success']) {
             AuthService::setFlash('success', "Review {$targetId} permanently deleted from FEEDBACK table. (FR-6.4)");
@@ -54,12 +71,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'reset_demo_spam') {
-        // Helper for evaluator to restore FB-505 if deleted during live testing
+        if (!$isAdmin) {
+            AuthService::setFlash('danger', 'Unauthorized: Administrator access is required.');
+            header('Location: index.php');
+            exit;
+        }
         $db = getDB();
         $check = $db->query("SELECT FeedbackID FROM feedback WHERE FeedbackID = 'FB-505'")->fetchColumn();
         if (!$check) {
-            $db->exec("INSERT INTO feedback (FeedbackID, BookingID, CleanlinessRating, ConditionRating, OverallScore, UserComments, AdminRemarks, SubmissionDate)
-                       VALUES ('FB-505', 'BK-2090', 1, 1, 1.0, 'Buy cheap exam notes at spam-link.example.com!!!', 'Flagged for irrelevant spam content.', '2026-11-18 15:45:00')");
+            $demoBookingId = 'BK-SPAM01';
+            $bExists = $db->prepare("SELECT BookingID FROM booking WHERE BookingID = ?");
+            $bExists->execute([$demoBookingId]);
+            if (!$bExists->fetchColumn()) {
+                $db->prepare("INSERT INTO booking (BookingID, UserID, FacilityID, BookingDate, StartTime, EndTime, Purpose, BookingStatus)
+                              VALUES (?, 'S240112', 'FAC-01', DATE_SUB(CURDATE(), INTERVAL 1 DAY), '09:00:00', '10:00:00', 'Demo Session for Spam Moderation', 'Completed')")
+                   ->execute([$demoBookingId]);
+            }
+            $db->prepare("INSERT INTO feedback (FeedbackID, BookingID, CleanlinessRating, ConditionRating, OverallScore, UserComments, AdminRemarks, SubmissionDate)
+                          VALUES ('FB-505', ?, 1, 1, 1.0, 'Buy cheap exam notes at spam-link.example.com!!!', 'Flagged for irrelevant spam content.', NOW())")
+               ->execute([$demoBookingId]);
             AuthService::setFlash('info', 'Demo spam review #FB-505 re-seeded for testing FR-6.4.');
         }
         header('Location: edit.php');
@@ -67,11 +97,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'update_student_review') {
-        $targetId = trim($_POST['FeedbackID'] ?? '');
-        $res = $service->updateReview($targetId, $_POST, false);
+        $targetId = trim((string)($_POST['FeedbackID'] ?? ''));
+        $targetReview = $service->getReviewById($targetId);
+        $res = $service->updateReview($targetId, $_POST, false, $currentUser['UserID']);
         if ($res['success']) {
             AuthService::setFlash('success', $res['message']);
-            $redirectTarget = ($returnTo === 'completed') ? 'completed.php' : 'index.php?facility_id=FAC-04';
+            $redirectTarget = ($returnTo === 'completed')
+                ? 'completed.php'
+                : ('index.php' . ($targetReview ? '?facility_id=' . urlencode($targetReview['FacilityID']) : ''));
             header('Location: ' . $redirectTarget);
             exit;
         } else {
@@ -80,27 +113,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Fetch all reviews for moderation panel
-$allReviews = $service->getReviews();
+$singleReview = $feedbackId !== '' ? $service->getReviewById($feedbackId) : null;
 
-// Locate FB-504 (or requested ID) and FB-505 (spam)
-$review504 = null;
+if (!$isAdmin) {
+    if (!$singleReview || $singleReview['UserID'] !== $currentUser['UserID']) {
+        AuthService::setFlash('danger', 'Unauthorized: You can only edit your own submitted reviews.');
+        header('Location: index.php');
+        exit;
+    }
+}
+
+// Fetch all reviews for admin moderation panel
+$allReviews = $isAdmin ? $service->getReviews() : [];
 $review505 = null;
 $otherReviews = [];
 
 foreach ($allReviews as $r) {
-    if ($r['FeedbackID'] === 'FB-504') {
-        $review504 = $r;
-    } elseif ($r['FeedbackID'] === 'FB-505' || str_contains(strtolower($r['UserComments'] ?? ''), 'spam')) {
+    if ($singleReview && $r['FeedbackID'] === $singleReview['FeedbackID']) {
+        continue;
+    }
+    if ($r['FeedbackID'] === 'FB-505' || str_contains(strtolower($r['UserComments'] ?? ''), 'spam')) {
         $review505 = $r;
     } else {
         $otherReviews[] = $r;
     }
 }
 
-// If specific ID requested and user is not admin, or user requested student edit view
-$isStudentEditingOwn = (!$isAdmin && !empty($feedbackId));
-$singleReview = !empty($feedbackId) ? $service->getReviewById($feedbackId) : null;
+$isStudentEditingOwn = (!$isAdmin && $singleReview !== null);
 
 require_once __DIR__ . '/../../includes/header.php';
 ?>
@@ -194,7 +233,7 @@ require_once __DIR__ . '/../../includes/header.php';
         </div>
 
         <div style="display: flex; gap: 0.5rem; align-items: center;">
-            <a href="index.php?facility_id=FAC-04" class="btn btn-cancel" style="padding: 0.5rem 1rem; font-size: 0.88rem;">
+            <a href="index.php<?= $singleReview ? '?facility_id=' . urlencode($singleReview['FacilityID']) : '' ?>" class="btn btn-cancel" style="padding: 0.5rem 1rem; font-size: 0.88rem;">
                 &larr; Back to Reviews
             </a>
             <?php if (!$review505): ?>
@@ -206,47 +245,36 @@ require_once __DIR__ . '/../../includes/header.php';
         </div>
     </div>
 
-    <!-- Card 1: Review #FB-504 Official Admin Reply Form -->
-    <?php 
-    $disp504 = $review504 ?: [
-        'FeedbackID' => 'FB-504',
-        'UserID' => 'S240112',
-        'BookingID' => 'BK-2089',
-        'FacilityName' => 'Discussion Room B2',
-        'CleanlinessRating' => 4.5,
-        'ConditionRating' => 4.5,
-        'OverallScore' => 4.5,
-        'UserComments' => 'Air-conditioning worked well and the room was spotless when we arrived. Projector HDMI cable needed a quick wiggle.',
-        'AdminRemarks' => 'Thank you for the feedback! Our technician has replaced the loose HDMI connector in Room B2.'
-    ];
-    ?>
-    <div class="ui-card" style="margin-bottom: 1.5rem; padding: 1.5rem 1.75rem;">
+    <?php if ($singleReview): ?>
+    <!-- Selected Review Official Admin Reply Form -->
+    <div class="ui-card" style="margin-bottom: 1.5rem; padding: 1.5rem 1.75rem; border-left: 4px solid var(--primary-blue);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; flex-wrap: wrap; gap: 0.5rem;">
-            <div style="font-size: 1.05rem; font-weight: 700; color: #0f172a;">
-                #<?= htmlspecialchars($disp504['FeedbackID']) ?> | User: <?= htmlspecialchars($disp504['UserID']) ?> | Facility: <?= htmlspecialchars($disp504['FacilityName']) ?>
+            <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-heading);">
+                #<?= htmlspecialchars($singleReview['FeedbackID']) ?> | User: <?= htmlspecialchars($singleReview['UserID']) ?> | Facility: <?= htmlspecialchars($singleReview['FacilityName']) ?>
             </div>
             <div style="color: #d97706; font-weight: 700; font-size: 0.95rem;">
-                Rating: <?= number_format((float)$disp504['OverallScore'], 1) ?>/5
+                Rating: <?= number_format((float)$singleReview['OverallScore'], 1) ?>/5
             </div>
         </div>
 
-        <p style="margin: 0 0 1.25rem 0; color: #334155; font-size: 0.95rem; line-height: 1.5;">
-            &ldquo;<?= htmlspecialchars($disp504['UserComments']) ?>&rdquo;
+        <p style="margin: 0 0 1.25rem 0; color: var(--text-body); font-size: 0.95rem; line-height: 1.5;">
+            &ldquo;<?= htmlspecialchars($singleReview['UserComments'] ?? 'No comment.') ?>&rdquo;
         </p>
 
-        <form method="POST" action="edit.php">
+        <form method="POST" action="edit.php?id=<?= urlencode($singleReview['FeedbackID']) ?>" style="margin-bottom: 0.75rem;">
             <input type="hidden" name="action" value="update_admin_reply">
-            <input type="hidden" name="FeedbackID" value="<?= htmlspecialchars($disp504['FeedbackID']) ?>">
+            <input type="hidden" name="FeedbackID" value="<?= htmlspecialchars($singleReview['FeedbackID']) ?>">
 
             <div class="form-group" style="margin-bottom: 0.5rem;">
-                <label style="font-size: 0.88rem; font-weight: 700; color: #0f172a; margin-bottom: 0.4rem;">
+                <label style="font-size: 0.88rem; font-weight: 700; color: var(--text-heading); margin-bottom: 0.4rem;">
                     Post / Update Official Admin Reply
                 </label>
                 <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
-                    <input type="text" name="AdminRemarks" 
-                           value="<?= htmlspecialchars($disp504['AdminRemarks'] ?? 'Thank you for the feedback! Our technician has replaced the loose HDMI connector in Room B2.') ?>" 
-                           class="form-control" 
-                           style="flex: 1; min-width: 320px;" 
+                    <input type="text" name="AdminRemarks"
+                           value="<?= htmlspecialchars($singleReview['AdminRemarks'] ?? '') ?>"
+                           class="form-control"
+                           style="flex: 1; min-width: 320px;"
+                           placeholder="Post official admin response..."
                            maxlength="300"
                            required>
                     <button type="submit" class="btn btn-primary-blue" style="white-space: nowrap; padding: 0.65rem 1.25rem;">
@@ -255,9 +283,19 @@ require_once __DIR__ . '/../../includes/header.php';
                 </div>
             </div>
         </form>
-    </div>
 
-    <!-- Card 2: Review #FB-505 Flagged Spam Entry matching UI 6.3 (Red/Pink Card) -->
+        <form method="POST" action="edit.php" onsubmit="return confirm('Permanently delete review #<?= htmlspecialchars($singleReview['FeedbackID'], ENT_QUOTES) ?>?');" style="margin: 0; text-align: right;">
+            <input type="hidden" name="action" value="delete_review">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
+            <input type="hidden" name="FeedbackID" value="<?= htmlspecialchars($singleReview['FeedbackID']) ?>">
+            <button type="submit" class="btn btn-danger-red" style="font-size: 0.82rem; padding: 0.45rem 0.9rem;">
+                Delete Review
+            </button>
+        </form>
+    </div>
+    <?php endif; ?>
+
+    <!-- Flagged Spam Entry Card (Red/Pink Card) -->
     <?php if ($review505): ?>
         <div style="background-color: #fff1f2; border: 1px solid #fecdd3; border-radius: 12px; padding: 1.5rem 1.75rem; margin-bottom: 1.5rem;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
@@ -265,8 +303,9 @@ require_once __DIR__ . '/../../includes/header.php';
                     #<?= htmlspecialchars($review505['FeedbackID']) ?> | Flagged Spam Entry | User: <?= htmlspecialchars($review505['UserID']) ?> | <?= htmlspecialchars($review505['FacilityName']) ?>
                 </div>
 
-                <form method="POST" action="edit.php" onsubmit="return confirm('Are you sure you want to permanently delete invalid review #<?= htmlspecialchars($review505['FeedbackID']) ?> from the database?');" style="margin: 0;">
+                <form method="POST" action="edit.php" onsubmit="return confirm('Are you sure you want to permanently delete invalid review #<?= htmlspecialchars($review505['FeedbackID'], ENT_QUOTES) ?> from the database?');" style="margin: 0;">
                     <input type="hidden" name="action" value="delete_review">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
                     <input type="hidden" name="FeedbackID" value="<?= htmlspecialchars($review505['FeedbackID']) ?>">
                     <button type="submit" class="btn btn-danger-red" style="padding: 0.6rem 1.25rem; font-weight: 700;">
                         Delete Invalid Review
@@ -279,34 +318,40 @@ require_once __DIR__ . '/../../includes/header.php';
                 <span style="font-weight: 600;">Flagged for irrelevant spam content.</span>
             </p>
         </div>
-    <?php else: ?>
-        <div style="background-color: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 12px; padding: 1.25rem 1.75rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center;">
-            <span style="color: #64748b; font-size: 0.9rem;">
-                <strong>Spam entry #FB-505 is currently deleted.</strong> Click "Restore Demo Spam #FB-505" above to re-test spam deletion.
-            </span>
-        </div>
     <?php endif; ?>
 
-    <!-- Additional Moderation Rows if any -->
+    <!-- All Other Reviews -->
     <?php if (!empty($otherReviews)): ?>
-        <div style="margin-top: 2rem;">
-            <h3 style="font-size: 1.1rem; color: var(--text-heading); margin-bottom: 1rem;">Additional Feedback Log Entries</h3>
+        <div style="margin-top: 1.5rem;">
+            <h3 style="font-size: 1.1rem; color: var(--text-heading); margin-bottom: 1rem;">Feedback Log Entries</h3>
             <?php foreach ($otherReviews as $o): ?>
                 <div class="ui-card" style="padding: 1.25rem 1.5rem; margin-bottom: 1rem;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
                         <strong>#<?= htmlspecialchars($o['FeedbackID']) ?> | <?= htmlspecialchars($o['FacilityName']) ?> &bull; Reviewer: <?= htmlspecialchars($o['ReviewerName']) ?></strong>
-                        <span style="color: #d97706; font-weight: 600;">Score: <?= htmlspecialchars((string)$o['OverallScore']) ?>/5.0</span>
+                        <div style="display: flex; align-items: center; gap: 0.75rem;">
+                            <span style="color: #d97706; font-weight: 600;">Score: <?= htmlspecialchars((string)$o['OverallScore']) ?>/5.0</span>
+                            <form method="POST" action="edit.php" onsubmit="return confirm('Permanently delete review #<?= htmlspecialchars($o['FeedbackID'], ENT_QUOTES) ?>?');" style="margin: 0;">
+                                <input type="hidden" name="action" value="delete_review">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
+                                <input type="hidden" name="FeedbackID" value="<?= htmlspecialchars($o['FeedbackID']) ?>">
+                                <button type="submit" class="btn btn-danger-red" style="font-size: 0.78rem; padding: 0.3rem 0.65rem;">Delete</button>
+                            </form>
+                        </div>
                     </div>
-                    <p style="font-size: 0.9rem; color: #475569; margin-bottom: 0.75rem;">&ldquo;<?= htmlspecialchars($o['UserComments'] ?? 'No comment.') ?>&rdquo;</p>
+                    <p style="font-size: 0.9rem; color: var(--text-body); margin-bottom: 0.75rem;">&ldquo;<?= htmlspecialchars($o['UserComments'] ?? 'No comment.') ?>&rdquo;</p>
                     
                     <form method="POST" action="edit.php" style="display: flex; gap: 0.5rem; align-items: center;">
                         <input type="hidden" name="action" value="update_admin_reply">
                         <input type="hidden" name="FeedbackID" value="<?= htmlspecialchars($o['FeedbackID']) ?>">
-                        <input type="text" name="AdminRemarks" value="<?= htmlspecialchars($o['AdminRemarks'] ?? '') ?>" class="form-control" placeholder="Post official admin response..." style="font-size: 0.88rem;">
+                        <input type="text" name="AdminRemarks" value="<?= htmlspecialchars($o['AdminRemarks'] ?? '') ?>" class="form-control" maxlength="300" placeholder="Post official admin response..." style="font-size: 0.88rem;">
                         <button type="submit" class="btn btn-primary-blue" style="font-size: 0.82rem; white-space: nowrap;">Update Reply</button>
                     </form>
                 </div>
             <?php endforeach; ?>
+        </div>
+    <?php elseif (!$singleReview && !$review505): ?>
+        <div class="ui-card" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+            No feedback entries found in the database.
         </div>
     <?php endif; ?>
 

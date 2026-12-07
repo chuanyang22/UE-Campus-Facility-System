@@ -120,6 +120,7 @@ class EquipmentService {
 
     private function ensureCatalogTableReady(): void {
         try {
+            $this->db->exec("ALTER TABLE equipment MODIFY COLUMN Category VARCHAR(60) NOT NULL");
             $this->db->exec(
                 "CREATE TABLE IF NOT EXISTS equipment_catalog (
                     CatalogID INT AUTO_INCREMENT PRIMARY KEY,
@@ -228,7 +229,7 @@ class EquipmentService {
         $stmt = $this->db->prepare(
             "SELECT COALESCE(SUM(BorrowedQty), 0) 
              FROM equipment 
-             WHERE ItemName = ? AND BorrowStatus = 'Borrowed'"
+             WHERE ItemName = ? AND BorrowStatus IN ('Borrowed', 'Damaged', 'Lost')"
         );
         $stmt->execute([$itemName]);
         $currentlyBorrowed = (int)$stmt->fetchColumn();
@@ -438,8 +439,8 @@ class EquipmentService {
                     $errors['BookingID'] = "Cannot loan equipment: Booking status is '{$booking['BookingStatus']}'. Only Confirmed or Checked-In sessions are eligible.";
                 }
 
-                if ($booking['BookingDate'] < date('Y-m-d')) {
-                    $errors['BookingID'] = 'Cannot loan equipment for past sessions.';
+                if ($booking['BookingDate'] < date('Y-m-d') || ($booking['BookingDate'] === date('Y-m-d') && $booking['EndTime'] <= date('H:i:s'))) {
+                    $errors['BookingID'] = 'Cannot loan equipment for past or ended sessions.';
                 }
             }
         }
@@ -636,6 +637,9 @@ class EquipmentService {
         $conditionNotes = trim($conditionNotes);
         if ($conditionNotes === '') {
             $conditionNotes = ($status === 'Returned') ? 'Good' : 'Needs attention';
+        }
+        if (mb_strlen($conditionNotes) > 100) {
+            return ['success' => false, 'message' => 'Condition inspection notes cannot exceed 100 characters.'];
         }
 
         try {

@@ -18,9 +18,10 @@ if (!AuthService::isMaintenanceStaff()) {
 }
 
 $service      = new MaintenanceService();
-$ticketId     = $_GET['id'] ?? 'MT-1042';
+$ticketId     = $_GET['id'] ?? 'MT-5001';
 $isAdmin      = AuthService::isAdmin();
 $isTechnician = AuthService::isTechnician();
+$csrfToken    = AuthService::getCsrfToken();
 
 $ticket = $service->getTicketById($ticketId);
 if (!$ticket) {
@@ -31,6 +32,16 @@ if (!$ticket) {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['delete_ticket'])) {
+        if (!$isAdmin) {
+            AuthService::setFlash('danger', 'Unauthorized: Only Facility Administrators can delete maintenance tickets.');
+            header('Location: index.php');
+            exit;
+        }
+        if (!AuthService::verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            AuthService::setFlash('danger', 'Invalid or expired security token. Please try again.');
+            header('Location: update.php?id=' . urlencode($ticket['MaintenanceID']));
+            exit;
+        }
         $delRes = $service->deleteTicket($ticket['MaintenanceID']);
         if ($delRes['success']) {
             AuthService::setFlash('success', $delRes['message']);
@@ -40,6 +51,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             AuthService::setFlash('danger', $delRes['message']);
         }
     } elseif (isset($_POST['approve_lockdown'])) {
+        if (!$isAdmin) {
+            AuthService::setFlash('danger', 'Unauthorized: Only Facility Administrators can approve lockdowns.');
+            header('Location: update.php?id=' . urlencode($ticket['MaintenanceID']));
+            exit;
+        }
         $appRes = $service->approveVenueLockdown($ticket['MaintenanceID']);
         if ($appRes['success']) {
             AuthService::setFlash('success', $appRes['message']);
@@ -49,6 +65,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: update.php?id=' . urlencode($ticket['MaintenanceID']));
         exit;
     } elseif (isset($_POST['reject_lockdown'])) {
+        if (!$isAdmin) {
+            AuthService::setFlash('danger', 'Unauthorized: Only Facility Administrators can dismiss lockdowns.');
+            header('Location: update.php?id=' . urlencode($ticket['MaintenanceID']));
+            exit;
+        }
         $rejRes = $service->rejectVenueLockdown($ticket['MaintenanceID']);
         if ($rejRes['success']) {
             AuthService::setFlash('info', $rejRes['message']);
@@ -152,7 +173,7 @@ require_once __DIR__ . '/../../includes/header.php';
             <!-- Technician Resolution Notes -->
             <div class="form-group">
                 <label for="TechnicianResolutionNotes">Technician Resolution Notes *</label>
-                <textarea id="TechnicianResolutionNotes" name="TechnicianResolutionNotes" rows="3" class="form-control" placeholder="Describe actions performed, safety tests conducted, and parts replaced..." required><?= htmlspecialchars($ticket['IssueDescription'] ?? 'Replaced damaged wall socket outlet and insulated projector power line. Tested voltage stability; room cleared for student use.') ?></textarea>
+                <textarea id="TechnicianResolutionNotes" name="TechnicianResolutionNotes" rows="3" class="form-control" maxlength="1000" placeholder="Describe actions performed, safety tests conducted, and parts replaced..." required><?= htmlspecialchars((string)($ticket['TechnicianResolutionNotes'] ?? '')) ?></textarea>
             </div>
 
             <!-- Automated Venue Unlock Banner -->
@@ -202,7 +223,7 @@ require_once __DIR__ . '/../../includes/header.php';
             </div>
             <?php if (!empty($ticket['ResolutionDate'])): ?>
                 <div class="metadata-item">
-                    Resolved Timestamp: <?= htmlspecialchars(date('d M Y, 16:15', strtotime($ticket['ResolutionDate']))) ?>
+                    Resolved Date: <?= htmlspecialchars(date('d M Y', strtotime($ticket['ResolutionDate']))) ?>
                 </div>
             <?php endif; ?>
         </div>
@@ -218,6 +239,7 @@ require_once __DIR__ . '/../../includes/header.php';
             </p>
             <form method="POST" action="update.php?id=<?= urlencode($ticket['MaintenanceID']) ?>" onsubmit="return confirm('Permanently delete ticket <?= htmlspecialchars($cleanId) ?>?');">
                 <input type="hidden" name="delete_ticket" value="1">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
                 <button type="submit" class="btn btn-danger-red" style="width: 100%;">
                     Delete / Purge Ticket <?= htmlspecialchars($cleanId) ?>
                 </button>

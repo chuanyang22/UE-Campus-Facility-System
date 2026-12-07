@@ -79,11 +79,13 @@ class MailService {
             ];
         }
 
-        $user = trim(GMAIL_USER);
+        $user = str_replace(["\r", "\n"], '', trim(GMAIL_USER));
         $pass = str_replace(' ', '', trim(GMAIL_APP_PASS));
-        $actualToEmail = self::resolveRecipientEmail($toEmail);
+        $actualToEmail = str_replace(["\r", "\n"], '', self::resolveRecipientEmail($toEmail));
+        $safeToName = str_replace(["\r", "\n", '<', '>'], '', trim($toName));
+        $subject = str_replace(["\r", "\n"], '', $subject);
         if (strcasecmp($actualToEmail, trim($toEmail)) !== 0) {
-            $subject .= " [For: {$toEmail}]";
+            $subject .= ' [For: ' . str_replace(["\r", "\n"], '', $toEmail) . ']';
         }
 
         $socket = @stream_socket_client('tcp://smtp.gmail.com:587', $errno, $errstr, 12);
@@ -134,8 +136,8 @@ class MailService {
         $cmd('DATA');
 
         $headers = [
-            'From: ' . GMAIL_FROM_NAME . " <{$user}>",
-            "To: {$toName} <{$actualToEmail}>",
+            'From: ' . str_replace(["\r", "\n"], '', GMAIL_FROM_NAME) . " <{$user}>",
+            "To: {$safeToName} <{$actualToEmail}>",
             "Subject: =?UTF-8?B?" . base64_encode($subject) . "?=",
             'MIME-Version: 1.0',
             'Content-Type: text/html; charset=UTF-8',

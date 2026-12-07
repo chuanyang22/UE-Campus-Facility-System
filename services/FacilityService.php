@@ -60,14 +60,14 @@ class FacilityService {
      * Generate next sequential Facility ID (e.g., FAC-06)
      */
     public function generateNextFacilityId(): string {
-        $stmt = $this->db->query("SELECT FacilityID FROM facility ORDER BY FacilityID DESC LIMIT 1");
+        $stmt = $this->db->query("SELECT FacilityID FROM facility WHERE FacilityID REGEXP '^FAC-[0-9]+$' ORDER BY CAST(SUBSTRING(FacilityID, 5) AS UNSIGNED) DESC LIMIT 1");
         $lastId = $stmt->fetchColumn();
 
-        if ($lastId && preg_match('/FAC-(\d+)/', (string)$lastId, $matches)) {
+        $nextNum = 1;
+        if ($lastId && preg_match('/^FAC-(\d+)$/', (string)$lastId, $matches)) {
             $nextNum = (int)$matches[1] + 1;
-            return sprintf('FAC-%02d', $nextNum);
         }
-        return 'FAC-06';
+        return sprintf('FAC-%02d', $nextNum);
     }
 
     /**
@@ -399,8 +399,14 @@ class FacilityService {
         }
 
         $hours = trim((string)($data['OperatingHours'] ?? ''));
-        if ($hours === '' || mb_strlen($hours) > 50) {
-            $errors['OperatingHours'] = 'Operating hours are required (e.g., 08:00 - 21:00).';
+        if ($hours === '' || mb_strlen($hours) > 50 || !preg_match('/^(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})$/', $hours, $hm)) {
+            $errors['OperatingHours'] = 'Operating hours must follow HH:MM - HH:MM format (e.g., 08:00 - 21:00).';
+        } else {
+            $openTs  = strtotime('1970-01-01 ' . $hm[1] . ':00 UTC');
+            $closeTs = strtotime('1970-01-01 ' . $hm[2] . ':00 UTC');
+            if ($openTs === false || $closeTs === false || $closeTs <= $openTs) {
+                $errors['OperatingHours'] = 'Operating hours closing time must be after opening time.';
+            }
         }
 
         $status = trim((string)($data['AvailabilityStatus'] ?? 'Available'));

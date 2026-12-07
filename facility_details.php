@@ -38,12 +38,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'quick
         exit;
     }
 
-    $facId = trim((string)($_POST['facility_id'] ?? ''));
-    $bDate = trim((string)($_POST['booking_date'] ?? date('Y-m-d')));
-    $sTime = trim((string)($_POST['start_time'] ?? '08:00')) . ':00';
-    $eTime = trim((string)($_POST['end_time'] ?? '09:00')) . ':00';
+    $facId     = trim((string)($_POST['facility_id'] ?? ''));
+    $bDate     = trim((string)($_POST['booking_date'] ?? date('Y-m-d')));
+    $sTime     = trim((string)($_POST['start_time'] ?? '08:00')) . ':00';
+    $eTime     = trim((string)($_POST['end_time'] ?? '09:00')) . ':00';
+    $purpose   = trim((string)($_POST['purpose'] ?? 'Campus Facility Session'));
+    $partySize = (int)($_POST['party_size'] ?? 1);
 
-    $res = $bookingService->createQuickBooking($bookingUserId, $facId, $bDate, $sTime, $eTime, 'Campus Facility Session');
+    $res = $bookingService->createQuickBooking($bookingUserId, $facId, $bDate, $sTime, $eTime, $purpose, $partySize);
     AuthService::setFlash($res['success'] ? 'success' : 'danger', $res['message']);
 
     if ($res['success']) {
@@ -364,6 +366,17 @@ $isSports = ($selectedFacility['Category'] === 'Sports');
 
                 <div id="selectedRangeSummary" style="background: var(--body-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 0.75rem 1rem; margin-bottom: 1rem; font-size: 0.88rem; color: var(--text-body);">
                     <strong>Selected Time:</strong> <span id="selectedRangeText" style="color: var(--text-muted);">Click a start time and end time above</span>
+                </div>
+
+                <div class="form-grid-2col" style="margin-bottom: 1rem;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="fdPurpose">Purpose (5–200 chars) *</label>
+                        <input type="text" id="fdPurpose" name="purpose" class="form-control" minlength="5" maxlength="200" value="Campus Facility Session" placeholder="e.g. Group Study / Badminton Practice" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="fdPartySize">Party Size (1–<?= (int)$selectedFacility['Capacity'] ?> pax) *</label>
+                        <input type="number" id="fdPartySize" name="party_size" class="form-control" min="1" max="<?= (int)$selectedFacility['Capacity'] ?>" value="1" required>
+                    </div>
                 </div>
 
                 <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
@@ -696,6 +709,34 @@ function renderSlotSelection() {
         }
     }
 }
+
+document.addEventListener('DOMContentLoaded', function() {
+    const params = new URLSearchParams(window.location.search);
+    const qsStart = params.get('start_time') || '';
+    const qsEnd   = params.get('end_time') || '';
+    const hhmmRe  = /^\d{2}:\d{2}$/;
+    if (hhmmRe.test(qsStart) && hhmmRe.test(qsEnd)) {
+        const [sh, sm] = qsStart.split(':').map(Number);
+        const [eh, em] = qsEnd.split(':').map(Number);
+        const sMins = sh * 60 + sm;
+        const eMins = eh * 60 + em;
+        if (eMins > sMins && (eMins - sMins) <= 180) {
+            const buttons = document.querySelectorAll('.slot-pill-btn');
+            let conflict = false;
+            buttons.forEach(function(b) {
+                const bMins = parseInt(b.getAttribute('data-mins'), 10);
+                if (b.getAttribute('data-booked') === '1' && bMins >= sMins && bMins < eMins) {
+                    conflict = true;
+                }
+            });
+            if (!conflict) {
+                firstClickMins = sMins;
+                secondClickMins = eMins;
+                renderSlotSelection();
+            }
+        }
+    }
+});
 </script>
 
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

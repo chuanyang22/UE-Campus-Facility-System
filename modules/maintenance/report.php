@@ -9,6 +9,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../services/MaintenanceService.php';
 
+AuthService::requireLogin($_SERVER['REQUEST_URI'] ?? '');
+
 if (AuthService::isTechnician()) {
     AuthService::setFlash('danger', 'Technicians manage work orders rather than logging new defect tickets.');
     header('Location: index.php');
@@ -138,6 +140,16 @@ require_once __DIR__ . '/../../includes/header.php';
 </div>
 
 <div class="ui-card">
+    <?php if (!empty($errors)): ?>
+        <div class="alert-banner-red" style="margin-bottom: 1.25rem; padding: 0.85rem 1rem; border-radius: 8px;">
+            <strong>Please fix the highlighted errors:</strong>
+            <ul style="margin: 0.35rem 0 0 1.2rem; font-size: 0.86rem;">
+                <?php foreach ($errors as $err): ?>
+                    <li><?= htmlspecialchars($err) ?></li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    <?php endif; ?>
     <form method="POST" action="report.php" id="defectReportForm" autocomplete="off" novalidate>
         
         <!-- Affected Facility (Select First) -->

@@ -24,7 +24,7 @@ $form = [
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if (!empty($_GET['redirect'])) {
-        $_SESSION['redirect_after_login'] = (string)$_GET['redirect'];
+        $_SESSION['redirect_after_login'] = AuthService::sanitizeRedirectTarget((string)$_GET['redirect'], 'index.php');
     } elseif (empty($_GET['from_guard'])) {
         unset($_SESSION['redirect_after_login']);
     }
@@ -53,9 +53,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         unset($_SESSION['redirect_after_login']);
 
         if ($target !== '') {
-            $location = (str_starts_with($target, '/') || str_starts_with($target, 'http'))
-                ? $target
-                : '../../' . ltrim($target, '/');
+            $safeTarget = AuthService::sanitizeRedirectTarget($target, 'index.php');
+            $location = str_starts_with($safeTarget, '/')
+                ? $safeTarget
+                : '../../' . ltrim($safeTarget, '/');
             header('Location: ' . $location);
         } else {
             header('Location: ../../index.php');

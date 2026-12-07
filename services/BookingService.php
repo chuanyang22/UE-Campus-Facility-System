@@ -31,9 +31,29 @@ class BookingService {
     }
 
     /**
+     * Transition 'Checked-In' bookings whose BookingDate + EndTime has passed to 'Completed'.
+     */
+    public function syncCompletedBookings(): int {
+        try {
+            $stmt = $this->db->prepare(
+                "UPDATE booking
+                 SET BookingStatus = 'Completed',
+                     CheckOutTime = COALESCE(CheckOutTime, CONCAT(BookingDate, ' ', EndTime))
+                 WHERE BookingStatus = 'Checked-In'
+                   AND CONCAT(BookingDate, ' ', EndTime) <= NOW()"
+            );
+            $stmt->execute();
+            return $stmt->rowCount();
+        } catch (Throwable $e) {
+            return 0;
+        }
+    }
+
+    /**
      * Retrieve active & upcoming bookings for a user (or all bookings if $activeOnly = false)
      */
     public function getUserBookings(string $userId, bool $activeOnly = true): array {
+        $this->syncCompletedBookings();
         $sql = "SELECT b.*, f.FacilityName, f.LocationBlock, f.Category AS FacilityCategory, f.Capacity, f.AvailabilityStatus
                 FROM booking b
                 JOIN facility f ON b.FacilityID = f.FacilityID
@@ -108,10 +128,15 @@ class BookingService {
      * Unique Feature: Dynamic QR Code Check-in Verification
      * Verifies arrival, updates BookingStatus to 'Checked-In' and logs CheckInTime
      */
-    public function processQrCheckIn(string $bookingId): array {
+    public function processQrCheckIn(string $bookingId, ?string $actingUserId = null, bool $isAdmin = false): array {
+        $this->syncCompletedBookings();
         $booking = $this->getBookingById($bookingId);
         if (!$booking) {
             return ['success' => false, 'message' => "Booking {$bookingId} not found."];
+        }
+
+        if ($actingUserId !== null && !$isAdmin && $booking['UserID'] !== $actingUserId) {
+            return ['success' => false, 'message' => 'Unauthorized: You can only check in to your own bookings.'];
         }
 
         if ($booking['BookingStatus'] === 'Checked-In') {
@@ -133,6 +158,39 @@ class BookingService {
 
         if ($booking['BookingStatus'] === 'Completed') {
             return ['success' => false, 'message' => "Session {$bookingId} has already ended and is marked Completed."];
+        }
+
+        $nowTs   = time();
+        $startTs = strtotime($booking['BookingDate'] . ' ' . $booking['StartTime']);
+        $endTs   = strtotime($booking['BookingDate'] . ' ' . $booking['EndTime']);
+        $today   = date('Y-m-d');
+
+        if ($booking['BookingDate'] !== $today) {
+            return [
+                'success' => false,
+                'message' => 'QR Check-in is only available on the scheduled booking date (' . date('d M Y', strtotime($booking['BookingDate'])) . ').',
+            ];
+        }
+
+        if ($startTs !== false && $nowTs < ($startTs - 900)) {
+            return [
+                'success' => false,
+                'message' => 'Check-in is not open yet. You can check in starting 15 minutes before ' . date('g:i A', $startTs) . '.',
+            ];
+        }
+
+        if ($startTs !== false && $nowTs > ($startTs + 900)) {
+            return [
+                'success' => false,
+                'message' => 'Check-in window expired (more than 15 minutes past ' . date('g:i A', $startTs) . ').',
+            ];
+        }
+
+        if ($endTs !== false && $nowTs > $endTs) {
+            return [
+                'success' => false,
+                'message' => 'Cannot check in: This booking session has already ended.',
+            ];
         }
 
         $now = date('Y-m-d H:i:s');
@@ -314,9 +372,10 @@ class BookingService {
     /**
      * Helper for Demonstration: seed 1..3 overdue bookings so evaluators can test 15-min auto-release & 3-strike penalty
      */
-    public function seedOverdueDemoBookings(int $count = 1): array {
+    public function seedOverdueDemoBookings(int $count = 1, string $userId = 'S240112'): array {
         $count = max(1, min(3, $count));
-        $facilities = ['FAC-05', 'FAC-03', 'FAC-07'];
+        $facRows = $this->db->query("SELECT FacilityID FROM facility ORDER BY FacilityID ASC LIMIT 5")->fetchAll(PDO::FETCH_COLUMN);
+        $facilities = !empty($facRows) ? $facRows : ['FAC-01', 'FAC-02', 'FAC-03', 'FAC-04', 'FAC-05'];
         $today = date('Y-m-d');
         $startTime = date('H:i:s', strtotime('-25 minutes'));
         $endTime   = date('H:i:s', strtotime('+95 minutes'));
@@ -324,19 +383,20 @@ class BookingService {
 
         $stmt = $this->db->prepare(
             "INSERT INTO booking (BookingID, UserID, FacilityID, BookingDate, StartTime, EndTime, Purpose, BookingStatus, CheckInTime, CheckOutTime)
-             VALUES (?, 'S240112', ?, ?, ?, ?, 'Evaluator Demo: Unclaimed Booking', 'Confirmed', NULL, NULL)"
+             VALUES (?, ?, ?, ?, ?, ?, 'Evaluator Demo: Unclaimed Booking', 'Confirmed', NULL, NULL)"
         );
 
         for ($i = 1; $i <= $count; $i++) {
             $demoId = sprintf('BK-OVD%02d', $i);
             $facId  = $facilities[($i - 1) % count($facilities)];
             $this->db->prepare("DELETE FROM booking WHERE BookingID = ?")->execute([$demoId]);
-            $stmt->execute([$demoId, $facId, $today, $startTime, $endTime]);
+            $stmt->execute([$demoId, $userId, $facId, $today, $startTime, $endTime]);
             $createdIds[] = $demoId;
         }
 
         // Ensure any recent StrikeResetAt doesn't mask newly seeded -25 min demo slots
-        $this->db->exec("UPDATE user SET StrikeResetAt = DATE_SUB(NOW(), INTERVAL 30 MINUTE) WHERE UserID = 'S240112' AND StrikeResetAt > DATE_SUB(NOW(), INTERVAL 30 MINUTE)");
+        $resetStmt = $this->db->prepare("UPDATE user SET StrikeResetAt = DATE_SUB(NOW(), INTERVAL 30 MINUTE) WHERE UserID = ? AND StrikeResetAt > DATE_SUB(NOW(), INTERVAL 30 MINUTE)");
+        $resetStmt->execute([$userId]);
 
         return $createdIds;
     }
@@ -344,8 +404,32 @@ class BookingService {
     /**
      * Helper for Demonstration: seed an overdue booking so evaluators can test the 15-min engine live
      */
-    public function seedOverdueDemoBooking(): string {
-        return $this->seedOverdueDemoBookings(1)[0];
+    public function seedOverdueDemoBooking(string $userId = 'S240112'): string {
+        return $this->seedOverdueDemoBookings(1, $userId)[0];
+    }
+
+    private function getFacilityOperatingBounds(array $facility): array {
+        $openHm  = '08:00';
+        $closeHm = '21:00';
+        $hours   = (string)($facility['OperatingHours'] ?? '');
+        if (preg_match('/(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})/', $hours, $m)) {
+            $openHm  = $m[1];
+            $closeHm = $m[2];
+        }
+        $minTs = strtotime("1970-01-01 {$openHm}:00 UTC");
+        $maxTs = strtotime("1970-01-01 {$closeHm}:00 UTC");
+        if ($minTs === false || $maxTs === false || $maxTs <= $minTs) {
+            $openHm  = '08:00';
+            $closeHm = '21:00';
+            $minTs   = strtotime('1970-01-01 08:00:00 UTC');
+            $maxTs   = strtotime('1970-01-01 21:00:00 UTC');
+        }
+        return [
+            'minTs'      => $minTs,
+            'maxTs'      => $maxTs,
+            'openLabel'  => date('g:i A', $minTs),
+            'closeLabel' => date('g:i A', $maxTs),
+        ];
     }
 
     /**
@@ -357,7 +441,8 @@ class BookingService {
         string $bookingDate,
         string $startTime,
         string $endTime,
-        string $purpose
+        string $purpose,
+        int $partySize = 1
     ): array {
         $penalty = $this->getUserPenaltyStatus($userId);
         if ($penalty['is_banned']) {
@@ -367,7 +452,7 @@ class BookingService {
             ];
         }
 
-        $facStmt = $this->db->prepare("SELECT FacilityName, AvailabilityStatus FROM facility WHERE FacilityID = ?");
+        $facStmt = $this->db->prepare("SELECT * FROM facility WHERE FacilityID = ?");
         $facStmt->execute([$facilityId]);
         $facility = $facStmt->fetch();
         if (!$facility) {
@@ -378,6 +463,12 @@ class BookingService {
         }
 
         $purpose = trim($purpose) !== '' ? trim($purpose) : 'Campus Facility Session';
+        if (mb_strlen($purpose) < 5 || mb_strlen($purpose) > 200) {
+            return ['success' => false, 'message' => 'Booking purpose must be between 5 and 200 characters.'];
+        }
+        if ($partySize < 1 || $partySize > (int)$facility['Capacity']) {
+            return ['success' => false, 'message' => "Party size must be between 1 and {$facility['Capacity']} pax for {$facility['FacilityName']}."];
+        }
 
         // Validate booking date is today or up to 2 days in advance
         $todayDate = date('Y-m-d');
@@ -386,14 +477,13 @@ class BookingService {
             return ['success' => false, 'message' => 'Bookings can only be made for today or up to 2 days in advance.'];
         }
 
-        // Validate 30-minute interval slots between 08:00 and 21:00
+        // Validate 30-minute interval slots within facility operating hours
+        $bounds  = $this->getFacilityOperatingBounds($facility);
         $startTs = strtotime("1970-01-01 {$startTime} UTC");
         $endTs   = strtotime("1970-01-01 {$endTime} UTC");
-        $minTs   = strtotime("1970-01-01 08:00:00 UTC");
-        $maxTs   = strtotime("1970-01-01 21:00:00 UTC");
 
-        if ($startTs === false || $endTs === false || $startTs < $minTs || $endTs > $maxTs || $endTs <= $startTs) {
-            return ['success' => false, 'message' => 'Booking time must be between 8:00 AM and 9:00 PM, with end time after start time.'];
+        if ($startTs === false || $endTs === false || $startTs < $bounds['minTs'] || $endTs > $bounds['maxTs'] || $endTs <= $startTs) {
+            return ['success' => false, 'message' => "Booking time must be between {$bounds['openLabel']} and {$bounds['closeLabel']}, with end time after start time."];
         }
         if (($startTs % 1800) !== 0 || ($endTs % 1800) !== 0) {
             return ['success' => false, 'message' => 'Booking slots must be in 30-minute intervals (e.g., 08:00, 08:30).'];
@@ -449,10 +539,10 @@ class BookingService {
 
         try {
             $ins = $this->db->prepare(
-                "INSERT INTO booking (BookingID, UserID, FacilityID, BookingDate, StartTime, EndTime, Purpose, BookingStatus, CheckInTime)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, 'Confirmed', NULL)"
+                "INSERT INTO booking (BookingID, UserID, FacilityID, BookingDate, StartTime, EndTime, Purpose, BookingStatus, CheckInTime, PartySize)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, 'Confirmed', NULL, ?)"
             );
-            $ins->execute([$bookingId, $userId, $facilityId, $bookingDate, $startTime, $endTime, $purpose]);
+            $ins->execute([$bookingId, $userId, $facilityId, $bookingDate, $startTime, $endTime, $purpose, $partySize]);
 
             return [
                 'success'    => true,
@@ -549,15 +639,12 @@ class BookingService {
             return ['target_venue' => null, 'nearest_slots' => [], 'alternative_venues' => []];
         }
 
-        // 1. Find nearest free slots at the SAME venue
+        // 1. Find nearest free slots at the SAME venue (30-min intervals, 08:00 - 21:00)
         $nearestSlots = [];
-        $candidateHours = [
-            '08:00', '09:00', '10:00', '11:00', '12:00', 
-            '13:00', '14:00', '15:00', '16:00', '17:00', 
-            '18:00', '19:00', '20:00'
-        ];
+        $bounds = $this->getFacilityOperatingBounds($targetVenue);
 
-        foreach ($candidateHours as $cStart) {
+        for ($m = 8 * 60; $m <= 20 * 60 + 30; $m += 30) {
+            $cStart    = sprintf('%02d:%02d', intdiv($m, 60), $m % 60);
             $cStartSec = strtotime("{$bookingDate} {$cStart}:00");
             $cEndSec   = $cStartSec + ($durationMin * 60);
             $cEnd      = date('H:i:s', $cEndSec);
@@ -568,8 +655,10 @@ class BookingService {
                 continue;
             }
 
-            // Campus operating hours 08:00 - 22:00
-            if ((int)date('H', $cEndSec) > 22 || ((int)date('H', $cEndSec) === 22 && (int)date('i', $cEndSec) > 0)) {
+            // Respect facility operating hours (default 08:00 - 21:00)
+            $cStartUtc = strtotime("1970-01-01 {$cStartStr} UTC");
+            $cEndUtc   = $cStartUtc + ($durationMin * 60);
+            if ($cStartUtc < $bounds['minTs'] || $cEndUtc > $bounds['maxTs']) {
                 continue;
             }
 
@@ -766,8 +855,8 @@ class BookingService {
 
         if ($purpose === '') {
             $errors['Purpose'] = 'Please describe the booking purpose (e.g. Study Group, Badminton Match).';
-        } elseif (strlen($purpose) < 5) {
-            $errors['Purpose'] = 'Purpose description must be at least 5 characters.';
+        } elseif (mb_strlen($purpose) < 5 || mb_strlen($purpose) > 200) {
+            $errors['Purpose'] = 'Purpose description must be between 5 and 200 characters.';
         }
 
         // Check user penalty status (Tie Sing Wee's 3-strike rule integration)
@@ -987,6 +1076,18 @@ class BookingService {
             return ['success' => false, 'message' => "Cannot reschedule: Only Confirmed bookings can be rescheduled (current status: '{$booking['BookingStatus']}')."];
         }
 
+        $penalty = $this->getUserPenaltyStatus($booking['UserID']);
+        if ($penalty['is_banned']) {
+            return ['success' => false, 'message' => 'Reschedule blocked: Account is under a 3-day No-Show booking suspension until ' . date('d M Y, H:i', strtotime((string)$penalty['ban_until'])) . '.'];
+        }
+
+        $facStmt = $this->db->prepare("SELECT * FROM facility WHERE FacilityID = ?");
+        $facStmt->execute([$booking['FacilityID']]);
+        $facility = $facStmt->fetch();
+        if (!$facility || $facility['AvailabilityStatus'] !== 'Available') {
+            return ['success' => false, 'message' => 'Cannot reschedule: Facility is currently unavailable (' . ($facility['AvailabilityStatus'] ?? 'Unknown') . ').'];
+        }
+
         $today = date('Y-m-d');
         $maxDate = date('Y-m-d', strtotime('+2 days'));
         $newDate = trim($newDate);
@@ -997,13 +1098,15 @@ class BookingService {
         if (strlen($newStartTime) === 5) $newStartTime .= ':00';
         if (strlen($newEndTime) === 5) $newEndTime .= ':00';
 
-        $sTs = strtotime("1970-01-01 {$newStartTime}");
-        $eTs = strtotime("1970-01-01 {$newEndTime}");
-        $minTs = strtotime('1970-01-01 08:00:00');
-        $maxTs = strtotime('1970-01-01 21:00:00');
+        $bounds = $this->getFacilityOperatingBounds($facility);
+        $sTs = strtotime("1970-01-01 {$newStartTime} UTC");
+        $eTs = strtotime("1970-01-01 {$newEndTime} UTC");
 
-        if ($sTs === false || $eTs === false || $sTs < $minTs || $eTs > $maxTs || $eTs <= $sTs) {
-            return ['success' => false, 'message' => 'Time range must be between 8:00 AM and 9:00 PM.'];
+        if ($sTs === false || $eTs === false || $sTs < $bounds['minTs'] || $eTs > $bounds['maxTs'] || $eTs <= $sTs) {
+            return ['success' => false, 'message' => "Time range must be between {$bounds['openLabel']} and {$bounds['closeLabel']}."];
+        }
+        if (($sTs % 1800) !== 0 || ($eTs % 1800) !== 0) {
+            return ['success' => false, 'message' => 'Booking slots must be in 30-minute intervals.'];
         }
         $durationMins = ($eTs - $sTs) / 60;
         if ($durationMins < 30 || $durationMins > 180) {
@@ -1025,8 +1128,10 @@ class BookingService {
         $vStmt->execute([$booking['FacilityID'], $newDate, $bookingId, $newEndTime, $newStartTime]);
         if ($vConflict = $vStmt->fetch()) {
             return [
-                'success' => false,
-                'message' => 'Time conflict on this venue (' . substr($vConflict['StartTime'], 0, 5) . ' - ' . substr($vConflict['EndTime'], 0, 5) . '). Please select another slot.',
+                'success'     => false,
+                'conflict'    => true,
+                'suggestions' => $this->suggestAlternativeSlotsAndVenues($booking['FacilityID'], $newDate, $newStartTime, $newEndTime, (int)($booking['PartySize'] ?? 1)),
+                'message'     => 'Time conflict on this venue (' . substr($vConflict['StartTime'], 0, 5) . ' - ' . substr($vConflict['EndTime'], 0, 5) . '). Please select another slot.',
             ];
         }
 
@@ -1062,6 +1167,7 @@ class BookingService {
      * Process 3.2: Retrieve bookings with rich filters (search, status, date, role)
      */
     public function getFilteredBookings(array $filters = [], ?string $userId = null): array {
+        $this->syncCompletedBookings();
         $sql = "SELECT b.*, f.FacilityName, f.LocationBlock, f.Category AS FacilityCategory, f.Capacity, f.AvailabilityStatus,
                        u.FullName AS UserName, u.CampusEmail, u.UserRole,
                        (SELECT COUNT(*) FROM equipment eq WHERE eq.BookingID = b.BookingID) AS EquipmentCount

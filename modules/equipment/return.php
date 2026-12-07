@@ -145,7 +145,7 @@ require_once __DIR__ . '/../../includes/header.php';
             <label class="form-label" for="ConditionOnReturn" style="font-weight: 700;">
                 Condition Inspection Notes <span style="color: #dc2626;">*</span>
             </label>
-            <textarea id="ConditionOnReturn" name="ConditionOnReturn" class="form-control" rows="3" 
+            <textarea id="ConditionOnReturn" name="ConditionOnReturn" class="form-control" rows="3" maxlength="100"
                       placeholder="Detail physical inspection: check frame, cables, pins, or missing accessories..." required><?= htmlspecialchars($loan['ConditionOnReturn'] ?? 'Good condition upon return.') ?></textarea>
             
             <div style="margin-top: 0.5rem; display: flex; gap: 0.4rem; flex-wrap: wrap; font-size: 0.8rem;">

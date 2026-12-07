@@ -284,7 +284,7 @@ function onItemChange() {
 
     const stockHint = document.getElementById('stockHint');
     if (stockHint) {
-        stockHint.innerHTML = `Stock available: <strong>${stock} ${unit}</strong>.`;
+        stockHint.textContent = `Stock available: ${stock} ${unit}.`;
     }
 
     const qtyInput = document.getElementById('BorrowedQty');

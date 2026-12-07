@@ -63,9 +63,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($user['UserRole'] === 'Technician') {
                 header('Location: ../maintenance/index.php');
             } elseif ($target !== '') {
-                $location = (str_starts_with($target, '/') || str_starts_with($target, 'http'))
-                    ? $target
-                    : '../../' . ltrim($target, '/');
+                $safeTarget = AuthService::sanitizeRedirectTarget($target, 'index.php');
+                $location = str_starts_with($safeTarget, '/')
+                    ? $safeTarget
+                    : '../../' . ltrim($safeTarget, '/');
                 header('Location: ' . $location);
             } else {
                 header('Location: ../../index.php');

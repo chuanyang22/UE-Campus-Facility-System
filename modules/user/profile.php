@@ -230,9 +230,11 @@ require_once __DIR__ . '/../../includes/header.php';
             <a href="edit_profile.php" class="btn btn-outline-blue" style="flex: 1; text-align: center; font-size: 0.88rem;">
                 Edit Profile
             </a>
-            <a href="../booking/index.php" class="btn btn-primary-blue" style="flex: 1; text-align: center; font-size: 0.88rem;">
-                My Bookings &rarr;
-            </a>
+            <?php if (!AuthService::isTechnician() && !AuthService::isAdmin()): ?>
+                <a href="../booking/index.php" class="btn btn-primary-blue" style="flex: 1; text-align: center; font-size: 0.88rem;">
+                    My Bookings &rarr;
+                </a>
+            <?php endif; ?>
         </div>
         <div style="margin-top: 0.65rem;">
             <button type="button" onclick="openSignOutModal()" class="btn btn-danger-red" style="width: 100%; justify-content: center; font-size: 0.88rem;" title="Sign out of your account">

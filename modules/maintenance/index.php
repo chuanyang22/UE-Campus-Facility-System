@@ -167,7 +167,7 @@ require_once __DIR__ . '/../../includes/header.php';
                                     <?= htmlspecialchars($statusDisplay) ?>
                                 </span>
                             </td>
-                            <td><?= htmlspecialchars(date('d M Y, H:i', strtotime($t['ScheduledDate']))) ?></td>
+                            <td><?= htmlspecialchars(date('d M Y', strtotime($t['ScheduledDate']))) ?></td>
                             <td style="white-space: nowrap; width: 140px;">
                                 <a href="update.php?id=<?= urlencode($t['MaintenanceID']) ?>" class="btn btn-outline-blue" style="white-space: nowrap;">
                                     <?= htmlspecialchars($t['MaintenanceStatus'] === 'Completed' ? t('btn_view_details') : t('btn_manage_update')) ?>

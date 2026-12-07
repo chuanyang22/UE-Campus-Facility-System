@@ -64,7 +64,7 @@ CREATE TABLE `equipment` (
   `EquipmentID` varchar(10) NOT NULL,
   `BookingID` varchar(10) NOT NULL,
   `ItemName` varchar(100) NOT NULL,
-  `Category` enum('Sports Gear','AV Accessories','Stationery') NOT NULL,
+  `Category` varchar(60) NOT NULL,
   `BorrowedQty` int(11) NOT NULL DEFAULT 1,
   `BorrowStatus` enum('Borrowed','Returned','Damaged','Lost') DEFAULT 'Borrowed',
   `ConditionOnReturn` varchar(100) DEFAULT 'Good'
@@ -92,19 +92,24 @@ CREATE TABLE `facility` (
   `Category` enum('Sports','Academic') NOT NULL,
   `LocationBlock` varchar(50) NOT NULL,
   `Capacity` int(11) NOT NULL,
-  `AvailabilityStatus` enum('Available','Under Maintenance','Closed') DEFAULT 'Available'
+  `AvailabilityStatus` enum('Available','Under Maintenance','Closed') DEFAULT 'Available',
+  `HasAircond` tinyint(1) NOT NULL DEFAULT 1,
+  `OperatingHours` varchar(50) NOT NULL DEFAULT '08:00 - 21:00',
+  `FloorZone` varchar(100) DEFAULT NULL,
+  `Description` text DEFAULT NULL,
+  `RulesGuidelines` text DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Dumping data for table `facility`
 --
 
-INSERT INTO `facility` (`FacilityID`, `FacilityName`, `Category`, `LocationBlock`, `Capacity`, `AvailabilityStatus`) VALUES
-('FAC-01', 'Library Discussion Room 1', 'Academic', 'Library Block A, Level 2', 6, 'Available'),
-('FAC-02', 'Library Discussion Room 2', 'Academic', 'Library Block A, Level 2', 8, 'Available'),
-('FAC-03', 'Badminton Court 1', 'Sports', 'Sports Complex Hall 1', 6, 'Available'),
-('FAC-04', 'Badminton Court 2', 'Sports', 'Sports Complex Hall 1', 4, 'Under Maintenance'),
-('FAC-05', 'Futsal Court A', 'Sports', 'Outdoor Sports Zone', 10, 'Available');
+INSERT INTO `facility` (`FacilityID`, `FacilityName`, `Category`, `LocationBlock`, `Capacity`, `AvailabilityStatus`, `HasAircond`) VALUES
+('FAC-01', 'Library Discussion Room 1', 'Academic', 'Library Block A, Level 2', 6, 'Available', 1),
+('FAC-02', 'Library Discussion Room 2', 'Academic', 'Library Block A, Level 2', 8, 'Available', 1),
+('FAC-03', 'Badminton Court 1', 'Sports', 'Sports Complex Hall 1', 6, 'Available', 1),
+('FAC-04', 'Badminton Court 2', 'Sports', 'Sports Complex Hall 1', 4, 'Under Maintenance', 1),
+('FAC-05', 'Futsal Court A', 'Sports', 'Outdoor Sports Zone', 10, 'Available', 0);
 
 -- --------------------------------------------------------
 
@@ -150,7 +155,8 @@ CREATE TABLE `maintenance` (
   `ScheduledDate` date NOT NULL,
   `ResolutionDate` date DEFAULT NULL,
   `MaintenanceStatus` enum('Pending','In-Progress','Completed','Archived') DEFAULT 'Pending',
-  `LockdownStatus` varchar(50) DEFAULT 'None'
+  `LockdownStatus` varchar(50) DEFAULT 'None',
+  `TechnicianResolutionNotes` text DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
@@ -177,6 +183,9 @@ CREATE TABLE `user` (
   `AccountStatus` enum('Active','Suspended','Inactive') DEFAULT 'Active',
   `BookingBanUntil` datetime DEFAULT NULL,
   `StrikeResetAt` datetime DEFAULT NULL,
+  `AvatarPath` varchar(255) DEFAULT NULL,
+  `DateOfBirth` date DEFAULT NULL,
+  `Gender` varchar(20) DEFAULT NULL,
   `PasswordHash` varchar(255) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
@@ -193,6 +202,59 @@ INSERT INTO `user` (`UserID`, `FullName`, `CampusEmail`, `PhoneNo`, `UserRole`, 
 ('A1004', 'Admin Facilities', 'af-a1004@admin.campus.edu', '019-9988770', 'Admin', 'Active', '$2y$10$e8wFwO4q49tX6iV0v3cQyeC.kR11GfZo23YhZz6Lqm8.W4E2Z9jKm'),
 ('T0001', 'Encik Hafiz Rahman', 'ehr-t0001@tech.campus.edu', '012-7788990', 'Technician', 'Active', '$2y$10$e8wFwO4q49tX6iV0v3cQyeC.kR11GfZo23YhZz6Lqm8.W4E2Z9jKm'),
 ('S240113', 'Tie Sing Wee', 'tsw-s240113@student.campus.edu', '012-8877665', 'Student', 'Active', '$2y$10$u.NV4QjZL9f6rYpx.xaVqu9.XRif5o8yxa93iZtXlk.W5fEGOGpee');
+
+--
+-- Table structure for table `equipment_catalog`
+--
+
+DROP TABLE IF EXISTS `equipment_catalog`;
+CREATE TABLE `equipment_catalog` (
+  `CatalogID` int(11) NOT NULL AUTO_INCREMENT,
+  `ItemName` varchar(120) NOT NULL,
+  `Category` varchar(60) NOT NULL,
+  `TotalStock` int(11) NOT NULL DEFAULT 10,
+  `UnitLabel` varchar(30) NOT NULL DEFAULT 'units',
+  `SuitableFor` varchar(30) NOT NULL DEFAULT 'All',
+  `Description` text DEFAULT NULL,
+  PRIMARY KEY (`CatalogID`),
+  UNIQUE KEY `ItemName` (`ItemName`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `password_resets`
+--
+
+DROP TABLE IF EXISTS `password_resets`;
+CREATE TABLE `password_resets` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `UserID` varchar(10) NOT NULL,
+  `TokenHash` varchar(64) NOT NULL,
+  `ExpiresAt` datetime NOT NULL,
+  `CreatedAt` datetime DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `fk_pw_reset_user` (`UserID`),
+  CONSTRAINT `fk_pw_reset_user` FOREIGN KEY (`UserID`) REFERENCES `user` (`UserID`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `login_otps`
+--
+
+DROP TABLE IF EXISTS `login_otps`;
+CREATE TABLE `login_otps` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `UserID` varchar(10) NOT NULL,
+  `OtpHash` varchar(64) NOT NULL,
+  `ExpiresAt` datetime NOT NULL,
+  `CreatedAt` datetime DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `fk_login_otp_user` (`UserID`),
+  CONSTRAINT `fk_login_otp_user` FOREIGN KEY (`UserID`) REFERENCES `user` (`UserID`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Indexes for dumped tables

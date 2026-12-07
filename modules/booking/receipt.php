@@ -33,6 +33,12 @@ $activeNav = 'bookings';
 $currentUser = AuthService::getCurrentUser();
 $isAdmin     = AuthService::isAdmin();
 
+if (!$isAdmin && $booking['UserID'] !== $currentUser['UserID']) {
+    AuthService::setFlash('danger', 'Unauthorized: You can only view your own booking receipts.');
+    header('Location: index.php');
+    exit;
+}
+
 // Determine status badge class
 $status = $booking['BookingStatus'];
 $badgeClass = 'badge-confirmed';
@@ -222,11 +228,13 @@ require_once __DIR__ . '/../../includes/header.php';
         </div>
 
         <?php if ($canCancel): ?>
-            <a href="cancel.php?id=<?= urlencode($booking['BookingID']) ?>" 
-               onclick="return confirm('Are you sure you want to cancel booking <?= htmlspecialchars($booking['BookingID']) ?>? This action is permanent.');" 
-               class="btn btn-danger-red" style="font-size: 0.85rem; padding: 0.45rem 0.95rem;">
-                Cancel This Reservation
-            </a>
+            <form method="POST" action="cancel.php" style="margin: 0;" onsubmit="return confirm('Are you sure you want to cancel booking <?= htmlspecialchars($booking['BookingID'], ENT_QUOTES) ?>? This action is permanent.');">
+                <input type="hidden" name="id" value="<?= htmlspecialchars($booking['BookingID']) ?>">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(AuthService::getCsrfToken()) ?>">
+                <button type="submit" class="btn btn-danger-red" style="font-size: 0.85rem; padding: 0.45rem 0.95rem;">
+                    Cancel This Reservation
+                </button>
+            </form>
         <?php endif; ?>
     </div>
 </div>

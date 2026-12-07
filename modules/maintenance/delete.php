@@ -9,8 +9,13 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../services/MaintenanceService.php';
 
-$ticketId = $_GET['id'] ?? '';
-$service  = new MaintenanceService();
+$service = new MaintenanceService();
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    AuthService::setFlash('danger', 'Invalid request method. Maintenance tickets must be deleted via POST.');
+    header('Location: index.php');
+    exit;
+}
 
 if (!AuthService::isAdmin()) {
     AuthService::setFlash('danger', 'Unauthorized: Only Facility Administrators can delete maintenance tickets.');
@@ -18,7 +23,15 @@ if (!AuthService::isAdmin()) {
     exit;
 }
 
-if (!empty($ticketId)) {
+if (!AuthService::verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+    AuthService::setFlash('danger', 'Invalid or expired security token.');
+    header('Location: index.php');
+    exit;
+}
+
+$ticketId = trim((string)($_POST['id'] ?? $_POST['MaintenanceID'] ?? ''));
+
+if ($ticketId !== '') {
     $result = $service->deleteTicket($ticketId);
     if ($result['success']) {
         AuthService::setFlash('success', $result['message']);

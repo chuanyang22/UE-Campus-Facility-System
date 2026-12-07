@@ -20,7 +20,7 @@ $rememberMe  = ($identifier !== '');
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if (!empty($_GET['redirect'])) {
-        $_SESSION['redirect_after_login'] = (string)$_GET['redirect'];
+        $_SESSION['redirect_after_login'] = AuthService::sanitizeRedirectTarget((string)$_GET['redirect'], 'index.php');
     } elseif (empty($_GET['from_guard'])) {
         unset($_SESSION['redirect_after_login']);
     }
@@ -93,7 +93,7 @@ require_once __DIR__ . '/../../includes/header.php';
             <div class="form-group">
                 <label for="identifier">Student ID or Email</label>
                 <input type="text" id="identifier" name="identifier" class="form-control"
-                       placeholder="e.g. S240112 or at-s240112@student.campus.edu"
+                       placeholder="e.g. S240112 or s-s240112@student.campus.edu"
                        value="<?= htmlspecialchars($identifier) ?>" required autofocus>
             </div>
 
