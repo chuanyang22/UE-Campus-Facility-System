@@ -63,7 +63,7 @@ DROP TABLE IF EXISTS `equipment`;
 CREATE TABLE `equipment` (
   `EquipmentID` varchar(10) NOT NULL,
   `BookingID` varchar(10) NOT NULL,
-  `ItemName` varchar(100) NOT NULL,
+  `ItemName` varchar(120) NOT NULL,
   `Category` varchar(60) NOT NULL,
   `BorrowedQty` int(11) NOT NULL DEFAULT 1,
   `BorrowStatus` enum('Borrowed','Returned','Damaged','Lost') DEFAULT 'Borrowed',

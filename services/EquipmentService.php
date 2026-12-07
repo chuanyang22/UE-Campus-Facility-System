@@ -120,6 +120,7 @@ class EquipmentService {
 
     private function ensureCatalogTableReady(): void {
         try {
+            $this->db->exec("ALTER TABLE equipment MODIFY COLUMN ItemName VARCHAR(120) NOT NULL");
             $this->db->exec("ALTER TABLE equipment MODIFY COLUMN Category VARCHAR(60) NOT NULL");
             $this->db->exec(
                 "CREATE TABLE IF NOT EXISTS equipment_catalog (
@@ -333,17 +334,27 @@ class EquipmentService {
             return ['success' => false, 'message' => "Another item named '{$name}' already exists."];
         }
 
-        $stmt = $this->db->prepare(
-            "UPDATE equipment_catalog
-             SET ItemName = ?, Category = ?, TotalStock = ?, UnitLabel = ?, SuitableFor = ?, Description = ?
-             WHERE CatalogID = ?"
-        );
-        $stmt->execute([$name, $cat, $stock, $unit, $suitable, $desc !== '' ? $desc : null, $catalogId]);
+        try {
+            $this->db->beginTransaction();
+            $stmt = $this->db->prepare(
+                "UPDATE equipment_catalog
+                 SET ItemName = ?, Category = ?, TotalStock = ?, UnitLabel = ?, SuitableFor = ?, Description = ?
+                 WHERE CatalogID = ?"
+            );
+            $stmt->execute([$name, $cat, $stock, $unit, $suitable, $desc !== '' ? $desc : null, $catalogId]);
 
-        // Keep equipment records aligned if renamed or recategorized
-        if ($existing['ItemName'] !== $name || $existing['Category'] !== $cat) {
-            $sync = $this->db->prepare("UPDATE equipment SET ItemName = ?, Category = ? WHERE ItemName = ?");
-            $sync->execute([$name, $cat, $existing['ItemName']]);
+            // Keep equipment records aligned if renamed or recategorized
+            if ($existing['ItemName'] !== $name || $existing['Category'] !== $cat) {
+                $sync = $this->db->prepare("UPDATE equipment SET ItemName = ?, Category = ? WHERE ItemName = ?");
+                $sync->execute([$name, $cat, $existing['ItemName']]);
+            }
+            $this->db->commit();
+        } catch (PDOException $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            error_log('Equipment catalog update error: ' . $e->getMessage());
+            return ['success' => false, 'message' => 'Could not update the catalog item. Please try again.'];
         }
 
         return ['success' => true, 'message' => "Updated '{$name}' ({$stock} {$unit}, {$cat})."];
@@ -424,6 +435,8 @@ class EquipmentService {
 
         if ($itemName === '') {
             $errors['ItemName'] = 'Please select an equipment item.';
+        } elseif (mb_strlen($itemName) > 120) {
+            $errors['ItemName'] = 'Equipment item name cannot exceed 120 characters.';
         }
 
         if ($qty < 1 || $qty > 10) {
@@ -459,33 +472,43 @@ class EquipmentService {
             }
         }
 
+        // Verify ItemName exists in equipment_catalog
+        $catalogItem = null;
+        if ($itemName !== '' && !isset($errors['ItemName'])) {
+            $catLookup = $this->db->prepare(
+                "SELECT CatalogID, ItemName, Category, TotalStock, SuitableFor
+                 FROM equipment_catalog
+                 WHERE ItemName = ?
+                 LIMIT 1"
+            );
+            $catLookup->execute([$itemName]);
+            $catalogItem = $catLookup->fetch() ?: null;
+            if (!$catalogItem) {
+                $errors['ItemName'] = 'Selected equipment item does not exist in the catalog.';
+            }
+        }
+
         // Validate Category against catalog categories
         $validCats = $this->getCatalogCategories();
         if (!in_array($category, $validCats, true)) {
-            // Auto detect from catalog if possible
-            $cLookup = $this->db->prepare("SELECT Category FROM equipment_catalog WHERE ItemName = ? LIMIT 1");
-            $cLookup->execute([$itemName]);
-            $foundCat = $cLookup->fetchColumn();
-            if ($foundCat) {
-                $category = (string)$foundCat;
+            if ($catalogItem) {
+                $category = (string)$catalogItem['Category'];
             } else {
                 $errors['Category'] = 'Invalid equipment category.';
             }
         }
 
         // Validate venue suitability for selected item
-        if ($booking && $itemName !== '') {
-            $suitStmt = $this->db->prepare("SELECT SuitableFor FROM equipment_catalog WHERE ItemName = ? LIMIT 1");
-            $suitStmt->execute([$itemName]);
-            $suitable = (string)($suitStmt->fetchColumn() ?: 'All');
+        if ($booking && $catalogItem) {
+            $suitable = (string)($catalogItem['SuitableFor'] ?? 'All');
             if (!self::isItemAllowedForVenue($itemName, $suitable, (string)$booking['FacilityName'], (string)$booking['FacilityCategory'])) {
                 $errors['ItemName'] = "'{$itemName}' cannot be borrowed for {$booking['FacilityName']} bookings.";
             }
         }
 
         // Check stock availability
-        if ($itemName !== '') {
-            $available = $this->calculateAvailableStock($itemName);
+        if ($catalogItem) {
+            $available = $this->calculateAvailableStock($itemName, (int)$catalogItem['TotalStock']);
             if ($qty > $available) {
                 $errors['BorrowedQty'] = "Stock shortage: Only {$available} unit(s) of '{$itemName}' currently available.";
             }
@@ -615,6 +638,12 @@ class EquipmentService {
         }
         if ($loan['BorrowStatus'] !== 'Borrowed') {
             return ['success' => false, 'message' => "Cannot cancel: Equipment status is already '{$loan['BorrowStatus']}'."];
+        }
+        if (in_array($loan['BookingStatus'], ['Checked-In', 'Completed'], true)) {
+            return ['success' => false, 'message' => "Cannot cancel: Booking {$loan['BookingID']} is already '{$loan['BookingStatus']}'. Please return equipment at the counter for inspection."];
+        }
+        if (strtotime($loan['BookingDate'] . ' ' . $loan['EndTime']) <= time()) {
+            return ['success' => false, 'message' => 'Cannot cancel equipment borrow after the booked session has ended.'];
         }
 
         $del = $this->db->prepare("DELETE FROM equipment WHERE EquipmentID = ?");

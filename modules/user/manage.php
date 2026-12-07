@@ -68,7 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: manage.php?id=' . urlencode($userId));
         exit;
     } else {
-        $res = $userService->adminUpdateUser($userId, $_POST);
+        $res = $userService->adminUpdateUser($userId, $_POST, $currentUser['UserID']);
         if ($res['success']) {
             if ($userId === $currentUser['UserID']) {
                 AuthService::setActiveUser($userId);
@@ -546,9 +546,11 @@ require_once __DIR__ . '/../../includes/header.php';
                         <a href="../booking/index.php?user_id=<?= urlencode($user['UserID']) ?>" class="btn btn-outline-blue" style="flex: 1; font-size: 0.84rem; padding: 0.45rem 0.75rem; text-align: center;">
                             View Bookings
                         </a>
-                        <a href="../facility/index.php?for_user_id=<?= urlencode($user['UserID']) ?>" class="btn btn-primary-blue" style="flex: 1; font-size: 0.84rem; padding: 0.45rem 0.75rem; text-align: center;">
-                            + Book for User
-                        </a>
+                        <?php if (in_array($user['UserRole'], ['Student', 'Staff'], true) && $user['AccountStatus'] === 'Active'): ?>
+                            <a href="../facility/index.php?for_user_id=<?= urlencode($user['UserID']) ?>" class="btn btn-primary-blue" style="flex: 1; font-size: 0.84rem; padding: 0.45rem 0.75rem; text-align: center;">
+                                + Book for User
+                            </a>
+                        <?php endif; ?>
                     </div>
                 <?php endif; ?>
             </div>

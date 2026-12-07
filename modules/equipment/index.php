@@ -330,7 +330,7 @@ require_once __DIR__ . '/../../includes/header.php';
                                                 </button>
                                             </form>
                                         <?php endif; ?>
-                                    <?php elseif ($loan['BorrowStatus'] === 'Borrowed'): ?>
+                                    <?php elseif ($loan['BorrowStatus'] === 'Borrowed' && !in_array($loan['BookingStatus'], ['Checked-In', 'Completed'], true) && strtotime($loan['BookingDate'] . ' ' . $loan['EndTime']) > time()): ?>
                                         <form method="POST" action="cancel.php" style="margin: 0;" onsubmit="return confirm(<?= js_attr('Cancel borrowed item ' . $loan['ItemName'] . ' (' . $loan['EquipmentID'] . ')?') ?>);">
                                             <input type="hidden" name="id" value="<?= htmlspecialchars($loan['EquipmentID']) ?>">
                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(AuthService::getCsrfToken()) ?>">

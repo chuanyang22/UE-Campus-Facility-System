@@ -156,6 +156,9 @@ function initUeCustomSelects() {
         function syncFromSelect() {
             var opt = sel.options[sel.selectedIndex];
             lbl.textContent = opt ? opt.text : '';
+            btn.disabled = !!sel.disabled;
+            btn.style.opacity = sel.disabled ? '0.6' : '';
+            btn.style.cursor = sel.disabled ? 'not-allowed' : '';
             menu.querySelectorAll('.ue-select-item').forEach(function (item) {
                 item.classList.toggle('is-active', item.dataset.val === sel.value);
             });
@@ -204,6 +207,7 @@ function initUeCustomSelects() {
         });
 
         sel.addEventListener('change', syncFromSelect);
+        sel.addEventListener('ue:refresh', buildOptions);
         sel.style.display = 'none';
         sel.parentNode.insertBefore(wrap, sel.nextSibling);
         wrap.appendChild(btn);

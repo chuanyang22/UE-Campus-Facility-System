@@ -404,9 +404,15 @@ function renderBookingCard(array $b, bool $isAdmin, array $currentUser): void {
                 <?php endif; ?>
 
                 <?php if ($status === 'Completed' && !$isAdmin): ?>
-                    <a href="../feedback/submit.php?booking_id=<?= urlencode($b['BookingID']) ?>" class="btn btn-primary-blue" style="font-size: 0.85rem; padding: 0.45rem 0.9rem; width: 100%; box-sizing: border-box; justify-content: center;">
-                        ★ Rate Session
-                    </a>
+                    <?php if (!empty($b['FeedbackID'])): ?>
+                        <a href="../feedback/edit.php?id=<?= urlencode($b['FeedbackID']) ?>" class="btn btn-outline-blue" style="font-size: 0.85rem; padding: 0.45rem 0.9rem; width: 100%; box-sizing: border-box; justify-content: center;">
+                            &#9998; Edit Review
+                        </a>
+                    <?php else: ?>
+                        <a href="../feedback/submit.php?booking_id=<?= urlencode($b['BookingID']) ?>" class="btn btn-primary-blue" style="font-size: 0.85rem; padding: 0.45rem 0.9rem; width: 100%; box-sizing: border-box; justify-content: center;">
+                            ★ Rate Session
+                        </a>
+                    <?php endif; ?>
                 <?php endif; ?>
 
                 <?php if ($canCancel): ?>

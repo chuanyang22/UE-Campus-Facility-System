@@ -36,6 +36,14 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $selectedBookingId === '') {
     exit;
 }
 
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $selectedBookingId !== '') {
+    $existingReviews = $service->getReviews(['booking_id' => $selectedBookingId]);
+    if (!empty($existingReviews) && ($existingReviews[0]['UserID'] ?? '') === $currentUser['UserID']) {
+        header('Location: edit.php?id=' . urlencode($existingReviews[0]['FeedbackID']));
+        exit;
+    }
+}
+
 $availableBookings = $service->getCompletedBookingsWithoutFeedback(
     AuthService::isAdmin() ? null : $currentUser['UserID']
 );

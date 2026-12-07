@@ -113,7 +113,7 @@ class BookingService {
      */
     public function getBookingById(string $bookingId): ?array {
         $stmt = $this->db->prepare(
-            "SELECT b.*, f.FacilityName, f.LocationBlock, f.Category AS FacilityCategory, u.FullName AS UserName, u.CampusEmail
+            "SELECT b.*, f.FacilityName, f.LocationBlock, f.Category AS FacilityCategory, f.AvailabilityStatus AS FacilityStatus, u.FullName AS UserName, u.CampusEmail
              FROM booking b
              JOIN facility f ON b.FacilityID = f.FacilityID
              JOIN user u ON b.UserID = u.UserID
@@ -158,6 +158,10 @@ class BookingService {
 
         if ($booking['BookingStatus'] === 'Completed') {
             return ['success' => false, 'message' => "Session {$bookingId} has already ended and is marked Completed."];
+        }
+
+        if (($booking['FacilityStatus'] ?? 'Available') !== 'Available') {
+            return ['success' => false, 'message' => "Cannot check in: {$booking['FacilityName']} is currently {$booking['FacilityStatus']}."];
         }
 
         $nowTs   = time();
@@ -378,28 +382,39 @@ class BookingService {
     public function seedOverdueDemoBookings(int $count = 1, string $userId = 'S240112'): array {
         $count = max(1, min(3, $count));
         $facRows = $this->db->query("SELECT FacilityID FROM facility ORDER BY FacilityID ASC LIMIT 5")->fetchAll(PDO::FETCH_COLUMN);
-        $facilities = !empty($facRows) ? $facRows : ['FAC-01', 'FAC-02', 'FAC-03', 'FAC-04', 'FAC-05'];
-        $today = date('Y-m-d');
-        $startTime = date('H:i:s', strtotime('-25 minutes'));
-        $endTime   = date('H:i:s', strtotime('+95 minutes'));
-        $createdIds = [];
-
-        $stmt = $this->db->prepare(
-            "INSERT INTO booking (BookingID, UserID, FacilityID, BookingDate, StartTime, EndTime, Purpose, BookingStatus, CheckInTime, CheckOutTime)
-             VALUES (?, ?, ?, ?, ?, ?, 'Evaluator Demo: Unclaimed Booking', 'Confirmed', NULL, NULL)"
-        );
-
-        for ($i = 1; $i <= $count; $i++) {
-            $demoId = 'BK-D' . strtoupper(substr(md5($userId), 0, 4)) . $i;
-            $facId  = $facilities[($i - 1) % count($facilities)];
-            $this->db->prepare("DELETE FROM booking WHERE BookingID = ? AND UserID = ?")->execute([$demoId, $userId]);
-            $stmt->execute([$demoId, $userId, $facId, $today, $startTime, $endTime]);
-            $createdIds[] = $demoId;
+        if (empty($facRows)) {
+            return [];
         }
+        $facilities = $facRows;
+        $startEpoch = strtotime('-25 minutes');
+        $endEpoch   = strtotime('+95 minutes');
+        $bookingDate = date('Y-m-d', $startEpoch);
+        $startTime   = date('H:i:s', $startEpoch);
+        $endTime     = (date('Y-m-d', $endEpoch) === $bookingDate) ? date('H:i:s', $endEpoch) : '23:59:59';
+        $createdIds  = [];
 
-        // Ensure any recent StrikeResetAt doesn't mask newly seeded -25 min demo slots
-        $resetStmt = $this->db->prepare("UPDATE user SET StrikeResetAt = DATE_SUB(NOW(), INTERVAL 30 MINUTE) WHERE UserID = ? AND StrikeResetAt > DATE_SUB(NOW(), INTERVAL 30 MINUTE)");
-        $resetStmt->execute([$userId]);
+        try {
+            $delStmt = $this->db->prepare("DELETE FROM booking WHERE BookingID = ?");
+            $stmt = $this->db->prepare(
+                "INSERT INTO booking (BookingID, UserID, FacilityID, BookingDate, StartTime, EndTime, Purpose, BookingStatus, CheckInTime, CheckOutTime)
+                 VALUES (?, ?, ?, ?, ?, ?, 'Evaluator Demo: Unclaimed Booking', 'Confirmed', NULL, NULL)"
+            );
+
+            for ($i = 1; $i <= $count; $i++) {
+                $demoId = 'BK-D' . strtoupper(substr(hash('sha256', $userId), 0, 5)) . $i;
+                $facId  = $facilities[($i - 1) % count($facilities)];
+                $delStmt->execute([$demoId]);
+                $stmt->execute([$demoId, $userId, $facId, $bookingDate, $startTime, $endTime]);
+                $createdIds[] = $demoId;
+            }
+
+            // Ensure any recent StrikeResetAt doesn't mask newly seeded -25 min demo slots
+            $resetStmt = $this->db->prepare("UPDATE user SET StrikeResetAt = DATE_SUB(NOW(), INTERVAL 30 MINUTE) WHERE UserID = ? AND StrikeResetAt > DATE_SUB(NOW(), INTERVAL 30 MINUTE)");
+            $resetStmt->execute([$userId]);
+        } catch (PDOException $e) {
+            error_log('Seed overdue demo error: ' . $e->getMessage());
+            return [];
+        }
 
         return $createdIds;
     }
@@ -1139,6 +1154,10 @@ class BookingService {
         $today = date('Y-m-d');
         $maxDate = date('Y-m-d', strtotime('+2 days'));
         $newDate = trim($newDate);
+        $dt = DateTime::createFromFormat('!Y-m-d', $newDate);
+        if (!$dt || $dt->format('Y-m-d') !== $newDate) {
+            return ['success' => false, 'message' => 'Invalid booking date format. Please use YYYY-MM-DD.'];
+        }
         if ($newDate < $today || $newDate > $maxDate) {
             return ['success' => false, 'message' => 'Rescheduled date must be between today and 2 days in advance.'];
         }
@@ -1202,8 +1221,13 @@ class BookingService {
             ];
         }
 
-        $upd = $this->db->prepare("UPDATE booking SET BookingDate = ?, StartTime = ?, EndTime = ? WHERE BookingID = ?");
-        $upd->execute([$newDate, $newStartTime, $newEndTime, $bookingId]);
+        try {
+            $upd = $this->db->prepare("UPDATE booking SET BookingDate = ?, StartTime = ?, EndTime = ? WHERE BookingID = ?");
+            $upd->execute([$newDate, $newStartTime, $newEndTime, $bookingId]);
+        } catch (PDOException $e) {
+            error_log('Reschedule booking error: ' . $e->getMessage());
+            return ['success' => false, 'message' => 'Could not reschedule the booking. Please try again.'];
+        }
 
         return [
             'success' => true,
@@ -1218,7 +1242,8 @@ class BookingService {
         $this->syncCompletedBookings();
         $sql = "SELECT b.*, f.FacilityName, f.LocationBlock, f.Category AS FacilityCategory, f.Capacity, f.AvailabilityStatus,
                        u.FullName AS UserName, u.CampusEmail, u.UserRole,
-                       (SELECT COUNT(*) FROM equipment eq WHERE eq.BookingID = b.BookingID) AS EquipmentCount
+                       (SELECT COUNT(*) FROM equipment eq WHERE eq.BookingID = b.BookingID) AS EquipmentCount,
+                       (SELECT fb.FeedbackID FROM feedback fb WHERE fb.BookingID = b.BookingID LIMIT 1) AS FeedbackID
                 FROM booking b
                 JOIN facility f ON b.FacilityID = f.FacilityID
                 JOIN user u ON b.UserID = u.UserID
