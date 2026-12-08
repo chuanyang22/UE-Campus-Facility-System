@@ -51,7 +51,7 @@ CREATE TABLE `booking` (
 INSERT INTO `booking` (`BookingID`, `UserID`, `FacilityID`, `BookingDate`, `StartTime`, `EndTime`, `Purpose`, `BookingStatus`) VALUES
 ('BK-3001', 'S001001', 'FAC-01', '2026-11-05', '10:00:00', '12:00:00', 'Mini Project Group Discussion', 'Completed'),
 ('BK-3002', 'S001002', 'FAC-03', '2026-11-05', '14:00:00', '16:00:00', 'Weekly Badminton Practice', 'Confirmed'),
-('BK-3003', 'U1003', 'FAC-02', '2026-11-05', '16:00:00', '18:00:00', 'Faculty Committee Meeting', 'Confirmed');
+('BK-3003', 'S001002', 'FAC-02', '2026-11-05', '16:00:00', '18:00:00', 'Evening Study Group', 'Confirmed');
 
 -- --------------------------------------------------------
 
@@ -165,7 +165,7 @@ CREATE TABLE `maintenance` (
 --
 
 INSERT INTO `maintenance` (`MaintenanceID`, `FacilityID`, `ReportedByUserID`, `IssueTitle`, `IssueDescription`, `UrgencyLevel`, `ScheduledDate`, `ResolutionDate`, `MaintenanceStatus`) VALUES
-('MT-5001', 'FAC-04', 'A1004', 'Damaged Net Post', 'Badminton net post fastener is loose and sagging in the middle.', 'High', '2026-11-05', NULL, 'In-Progress'),
+('MT-5001', 'FAC-04', 'A0012', 'Damaged Net Post', 'Badminton net post fastener is loose and sagging in the middle.', 'High', '2026-11-05', NULL, 'In-Progress'),
 ('MT-5002', 'FAC-01', 'S001001', 'HDMI Display Flickering', 'The wall projector HDMI cable cuts out intermittently.', 'Medium', '2026-11-05', '2026-11-05', 'Completed');
 
 -- --------------------------------------------------------
@@ -180,7 +180,7 @@ CREATE TABLE `user` (
   `FullName` varchar(100) NOT NULL,
   `CampusEmail` varchar(100) NOT NULL,
   `PhoneNo` varchar(15) NOT NULL,
-  `UserRole` enum('Student','Staff','Admin','Technician') NOT NULL,
+  `UserRole` enum('Student','Admin','Technician') NOT NULL,
   `AccountStatus` enum('Active','Suspended','Inactive') DEFAULT 'Active',
   `BookingBanUntil` datetime DEFAULT NULL,
   `StrikeResetAt` datetime DEFAULT NULL,
@@ -195,13 +195,11 @@ CREATE TABLE `user` (
 --
 
 INSERT INTO `user` (`UserID`, `FullName`, `CampusEmail`, `PhoneNo`, `UserRole`, `AccountStatus`, `PasswordHash`) VALUES
-('S240112', 'Shivendra (Student)', 's-s240112@student.campus.edu', '012-3456789', 'Student', 'Active', '$2y$10$e8wFwO4q49tX6iV0v3cQyeC.kR11GfZo23YhZz6Lqm8.W4E2Z9jKm'),
-('A0012', 'Facility Administrator', 'fa-a0012@admin.campus.edu', '019-9988770', 'Admin', 'Active', '$2y$10$e8wFwO4q49tX6iV0v3cQyeC.kR11GfZo23YhZz6Lqm8.W4E2Z9jKm'),
-('S001001', 'Alex Tan', 'at-s001001@student.campus.edu', '012-3456789', 'Student', 'Active', '$2y$10$e8wFwO4q49tX6iV0v3cQyeC.kR11GfZo23YhZz6Lqm8.W4E2Z9jKm'),
-('S001002', 'Sarah Lee', 'sl-s001002@student.campus.edu', '013-8899776', 'Student', 'Active', '$2y$10$e8wFwO4q49tX6iV0v3cQyeC.kR11GfZo23YhZz6Lqm8.W4E2Z9jKm'),
-('U1003', 'Dr. Farhan Azman', 'dfa-u1003@staff.campus.edu', '017-4455661', 'Staff', 'Active', '$2y$10$e8wFwO4q49tX6iV0v3cQyeC.kR11GfZo23YhZz6Lqm8.W4E2Z9jKm'),
-('A1004', 'Admin Facilities', 'af-a1004@admin.campus.edu', '019-9988770', 'Admin', 'Active', '$2y$10$e8wFwO4q49tX6iV0v3cQyeC.kR11GfZo23YhZz6Lqm8.W4E2Z9jKm'),
-('T0001', 'Encik Hafiz Rahman', 'ehr-t0001@tech.campus.edu', '012-7788990', 'Technician', 'Active', '$2y$10$e8wFwO4q49tX6iV0v3cQyeC.kR11GfZo23YhZz6Lqm8.W4E2Z9jKm'),
+('S240112', 'Shivendra (Student)', 's-s240112@student.campus.edu', '012-3456789', 'Student', 'Active', '$2y$10$u.NV4QjZL9f6rYpx.xaVqu9.XRif5o8yxa93iZtXlk.W5fEGOGpee'),
+('A0012', 'Facility Administrator', 'fa-a0012@admin.campus.edu', '019-9988770', 'Admin', 'Active', '$2y$10$u.NV4QjZL9f6rYpx.xaVqu9.XRif5o8yxa93iZtXlk.W5fEGOGpee'),
+('S001001', 'Alex Tan', 'at-s001001@student.campus.edu', '012-3456789', 'Student', 'Active', '$2y$10$u.NV4QjZL9f6rYpx.xaVqu9.XRif5o8yxa93iZtXlk.W5fEGOGpee'),
+('S001002', 'Sarah Lee', 'sl-s001002@student.campus.edu', '013-8899776', 'Student', 'Active', '$2y$10$u.NV4QjZL9f6rYpx.xaVqu9.XRif5o8yxa93iZtXlk.W5fEGOGpee'),
+('T0001', 'Encik Hafiz Rahman', 'ehr-t0001@tech.campus.edu', '012-7788990', 'Technician', 'Active', '$2y$10$u.NV4QjZL9f6rYpx.xaVqu9.XRif5o8yxa93iZtXlk.W5fEGOGpee'),
 ('S240113', 'Tie Sing Wee', 'tsw-s240113@student.campus.edu', '012-8877665', 'Student', 'Active', '$2y$10$u.NV4QjZL9f6rYpx.xaVqu9.XRif5o8yxa93iZtXlk.W5fEGOGpee');
 
 --

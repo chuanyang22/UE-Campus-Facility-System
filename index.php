@@ -31,9 +31,8 @@ if (AuthService::isTechnician()) {
     exit;
 }
 
-// Handle QR Check-in or Auto-Release actions
+// Handle QR Check-in action
 $checkInResult = null;
-$autoReleaseResult = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
@@ -48,28 +47,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             AuthService::setFlash('danger', $checkInResult['message']);
         }
         header('Location: index.php#my-reservations');
-        exit;
-    }
-
-    if ($action === 'run_auto_release') {
-        AuthService::requireLogin('index.php#no-show-engine');
-        $autoReleaseResult = $bookingService->runNoShowAutoRelease();
-        AuthService::setFlash('info', $autoReleaseResult['message']);
-        header('Location: index.php#no-show-engine');
-        exit;
-    }
-
-    if ($action === 'seed_overdue_demo' || $action === 'seed_2_overdue' || $action === 'seed_3_overdue') {
-        AuthService::requireLogin('index.php#no-show-engine');
-        $count = $action === 'seed_3_overdue' ? 3 : ($action === 'seed_2_overdue' ? 2 : 1);
-        if ($isAdmin) {
-            AuthService::setFlash('danger', 'Administrators do not have personal demo bookings.');
-            header('Location: index.php#no-show-engine');
-            exit;
-        }
-        $bookingService->seedOverdueDemoBookings($count, $currentUser['UserID']);
-        AuthService::setFlash('info', "Seeded {$count} unclaimed overdue booking(s) (scheduled 25 mins ago). Click 'Run Auto-Release Engine Now' to test no-show cancellation.");
-        header('Location: index.php#no-show-engine');
         exit;
     }
 
@@ -350,55 +327,6 @@ require_once __DIR__ . '/includes/header.php';
             <?php endforeach; ?>
         </div>
     <?php endif; ?>
-</div>
-
-<!-- ======================================================== -->
-<!-- UNIQUE FEATURE: 15-MINUTE NO-SHOW AUTO-RELEASE DEMO      -->
-<!-- ======================================================== -->
-<div id="no-show-engine" class="ui-card auto-release-card">
-    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
-        <div style="max-width: 750px;">
-            <div class="auto-release-badge">
-                <?= htmlspecialchars(t('uf_badge')) ?>
-            </div>
-            <h3 class="auto-release-title">
-                <?= htmlspecialchars(t('uf_title')) ?>
-            </h3>
-            <p class="auto-release-desc">
-                <?= htmlspecialchars(t('uf_desc')) ?>
-            </p>
-        </div>
-
-        <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
-            <form method="POST" action="index.php" style="margin: 0;">
-                <input type="hidden" name="action" value="seed_overdue_demo">
-                <button type="submit" class="btn btn-cancel" style="font-size: 0.82rem; padding: 0.55rem 0.9rem;">
-                    <?= htmlspecialchars(t('btn_seed_overdue')) ?>
-                </button>
-            </form>
-
-            <form method="POST" action="index.php" style="margin: 0;">
-                <input type="hidden" name="action" value="seed_2_overdue">
-                <button type="submit" class="btn btn-cancel" style="font-size: 0.82rem; padding: 0.55rem 0.9rem;">
-                    <?= htmlspecialchars(t('btn_seed_2_overdue')) ?>
-                </button>
-            </form>
-
-            <form method="POST" action="index.php" style="margin: 0;">
-                <input type="hidden" name="action" value="seed_3_overdue">
-                <button type="submit" class="btn btn-cancel" style="font-size: 0.82rem; padding: 0.55rem 0.9rem;">
-                    <?= htmlspecialchars(t('btn_seed_3_overdue')) ?>
-                </button>
-            </form>
-
-            <form method="POST" action="index.php" style="margin: 0;">
-                <input type="hidden" name="action" value="run_auto_release">
-                <button type="submit" class="btn btn-primary-blue" style="background-color: #7e22ce; border-color: #6b21a8; font-size: 0.82rem; padding: 0.55rem 1.1rem; font-weight: 700;">
-                    <?= htmlspecialchars(t('btn_run_autorelease')) ?>
-                </button>
-            </form>
-        </div>
-    </div>
 </div>
 <?php endif; ?>
 

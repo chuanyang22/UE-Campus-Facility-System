@@ -63,7 +63,7 @@ class UserService {
             ];
         }
 
-        $userId      = trim((string)$data['UserID']);
+        $userId      = strtoupper(trim((string)$data['UserID']));
         $fullName    = trim((string)$data['FullName']);
         $campusEmail = strtolower(trim((string)$data['CampusEmail']));
         $phoneNo     = trim((string)$data['PhoneNo']);
@@ -112,7 +112,6 @@ class UserService {
         return match ($role) {
             'Admin'      => '@admin.campus.edu',
             'Technician' => '@tech.campus.edu',
-            'Staff'      => '@staff.campus.edu',
             default      => '@student.campus.edu',
         };
     }
@@ -152,20 +151,16 @@ class UserService {
      * - Student: 'S' + 6 digits (e.g. S000001)
      * - Admin: 'A' + 4 digits (e.g. A0001)
      * - Technician: 'T' + 4 digits (e.g. T0001)
-     * - Staff: 'U' + 4 digits (e.g. U0001)
      */
     public static function validateUserIdForRole(string $userId, string $role): ?string {
         return match ($role) {
-            'Admin'      => preg_match('/^A[0-9]{4}$/', $userId)
+            'Admin'      => preg_match('/^A[0-9]{4}$/i', $userId)
                 ? null
                 : "Admin ID must start with 'A' followed by 4 digits (e.g. A0001).",
-            'Technician' => preg_match('/^T[0-9]{4}$/', $userId)
+            'Technician' => preg_match('/^T[0-9]{4}$/i', $userId)
                 ? null
                 : "Technician ID must start with 'T' followed by 4 digits (e.g. T0001).",
-            'Staff'      => preg_match('/^U[0-9]{4}$/', $userId)
-                ? null
-                : "Staff ID must start with 'U' followed by 4 digits (e.g. U0001).",
-            default      => preg_match('/^S[0-9]{6}$/', $userId)
+            default      => preg_match('/^S[0-9]{6}$/i', $userId)
                 ? null
                 : "Student ID must start with 'S' followed by 6 digits (e.g. S000001).",
         };
@@ -178,8 +173,8 @@ class UserService {
         $errors = [];
 
         $allowedRoles = $allowAdminRoles
-            ? ['Student', 'Staff', 'Technician', 'Admin']
-            : ['Student', 'Staff'];
+            ? ['Student', 'Technician', 'Admin']
+            : ['Student'];
         $role = trim((string)($data['UserRole'] ?? ''));
         if (!in_array($role, $allowedRoles, true)) {
             $errors['UserRole'] = 'Please select a valid user role.';
@@ -360,7 +355,7 @@ class UserService {
         }
 
         $role = trim((string)($filters['role'] ?? ''));
-        if ($role !== '' && in_array($role, ['Student', 'Staff', 'Admin', 'Technician'], true)) {
+        if ($role !== '' && in_array($role, ['Student', 'Admin', 'Technician'], true)) {
             $sql .= ' AND UserRole = ?';
             $params[] = $role;
         }
@@ -512,7 +507,7 @@ class UserService {
         }
 
         $role = trim((string)($data['UserRole'] ?? ''));
-        if (!in_array($role, ['Student', 'Staff', 'Admin', 'Technician'], true)) {
+        if (!in_array($role, ['Student', 'Admin', 'Technician'], true)) {
             $errors['UserRole'] = 'Invalid user role selected.';
         } elseif ($actingAdminId !== null && $userId === $actingAdminId && $role !== 'Admin') {
             $errors['UserRole'] = 'You cannot demote your own administrator role.';

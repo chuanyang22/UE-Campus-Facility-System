@@ -74,7 +74,6 @@ require_once __DIR__ . '/../../includes/header.php';
             <select name="role" class="form-select">
                 <option value="">Role: All Roles</option>
                 <option value="Student" <?= $filters['role'] === 'Student' ? 'selected' : '' ?>>Student</option>
-                <option value="Staff" <?= $filters['role'] === 'Staff' ? 'selected' : '' ?>>Staff</option>
                 <option value="Technician" <?= $filters['role'] === 'Technician' ? 'selected' : '' ?>>Technician</option>
                 <option value="Admin" <?= $filters['role'] === 'Admin' ? 'selected' : '' ?>>Admin</option>
             </select>
@@ -118,7 +117,6 @@ require_once __DIR__ . '/../../includes/header.php';
                             $roleBadge = match ($u['UserRole']) {
                                 'Admin'      => 'pill-critical',
                                 'Technician' => 'pill-high',
-                                'Staff'      => 'pill-in-progress',
                                 default      => 'pill-open',
                             };
                             $statusBadge = match ($u['AccountStatus']) {

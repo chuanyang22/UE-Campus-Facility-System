@@ -36,15 +36,15 @@ class AuthService {
             $db = getDB();
             $db->exec("ALTER TABLE user ADD COLUMN IF NOT EXISTS AvatarPath VARCHAR(255) DEFAULT NULL");
             $db->exec("INSERT IGNORE INTO user (UserID, FullName, CampusEmail, PhoneNo, UserRole, AccountStatus, PasswordHash) VALUES
-                ('S240112', 'Shivendra (Student)', 's-s240112@student.campus.edu', '012-3456789', 'Student', 'Active', '\$2y\$10\$e8wFwO4q49tX6iV0v3cQyeC.kR11GfZo23YhZz6Lqm8.W4E2Z9jKm'),
-                ('A0012', 'Facility Administrator', 'fa-a0012@admin.campus.edu', '019-9988770', 'Admin', 'Active', '\$2y\$10\$e8wFwO4q49tX6iV0v3cQyeC.kR11GfZo23YhZz6Lqm8.W4E2Z9jKm')");
+                ('S240112', 'Shivendra (Student)', 's-s240112@student.campus.edu', '012-3456789', 'Student', 'Active', '\$2y\$10\$u.NV4QjZL9f6rYpx.xaVqu9.XRif5o8yxa93iZtXlk.W5fEGOGpee'),
+                ('A0012', 'Facility Administrator', 'fa-a0012@admin.campus.edu', '019-9988770', 'Admin', 'Active', '\$2y\$10\$u.NV4QjZL9f6rYpx.xaVqu9.XRif5o8yxa93iZtXlk.W5fEGOGpee')");
         } catch (Throwable $e) {}
     }
 
     public static function getDemoUsers(): array {
         self::ensureDemoUsers();
         $db = getDB();
-        $stmt = $db->query('SELECT UserID, FullName, CampusEmail, UserRole, AccountStatus FROM user WHERE UserID IN ("S240112", "T0001", "A0012", "S001001", "A1004") ORDER BY UserRole DESC, UserID ASC');
+        $stmt = $db->query('SELECT UserID, FullName, CampusEmail, UserRole, AccountStatus FROM user WHERE UserID IN ("S240112", "T0001", "A0012", "S001001") ORDER BY UserRole DESC, UserID ASC');
         return $stmt->fetchAll();
     }
 

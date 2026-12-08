@@ -116,7 +116,7 @@ require_once __DIR__ . '/../../includes/header.php';
         <form method="POST" novalidate>
             <div class="form-grid-2col">
                 <div class="form-group">
-                    <label for="UserID">1. Student or Staff ID *</label>
+                    <label for="UserID">1. User ID *</label>
                     <input type="text" id="UserID" name="UserID"
                            class="form-control <?= isset($errors['UserID']) ? 'is-invalid' : '' ?>"
                            placeholder="e.g. S000001" maxlength="7"
@@ -130,7 +130,7 @@ require_once __DIR__ . '/../../includes/header.php';
                 <div class="form-group">
                     <label for="UserRole">2. User Role *</label>
                     <select id="UserRole" name="UserRole" class="form-select" onchange="syncAdminCreateFields()">
-                        <?php foreach (['Student', 'Staff', 'Technician', 'Admin'] as $r): ?>
+                        <?php foreach (['Student', 'Technician', 'Admin'] as $r): ?>
                             <option value="<?= $r ?>" <?= ($_POST['UserRole'] ?? 'Student') === $r ? 'selected' : '' ?>><?= $r ?></option>
                         <?php endforeach; ?>
                     </select>
@@ -148,7 +148,7 @@ require_once __DIR__ . '/../../includes/header.php';
                        oninput="syncAdminCreateFields()"
                        value="<?= htmlspecialchars($_POST['FullName'] ?? '') ?>" required>
                 <small style="color: <?= isset($errors['FullName']) ? 'var(--danger-red)' : 'var(--text-muted)' ?>; margin-top: 0.3rem; font-size: 0.82rem; display: block;">
-                    <?= isset($errors['FullName']) ? htmlspecialchars($errors['FullName']) : 'Enter full name as printed on the student or staff ID card.' ?>
+                    <?= isset($errors['FullName']) ? htmlspecialchars($errors['FullName']) : 'Enter full name as printed on the campus ID card.' ?>
                 </small>
             </div>
 
@@ -310,21 +310,17 @@ require_once __DIR__ . '/../../includes/header.php';
             function getAdminSuffixForRole(role) {
                 if (role === 'Admin') return '@admin.campus.edu';
                 if (role === 'Technician') return '@tech.campus.edu';
-                if (role === 'Staff') return '@staff.campus.edu';
                 return '@student.campus.edu';
             }
 
             function getAdminIdRuleForRole(role) {
                 if (role === 'Admin') {
-                    return { regex: /^A[0-9]{4}$/, maxLen: 5, example: 'A0001', desc: "Must start with 'A' followed by 4 digits (e.g. A0001)." };
+                    return { regex: /^A[0-9]{4}$/i, maxLen: 5, example: 'A0001', desc: "Must start with 'A' followed by 4 digits (e.g. A0001)." };
                 }
                 if (role === 'Technician') {
-                    return { regex: /^T[0-9]{4}$/, maxLen: 5, example: 'T0001', desc: "Must start with 'T' followed by 4 digits (e.g. T0001)." };
+                    return { regex: /^T[0-9]{4}$/i, maxLen: 5, example: 'T0001', desc: "Must start with 'T' followed by 4 digits (e.g. T0001)." };
                 }
-                if (role === 'Staff') {
-                    return { regex: /^U[0-9]{4}$/, maxLen: 5, example: 'U0001', desc: "Must start with 'U' followed by 4 digits (e.g. U0001)." };
-                }
-                return { regex: /^S[0-9]{6}$/, maxLen: 7, example: 'S000001', desc: "Must start with 'S' followed by 6 digits (e.g. S000001)." };
+                return { regex: /^S[0-9]{6}$/i, maxLen: 7, example: 'S000001', desc: "Must start with 'S' followed by 6 digits (e.g. S000001)." };
             }
 
             function validateAdminUserIdLive() {
@@ -458,7 +454,7 @@ require_once __DIR__ . '/../../includes/header.php';
                     <div class="form-group">
                         <label for="UserRole">Access Role * <span class="field-code">(UserRole)</span></label>
                         <select id="UserRole" name="UserRole" class="form-select" onchange="syncAdminEditEmailDomain()">
-                            <?php foreach (['Student', 'Staff', 'Technician', 'Admin'] as $r): ?>
+                            <?php foreach (['Student', 'Technician', 'Admin'] as $r): ?>
                                 <option value="<?= $r ?>" <?= ($_POST['UserRole'] ?? $user['UserRole']) === $r ? 'selected' : '' ?>><?= $r ?></option>
                             <?php endforeach; ?>
                         </select>
@@ -503,7 +499,6 @@ require_once __DIR__ . '/../../includes/header.php';
             function getEditSuffixForRole(role) {
                 if (role === 'Admin') return '@admin.campus.edu';
                 if (role === 'Technician') return '@tech.campus.edu';
-                if (role === 'Staff') return '@staff.campus.edu';
                 return '@student.campus.edu';
             }
 
@@ -546,7 +541,7 @@ require_once __DIR__ . '/../../includes/header.php';
                         <a href="../booking/index.php?user_id=<?= urlencode($user['UserID']) ?>" class="btn btn-outline-blue" style="flex: 1; font-size: 0.84rem; padding: 0.45rem 0.75rem; text-align: center;">
                             View Bookings
                         </a>
-                        <?php if (in_array($user['UserRole'], ['Student', 'Staff'], true) && $user['AccountStatus'] === 'Active'): ?>
+                        <?php if ($user['UserRole'] === 'Student' && $user['AccountStatus'] === 'Active'): ?>
                             <a href="../facility/index.php?for_user_id=<?= urlencode($user['UserID']) ?>" class="btn btn-primary-blue" style="flex: 1; font-size: 0.84rem; padding: 0.45rem 0.75rem; text-align: center;">
                                 + Book for User
                             </a>

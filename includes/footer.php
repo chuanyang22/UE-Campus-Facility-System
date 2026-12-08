@@ -382,6 +382,10 @@ function initUeCustomSelects() {
         });
 
         sel.addEventListener('change', syncFromSelect);
+        sel.addEventListener('ue:refresh', function () {
+            buildOptions();
+            syncFromSelect();
+        });
         sel.style.display = 'none';
         sel.parentNode.insertBefore(wrap, sel.nextSibling);
         wrap.appendChild(btn);

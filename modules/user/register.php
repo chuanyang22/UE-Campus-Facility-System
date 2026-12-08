@@ -74,7 +74,7 @@ require_once __DIR__ . '/../../includes/header.php';
 <div class="page-header-row">
     <div>
         <h1 class="page-title">Register</h1>
-        <p class="page-subtitle">Create a Student or Staff account to book campus facilities.</p>
+        <p class="page-subtitle">Create a Student account to book campus facilities.</p>
     </div>
     <div>
         <a href="../../index.php" class="btn btn-cancel">&larr; Back to Home</a>
@@ -106,7 +106,7 @@ require_once __DIR__ . '/../../includes/header.php';
     <form method="POST" novalidate>
         <div class="form-grid-2col">
             <div class="form-group">
-                <label for="UserID">Student / Staff ID *</label>
+                <label for="UserID">Student ID *</label>
                 <input type="text" id="UserID" name="UserID"
                        class="form-control <?= isset($errors['UserID']) ? 'is-invalid' : '' ?>"
                        placeholder="e.g. S000001" maxlength="7"
@@ -120,8 +120,7 @@ require_once __DIR__ . '/../../includes/header.php';
             <div class="form-group">
                 <label for="UserRole">Role *</label>
                 <select id="UserRole" name="UserRole" class="form-select <?= isset($errors['UserRole']) ? 'is-invalid' : '' ?>" onchange="syncRegFields()">
-                    <option value="Student" <?= $form['UserRole'] === 'Student' ? 'selected' : '' ?>>Student</option>
-                    <option value="Staff" <?= $form['UserRole'] === 'Staff' ? 'selected' : '' ?>>Staff</option>
+                    <option value="Student" selected>Student</option>
                 </select>
                 <?php if (isset($errors['UserRole'])): ?>
                     <small style="color: var(--danger-red); margin-top: 0.25rem; font-size: 0.82rem;"><?= htmlspecialchars($errors['UserRole']) ?></small>
@@ -278,15 +277,12 @@ require_once __DIR__ . '/../../includes/header.php';
             if (!idEl || !hint) return;
 
             var role = roleEl ? roleEl.value : 'Student';
-            var isStaff = (role === 'Staff');
-            var regex   = isStaff ? /^U[0-9]{4}$/ : /^S[0-9]{6}$/;
-            var example = isStaff ? 'U0001' : 'S000001';
-            var desc    = isStaff
-                ? "Must start with 'U' followed by 4 digits (e.g. U0001)."
-                : "Must start with 'S' followed by 6 digits (e.g. S000001).";
+            var regex   = /^S[0-9]{6}$/i;
+            var example = 'S000001';
+            var desc    = "Must start with 'S' followed by 6 digits (e.g. S000001).";
 
             idEl.placeholder = 'e.g. ' + example;
-            idEl.maxLength   = isStaff ? 5 : 7;
+            idEl.maxLength   = 7;
 
             var val = (idEl.value || '').trim();
             if (val === '') {
@@ -320,7 +316,7 @@ require_once __DIR__ . '/../../includes/header.php';
             if (!emailEl || !hint) return;
 
             var role   = roleEl ? roleEl.value : 'Student';
-            var suffix = (role === 'Staff') ? '@staff.campus.edu' : '@student.campus.edu';
+            var suffix = '@student.campus.edu';
             var idVal  = (idEl ? idEl.value : '').replace(/\s+/g, '').toLowerCase();
             var nameVal = (nameEl ? nameEl.value : '').trim();
 
@@ -328,7 +324,7 @@ require_once __DIR__ . '/../../includes/header.php';
                 emailEl.value = '';
                 emailEl.classList.remove('is-invalid');
                 hint.style.color = 'var(--text-muted)';
-                hint.textContent = 'Auto-generated from Name initials + ID (e.g. tcy-' + (role === 'Staff' ? 'u0001' : 's000001') + suffix + ').';
+                hint.textContent = 'Auto-generated from Name initials + ID (e.g. tcy-s000001' + suffix + ').';
                 return;
             }
 
