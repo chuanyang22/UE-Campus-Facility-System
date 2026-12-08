@@ -109,11 +109,11 @@ function resolveBuildingZone(array $fac): string {
     $block = trim((string)($fac['LocationBlock'] ?? ''));
     $lower = strtolower($block);
 
-    if (str_contains($lower, 'library block a')) {
-        return 'Library Block A (Academic Rooms)';
+    if (str_contains($lower, 'library')) {
+        return 'Library';
     }
-    if ($lower === 'sports complex hall 1' || $lower === 'outdoor sports zone') {
-        return 'Sports Complex & Outdoor Zone';
+    if (str_contains($lower, 'sports complex')) {
+        return 'Sports Complex';
     }
     return $block !== '' ? $block : 'Other Campus Facilities';
 }
@@ -150,39 +150,33 @@ $roomGapX    = 16;
 $roomGapY    = 16;
 
 $zoneBoxes = [];
-$rowHeights = [];
+$colY = array_fill(0, $colsPerRow, $marginY);
 
-$zIdx = 0;
 foreach ($visibleZones as $zName => $items) {
-    $zRow = intdiv($zIdx, $colsPerRow);
-    $zCol = $zIdx % $colsPerRow;
-
-    $roomRows = max(1, (int)ceil(count($items) / 2));
-    $zHeight  = 65 + ($roomRows * $roomH) + (max(0, $roomRows - 1) * $roomGapY) + 22;
-
-    if (!isset($rowHeights[$zRow]) || $zHeight > $rowHeights[$zRow]) {
-        $rowHeights[$zRow] = $zHeight;
+    // Place each zone in the shortest column (masonry) so tall zones don't leave empty space
+    $targetCol = 0;
+    for ($c = 1; $c < $colsPerRow; $c++) {
+        if ($colY[$c] < $colY[$targetCol]) {
+            $targetCol = $c;
+        }
     }
 
-    $zoneBoxes[] = [
-        'name'  => $zName,
-        'row'   => $zRow,
-        'col'   => $zCol,
-        'items' => $items,
-    ];
-    $zIdx++;
-}
+    $roomRows = max(1, (int)ceil(count($items) / 2));
+    $zHeight  = 54 + ($roomRows * $roomH) + (max(0, $roomRows - 1) * $roomGapY) + 22;
 
-// Calculate Y offset for each row of Building Zones
-$rowYOffsets = [];
-$curY = $marginY;
-foreach ($rowHeights as $rIdx => $rH) {
-    $rowYOffsets[$rIdx] = $curY;
-    $curY += $rH + $zoneGapY;
+    $zoneBoxes[] = [
+        'name'   => $zName,
+        'col'    => $targetCol,
+        'y'      => $colY[$targetCol],
+        'height' => $zHeight,
+        'items'  => $items,
+    ];
+
+    $colY[$targetCol] += $zHeight + $zoneGapY;
 }
 
 $svgWidth  = ($colsPerRow === 1) ? ($marginX * 2 + $zoneWidth) : ($marginX * 2 + $zoneWidth * 2 + $zoneGapX);
-$svgHeight = max(240, $curY);
+$svgHeight = max(240, max($colY));
 
 require_once __DIR__ . '/../../includes/header.php';
 ?>
@@ -349,8 +343,8 @@ require_once __DIR__ . '/../../includes/header.php';
         <svg id="campusFloorSvg" viewBox="0 0 <?= $svgWidth ?> <?= $svgHeight ?>" style="width: 100%; max-width: <?= $svgWidth ?>px; margin: 0 auto; height: auto; display: block; user-select: none;" xmlns="http://www.w3.org/2000/svg">
             <?php foreach ($zoneBoxes as $zb):
                 $zx = $marginX + ($zb['col'] * ($zoneWidth + $zoneGapX));
-                $zy = $rowYOffsets[$zb['row']];
-                $zh = $rowHeights[$zb['row']];
+                $zy = $zb['y'];
+                $zh = $zb['height'];
             ?>
                 <!-- Building Zone Box -->
                 <rect class="svg-zone-box" data-zone-name="<?= htmlspecialchars($zb['name']) ?>"

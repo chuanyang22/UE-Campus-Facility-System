@@ -105,11 +105,22 @@ CREATE TABLE `facility` (
 --
 
 INSERT INTO `facility` (`FacilityID`, `FacilityName`, `Category`, `LocationBlock`, `Capacity`, `AvailabilityStatus`, `HasAircond`) VALUES
-('FAC-01', 'Library Discussion Room 1', 'Academic', 'Library Block A, Level 2', 6, 'Available', 1),
-('FAC-02', 'Library Discussion Room 2', 'Academic', 'Library Block A, Level 2', 8, 'Available', 1),
-('FAC-03', 'Badminton Court 1', 'Sports', 'Sports Complex Hall 1', 6, 'Available', 1),
-('FAC-04', 'Badminton Court 2', 'Sports', 'Sports Complex Hall 1', 4, 'Under Maintenance', 1),
-('FAC-05', 'Futsal Court A', 'Sports', 'Outdoor Sports Zone', 10, 'Available', 0);
+('FAC-01', 'Discussion Room 3', 'Academic', 'Library', 6, 'Available', 1),
+('FAC-02', 'Badminton Court 2', 'Sports', 'Sports Complex', 6, 'Available', 1),
+('FAC-03', 'Badminton Court 1', 'Sports', 'Sports Complex', 6, 'Available', 1),
+('FAC-04', 'Discussion Room 1', 'Academic', 'Library', 4, 'Available', 1),
+('FAC-05', 'Futsal Pitch 1', 'Sports', 'Outdoor Sports Zone', 10, 'Available', 1),
+('FAC-07', 'Computer Lab 1', 'Academic', 'Block D, Level 3', 30, 'Available', 1),
+('FAC-08', 'Discussion Room 2', 'Academic', 'Library', 6, 'Available', 1),
+('FAC-09', 'Computer Lab 2', 'Academic', 'Block D, Level 3', 30, 'Available', 1),
+('FAC-10', 'Futsal Pitch 2', 'Sports', 'Outdoor Sports Zone', 10, 'Available', 1),
+('FAC-11', 'Tennis Court 1', 'Sports', 'Outdoor Sports Zone', 4, 'Available', 1),
+('FAC-12', 'Tennis Court 2', 'Sports', 'Outdoor Sports Zone', 4, 'Available', 1),
+('FAC-13', 'Pickleball Court 1', 'Sports', 'Sports Complex', 4, 'Available', 1),
+('FAC-14', 'Pickleball Court 2', 'Sports', 'Sports Complex', 4, 'Available', 1),
+('FAC-15', 'Basketball Court 1', 'Sports', 'Outdoor Sports Zone', 10, 'Available', 1),
+('FAC-16', 'Basketball Court 2', 'Sports', 'Outdoor Sports Zone', 10, 'Available', 1),
+('FAC-17', 'Campus Gym', 'Sports', 'Sports Complex', 30, 'Available', 1);
 
 -- --------------------------------------------------------
 

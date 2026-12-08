@@ -121,7 +121,7 @@ require_once __DIR__ . '/../../includes/header.php';
                     <label for="LocationBlock">Location Block *</label>
                     <input type="text" id="LocationBlock" name="LocationBlock"
                            class="form-control <?= isset($errors['LocationBlock']) ? 'is-invalid' : '' ?>"
-                           placeholder="e.g. Library Block A, Level 2"
+                           placeholder="e.g. Library"
                            value="<?= htmlspecialchars($_POST['LocationBlock'] ?? '') ?>" required>
                 </div>
 

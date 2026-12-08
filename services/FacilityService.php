@@ -434,11 +434,11 @@ class FacilityService {
         }
         $block = trim((string)($fac['LocationBlock'] ?? ''));
         $lower = strtolower($block);
-        if (str_contains($lower, 'library block a')) {
-            return 'Library Block A (Academic Rooms)';
+        if (str_contains($lower, 'library')) {
+            return 'Library';
         }
-        if ($lower === 'sports complex hall 1' || $lower === 'outdoor sports zone') {
-            return 'Sports Complex & Outdoor Zone';
+        if (str_contains($lower, 'sports complex')) {
+            return 'Sports Complex';
         }
         return $block !== '' ? $block : 'Other Campus Facilities';
     }
