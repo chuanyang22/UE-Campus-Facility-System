@@ -41,6 +41,7 @@ $isTechnician = $isLoggedIn && ($currentUser['UserRole'] ?? '') === 'Technician'
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($pageTitle) ?></title>
+    <link rel="icon" type="image/png" href="<?= $baseUrl ?>assets/img/ue-logo.png">
     <link rel="stylesheet" href="<?= $baseUrl ?>assets/css/style.css?v=<?= @filemtime(__DIR__ . '/../assets/css/style.css') ?: time() ?>">
     <script>
         (function() {
@@ -63,8 +64,9 @@ $isTechnician = $isLoggedIn && ($currentUser['UserRole'] ?? '') === 'Technician'
             <button type="button" id="sidebarToggleBtn" onclick="toggleUeSidebar()" class="theme-toggle-btn" title="<?= htmlspecialchars(t('sidebar_toggle')) ?>" style="font-size: 1.05rem; padding: 4px 10px;">
                 &#9776;
             </button>
-            <a href="<?= $isTechnician ? $baseUrl . 'modules/maintenance/index.php' : $baseUrl . 'index.php' ?>" class="brand-title">
-                <?= htmlspecialchars(t('brand_title')) ?>
+            <a href="<?= $isTechnician ? $baseUrl . 'modules/maintenance/index.php' : $baseUrl . 'index.php' ?>" class="brand-title" style="display: inline-flex; align-items: center; gap: 0.55rem;">
+                <img src="<?= $baseUrl ?>assets/img/ue-logo.png" alt="UE Logo" style="height: 28px; width: auto; object-fit: contain; flex-shrink: 0;">
+                <span><?= htmlspecialchars(t('brand_title')) ?></span>
             </a>
         </div>
 

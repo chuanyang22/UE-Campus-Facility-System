@@ -41,6 +41,7 @@ $baseUrl    = (strpos($scriptName, '/UE-Campus-Facility-System') !== false) ? '/
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Reset Password — UE Campus Facility Booking System</title>
+    <link rel="icon" type="image/png" href="<?= $baseUrl ?>assets/img/ue-logo.png">
     <link rel="stylesheet" href="<?= $baseUrl ?>assets/css/style.css?v=<?= @filemtime(__DIR__ . '/../../assets/css/style.css') ?: time() ?>">
 </head>
 <body style="min-height: 100vh; display: flex; flex-direction: column; background: var(--body-bg);">
@@ -49,13 +50,7 @@ $baseUrl    = (strpos($scriptName, '/UE-Campus-Facility-System') !== false) ? '/
 <header class="navbar-top">
     <div class="nav-container" style="max-width: 100%; padding: 0;">
         <div style="display: flex; align-items: center; gap: 0.75rem;">
-            <div style="width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #2563eb, #1d4ed8); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M3 21h18"></path>
-                    <path d="M5 21V7l7-4 7 4v14"></path>
-                    <path d="M9 21v-6h6v6"></path>
-                </svg>
-            </div>
+            <img src="<?= $baseUrl ?>assets/img/ue-logo.png" alt="UE Logo" style="height: 30px; width: auto; object-fit: contain; flex-shrink: 0;">
             <span class="brand-title">UE Campus Facility Booking System</span>
         </div>
     </div>
