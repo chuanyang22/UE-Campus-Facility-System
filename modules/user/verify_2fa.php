@@ -55,8 +55,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['user'] = $user;
             if (!empty($pending['remember_me'])) {
                 AuthService::setRememberCookie($user['UserID'], (string)($pending['identifier'] ?? ''));
+                AuthService::setTrusted2faCookie($user['UserID']);
             } else {
                 AuthService::clearRememberCookie();
+                AuthService::clearTrusted2faCookie();
             }
             unset($_SESSION['pending_2fa']);
 

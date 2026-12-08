@@ -30,6 +30,8 @@ function js_attr($value): string {
 class AuthService {
     private const REMEMBER_COOKIE = 'ue_remember_token';
     private const REMEMBER_ID_COOKIE = 'ue_remember_id';
+    private const TRUSTED_2FA_COOKIE = 'ue_trusted_2fa';
+    private const REMEMBER_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days
 
     public static function ensureDemoUsers(): void {
         try {
@@ -83,19 +85,49 @@ class AuthService {
         return $secret;
     }
 
-    private static function rememberSignature(string $uid, int $exp, string $pwHash): string {
-        return hash_hmac('sha256', $uid . '|' . $exp . '|' . hash('sha256', $pwHash), self::rememberSecret());
+    private static function rememberSignature(string $uid, int $exp, string $pwHash, string $scope = 'remember'): string {
+        return hash_hmac('sha256', $scope . '|' . $uid . '|' . $exp . '|' . hash('sha256', $pwHash), self::rememberSecret());
     }
 
-    public static function setRememberCookie(string $userId, string $identifier = ''): void {
+    private static function buildSignedCookieValue(string $userId, int $exp, string $scope = 'remember'): ?string {
         $stmt = getDB()->prepare('SELECT PasswordHash FROM user WHERE UserID = ?');
         $stmt->execute([$userId]);
         $pwHash = (string)$stmt->fetchColumn();
         if ($pwHash === '') {
+            return null;
+        }
+        return base64_encode($userId . '|' . $exp . '|' . self::rememberSignature($userId, $exp, $pwHash, $scope));
+    }
+
+    private static function verifySignedCookie(string $cookieValue, string $scope = 'remember'): ?string {
+        $decoded = base64_decode($cookieValue, true);
+        if (!$decoded || substr_count($decoded, '|') < 2) {
+            return null;
+        }
+        [$uid, $expRaw, $sig] = explode('|', $decoded, 3);
+        $exp = (int)$expRaw;
+        if ($uid === '' || $exp <= time()) {
+            return null;
+        }
+        try {
+            $stmt = getDB()->prepare('SELECT PasswordHash FROM user WHERE UserID = ?');
+            $stmt->execute([$uid]);
+            $pwHash = (string)$stmt->fetchColumn();
+        } catch (Throwable $e) {
+            return null;
+        }
+        if ($pwHash === '') {
+            return null;
+        }
+        return hash_equals(self::rememberSignature($uid, $exp, $pwHash, $scope), $sig) ? $uid : null;
+    }
+
+    public static function setRememberCookie(string $userId, string $identifier = ''): void {
+        $exp = time() + self::REMEMBER_TTL_SECONDS;
+        $val = self::buildSignedCookieValue($userId, $exp, 'remember');
+        if ($val === null) {
             return;
         }
-        $exp = time() + (30 * 24 * 60 * 60); // 30 days
-        $val = base64_encode($userId . '|' . $exp . '|' . self::rememberSignature($userId, $exp, $pwHash));
         setcookie(self::REMEMBER_COOKIE, $val, [
             'expires'  => $exp,
             'path'     => '/',
@@ -113,6 +145,33 @@ class AuthService {
         }
     }
 
+    public static function setTrusted2faCookie(string $userId): void {
+        $exp = time() + self::REMEMBER_TTL_SECONDS;
+        $val = self::buildSignedCookieValue($userId, $exp, 'trusted2fa');
+        if ($val === null) {
+            return;
+        }
+        setcookie(self::TRUSTED_2FA_COOKIE, $val, [
+            'expires'  => $exp,
+            'path'     => '/',
+            'secure'   => self::isHttps(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
+
+    public static function hasTrusted2faCookie(string $userId): bool {
+        if (empty($_COOKIE[self::TRUSTED_2FA_COOKIE])) {
+            return false;
+        }
+        $uid = self::verifySignedCookie((string)$_COOKIE[self::TRUSTED_2FA_COOKIE], 'trusted2fa');
+        return $uid !== null && $uid === $userId;
+    }
+
+    public static function clearTrusted2faCookie(): void {
+        setcookie(self::TRUSTED_2FA_COOKIE, '', ['expires' => time() - 3600, 'path' => '/']);
+    }
+
     public static function getRememberedIdentifier(): string {
         return trim((string)($_COOKIE[self::REMEMBER_ID_COOKIE] ?? ''));
     }
@@ -125,26 +184,8 @@ class AuthService {
         if (isset($_SESSION['user']) || empty($_COOKIE[self::REMEMBER_COOKIE])) {
             return;
         }
-        $decoded = base64_decode((string)$_COOKIE[self::REMEMBER_COOKIE], true);
-        if (!$decoded || substr_count($decoded, '|') < 2) {
-            return;
-        }
-        [$uid, $expRaw, $sig] = explode('|', $decoded, 3);
-        $exp = (int)$expRaw;
-        if ($uid === '' || $exp <= time()) {
-            return;
-        }
-        try {
-            $stmt = getDB()->prepare('SELECT PasswordHash FROM user WHERE UserID = ?');
-            $stmt->execute([$uid]);
-            $pwHash = (string)$stmt->fetchColumn();
-        } catch (Throwable $e) {
-            return;
-        }
-        if ($pwHash === '') {
-            return;
-        }
-        if (hash_equals(self::rememberSignature($uid, $exp, $pwHash), $sig)) {
+        $uid = self::verifySignedCookie((string)$_COOKIE[self::REMEMBER_COOKIE], 'remember');
+        if ($uid !== null) {
             self::setActiveUser($uid);
         }
     }

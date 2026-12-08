@@ -35,6 +35,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $res = $userService->authenticate($identifier, $password);
     if ($res['success']) {
         $user = $res['user'];
+
+        if (AuthService::hasTrusted2faCookie($user['UserID'])) {
+            if (!headers_sent()) {
+                session_regenerate_id(true);
+            }
+            $_SESSION['user'] = $user;
+            if ($rememberMe) {
+                AuthService::setRememberCookie($user['UserID'], $identifier);
+            } else {
+                AuthService::clearRememberCookie();
+                AuthService::clearTrusted2faCookie();
+            }
+            unset($_SESSION['pending_2fa']);
+
+            AuthService::setFlash('success', 'Welcome back, ' . $user['FullName'] . '!');
+            $target = $_SESSION['redirect_after_login'] ?? '';
+            unset($_SESSION['redirect_after_login']);
+
+            if ($user['UserRole'] === 'Technician') {
+                header('Location: ../maintenance/index.php');
+            } elseif ($target !== '') {
+                $safeTarget = AuthService::sanitizeRedirectTarget($target, 'index.php');
+                header('Location: ' . $safeTarget);
+            } else {
+                header('Location: ../../index.php');
+            }
+            exit;
+        }
+
         $otpData = $userService->createLoginOtp($user['UserID']);
         $mailRes = MailService::send2faOtpEmail($user['CampusEmail'], $user['FullName'], $otpData['otp_code']);
 
@@ -118,7 +147,7 @@ require_once __DIR__ . '/../../includes/header.php';
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
                 <label style="display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.88rem; color: var(--text-body); cursor: pointer; font-weight: 500; margin: 0;">
                     <input type="checkbox" name="remember_me" value="1" <?= $rememberMe ? 'checked' : '' ?> style="width: 16px; height: 16px; cursor: pointer;">
-                    Remember me
+                    Remember me for 30 days
                 </label>
                 <a href="forgot_password.php" style="font-size: 0.86rem; color: var(--primary-blue); font-weight: 600;">Forgot password?</a>
             </div>
