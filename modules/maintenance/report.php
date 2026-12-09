@@ -384,33 +384,26 @@ document.addEventListener('DOMContentLoaded', function() {
     function updateUrgencyTheme(level) {
         // Remove all previous urgency classes
         urgencyBox.classList.remove('urgency-box-low', 'urgency-box-medium', 'urgency-box-high', 'urgency-box-critical');
+        safetyBanner.classList.remove('safety-banner-low', 'safety-banner-medium', 'safety-banner-high', 'safety-banner-critical');
 
         if (level === 'Low') {
             urgencyBox.classList.add('urgency-box-low');
-            safetyBanner.style.backgroundColor = '#ecfdf5';
-            safetyBanner.style.borderColor = '#a7f3d0';
-            safetyBanner.style.color = '#065f46';
+            safetyBanner.classList.add('safety-banner-low');
             safetyIcon.innerHTML = '&#9989;';
             safetyText.innerHTML = '<strong>Standard Defect (Low):</strong> Non-critical issue (e.g. cosmetic wear or loose fittings). Scheduled in the regular weekly maintenance routine.';
         } else if (level === 'Medium') {
             urgencyBox.classList.add('urgency-box-medium');
-            safetyBanner.style.backgroundColor = '#eff6ff';
-            safetyBanner.style.borderColor = '#bfdbfe';
-            safetyBanner.style.color = '#1e40af';
+            safetyBanner.classList.add('safety-banner-medium');
             safetyIcon.innerHTML = '&#128161;';
             safetyText.innerHTML = '<strong>Moderate Issue (Medium):</strong> Functional defect (e.g. AC cooling or projector flicker). Scheduled for technician check within 48 hours.';
         } else if (level === 'High') {
             urgencyBox.classList.add('urgency-box-high');
-            safetyBanner.style.backgroundColor = '#fff7ed';
-            safetyBanner.style.borderColor = '#fed7aa';
-            safetyBanner.style.color = '#c2410c';
+            safetyBanner.classList.add('safety-banner-high');
             safetyIcon.innerHTML = '&#9888;';
             safetyText.innerHTML = '<strong>Urgent Defect (High):</strong> Impairs room function (e.g. lighting outage). Flagged for immediate priority inspection by maintenance staff.';
         } else if (level === 'Critical') {
             urgencyBox.classList.add('urgency-box-critical');
-            safetyBanner.style.backgroundColor = '#fff1f2';
-            safetyBanner.style.borderColor = '#fecdd3';
-            safetyBanner.style.color = '#991b1b';
+            safetyBanner.classList.add('safety-banner-critical');
             safetyIcon.innerHTML = '&#128680;';
             safetyText.innerHTML = '<strong>🚨 Critical Safety Hazard:</strong> Submitting as Critical dispatches an emergency alert to Facility Administrators to review and approve an immediate venue lockdown, preventing student injury.';
         }

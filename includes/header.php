@@ -9,8 +9,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/i18n.php';
 
-$currentLang = I18n::getLang();
-I18n::startOutputTranslation();
+$currentLang = 'en';
 $currentUser = AuthService::getCurrentUser();
 $demoUsers   = AuthService::getDemoUsers();
 $flash       = AuthService::getFlash();
@@ -64,9 +63,8 @@ $isTechnician = $isLoggedIn && ($currentUser['UserRole'] ?? '') === 'Technician'
             <button type="button" id="sidebarToggleBtn" onclick="toggleUeSidebar()" class="theme-toggle-btn" title="<?= htmlspecialchars(t('sidebar_toggle')) ?>" style="font-size: 1.05rem; padding: 4px 10px;">
                 &#9776;
             </button>
-            <a href="<?= $isTechnician ? $baseUrl . 'modules/maintenance/index.php' : $baseUrl . 'index.php' ?>" class="brand-title" style="display: inline-flex; align-items: center; gap: 0.55rem;">
-                <img src="<?= $baseUrl ?>assets/img/ue-logo.png" alt="UE Logo" style="height: 28px; width: auto; object-fit: contain; flex-shrink: 0;">
-                <span><?= htmlspecialchars(t('brand_title')) ?></span>
+            <a href="<?= $isTechnician ? $baseUrl . 'modules/maintenance/index.php' : $baseUrl . 'index.php' ?>" class="brand-title">
+                <?= htmlspecialchars(t('brand_title')) ?>
             </a>
         </div>
 
@@ -90,19 +88,14 @@ $isTechnician = $isLoggedIn && ($currentUser['UserRole'] ?? '') === 'Technician'
                 </a>
             <?php endif; ?>
 
-            <!-- Language Switcher -->
-            <form method="GET" style="margin: 0; display: inline;">
-                <?php foreach ($_GET as $gk => $gv): ?>
-                    <?php if ($gk !== 'lang' && !is_array($gv)): ?>
-                        <input type="hidden" name="<?= htmlspecialchars((string)$gk) ?>" value="<?= htmlspecialchars((string)$gv) ?>">
-                    <?php endif; ?>
-                <?php endforeach; ?>
-                <select name="lang" onchange="this.form.submit()" class="nav-select-compact" title="<?= htmlspecialchars(t('lang_label')) ?>">
-                    <option value="en" <?= $currentLang === 'en' ? 'selected' : '' ?>>🌐 EN</option>
-                    <option value="zh" <?= $currentLang === 'zh' ? 'selected' : '' ?>>🌐 中文</option>
-                    <option value="ms" <?= $currentLang === 'ms' ? 'selected' : '' ?>>🌐 BM</option>
+            <!-- Language Switcher (drives hidden Google Translate widget) -->
+            <div class="notranslate" style="margin: 0; display: inline;">
+                <select id="ueLangSelect" onchange="setUeGoogleLang(this.value)" class="nav-select-compact notranslate" title="<?= htmlspecialchars(t('lang_label')) ?>">
+                    <option value="en">🌐 EN</option>
+                    <option value="zh">🌐 中文</option>
+                    <option value="ms">🌐 BM</option>
                 </select>
-            </form>
+            </div>
 
             <!-- Light / Dark Theme Toggle -->
             <button type="button" id="themeToggleBtn" onclick="toggleUeTheme()" class="theme-toggle-btn" title="<?= htmlspecialchars(t('theme_toggle')) ?>">

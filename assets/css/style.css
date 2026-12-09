@@ -329,6 +329,82 @@ input[type="password"]::-ms-clear {
     accent-color: #dc2626;
 }
 
+.alert-banner-amber.safety-banner-low {
+    background-color: #ecfdf5;
+    border-color: #a7f3d0;
+    color: #065f46;
+}
+.alert-banner-amber.safety-banner-medium {
+    background-color: #eff6ff;
+    border-color: #bfdbfe;
+    color: #1e40af;
+}
+.alert-banner-amber.safety-banner-high {
+    background-color: #fff7ed;
+    border-color: #fed7aa;
+    color: #c2410c;
+}
+.alert-banner-amber.safety-banner-critical {
+    background-color: #fff1f2;
+    border-color: #fecdd3;
+    color: #991b1b;
+}
+
+[data-theme="dark"] .urgency-box-low,
+[data-theme="dark"] .alert-banner-amber.safety-banner-low {
+    background-color: rgba(16, 185, 129, 0.14) !important;
+    border-color: rgba(52, 211, 153, 0.45) !important;
+    color: #a7f3d0;
+}
+[data-theme="dark"] .urgency-box-low .radio-label {
+    color: #6ee7b7;
+}
+
+[data-theme="dark"] .urgency-box-medium,
+[data-theme="dark"] .alert-banner-amber.safety-banner-medium {
+    background-color: rgba(59, 130, 246, 0.15) !important;
+    border-color: rgba(96, 165, 250, 0.45) !important;
+    color: #bfdbfe;
+}
+[data-theme="dark"] .urgency-box-medium .radio-label {
+    color: #93c5fd;
+}
+
+[data-theme="dark"] .urgency-box-high,
+[data-theme="dark"] .alert-banner-amber.safety-banner-high {
+    background-color: rgba(249, 115, 22, 0.16) !important;
+    border-color: rgba(251, 146, 60, 0.45) !important;
+    color: #fed7aa;
+}
+[data-theme="dark"] .urgency-box-high .radio-label {
+    color: #fdba74;
+}
+
+[data-theme="dark"] .urgency-box-critical,
+[data-theme="dark"] .alert-banner-amber.safety-banner-critical {
+    background-color: rgba(239, 68, 68, 0.16) !important;
+    border-color: rgba(248, 113, 113, 0.5) !important;
+    color: #fecaca;
+}
+[data-theme="dark"] .urgency-box-critical .radio-label {
+    color: #fca5a5;
+}
+
+/* Hide default Google Translate top banner & tooltips while keeping live translation active */
+.goog-te-banner-frame,
+.skiptranslate > iframe.goog-te-banner-frame,
+#goog-gt-tt,
+.goog-te-balloon-frame {
+    display: none !important;
+}
+body {
+    top: 0 !important;
+}
+.goog-text-highlight {
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
 .radio-label {
     display: inline-flex;
     align-items: center;
