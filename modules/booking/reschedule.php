@@ -6,6 +6,8 @@
 
 declare(strict_types=1);
 
+date_default_timezone_set('Asia/Kuala_Lumpur');
+
 require_once __DIR__ . '/../../includes/auth.php';
 AuthService::enforceCsrf('index.php');
 require_once __DIR__ . '/../../services/BookingService.php';
@@ -42,28 +44,57 @@ if ($booking['BookingStatus'] !== 'Confirmed') {
     exit;
 }
 
-$todayDate = date('Y-m-d');
-$maxDate   = date('Y-m-d', strtotime('+2 days'));
+$tz = new DateTimeZone('Asia/Kuala_Lumpur');
+$nowDt = new DateTimeImmutable('now', $tz);
+
+$rawStart = (string)($booking['StartTime'] ?? '00:00:00');
+if (strlen($rawStart) === 5) {
+    $rawStart .= ':00';
+}
+$bookingStartDt = DateTimeImmutable::createFromFormat(
+    'Y-m-d H:i:s',
+    (string)$booking['BookingDate'] . ' ' . $rawStart,
+    $tz
+);
+
+$isWithin24Hours = false;
+if ($bookingStartDt instanceof DateTimeImmutable) {
+    $secondsUntilStart = $bookingStartDt->getTimestamp() - $nowDt->getTimestamp();
+    $isWithin24Hours = !$isAdmin && ($secondsUntilStart < 86400);
+}
+
+$cutoffErrorMsg = 'Modifications are strictly locked within 24 hours of your scheduled booking start time. Please contact facility helpdesk.';
+
+$todayDate = $nowDt->format('Y-m-d');
+$maxDate   = $nowDt->modify('+2 days')->format('Y-m-d');
 $selDate   = trim((string)($_POST['BookingDate'] ?? $booking['BookingDate']));
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' && ($selDate < $todayDate || $selDate > $maxDate)) {
     $selDate = $todayDate;
 }
 
-$selStart = trim((string)($_POST['StartTime'] ?? substr($booking['StartTime'], 0, 5)));
-$selEnd   = trim((string)($_POST['EndTime'] ?? substr($booking['EndTime'], 0, 5)));
+$selStart = trim((string)($_POST['StartTime'] ?? substr((string)$booking['StartTime'], 0, 5)));
+$selEnd   = trim((string)($_POST['EndTime'] ?? substr((string)$booking['EndTime'], 0, 5)));
 
-$errorMsg = '';
+$errorMsg = $isWithin24Hours ? $cutoffErrorMsg : '';
 $suggestions = null;
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $res = $bookingService->rescheduleBooking($bookingId, $currentUser['UserID'], $selDate, $selStart, $selEnd, $isAdmin);
-    if ($res['success']) {
-        AuthService::setFlash('success', $res['message']);
-        header('Location: index.php' . ($isAdmin ? '?user_id=' . urlencode($booking['UserID']) : ''));
-        exit;
+    if ($isWithin24Hours) {
+        $errorMsg = $cutoffErrorMsg;
+    } else {
+        $res = $bookingService->rescheduleBooking($bookingId, $currentUser['UserID'], $selDate, $selStart, $selEnd, $isAdmin);
+        if ($res['success']) {
+            AuthService::setFlash('success', $res['message']);
+            header('Location: index.php' . ($isAdmin ? '?user_id=' . urlencode($booking['UserID']) : ''));
+            exit;
+        }
+        $errorMsg = $res['message'];
+        $suggestions = $res['suggestions'] ?? null;
     }
-    $errorMsg = $res['message'];
-    $suggestions = $res['suggestions'] ?? null;
 }
+
+$backUrl = 'index.php' . ($isAdmin ? '?user_id=' . urlencode($booking['UserID']) : '');
+$lockedBtnStyle = 'background: #e5e7eb; color: #6b7280; border: 1px solid #d1d5db; cursor: not-allowed; pointer-events: none; opacity: 0.85;';
 
 $pageTitle = 'Reschedule Booking — ' . $bookingId;
 $activeNav = 'bookings';
@@ -76,7 +107,7 @@ require_once __DIR__ . '/../../includes/header.php';
         <p class="page-subtitle">Select a new date and time window (8:00 AM – 9:00 PM, up to 3 hours).</p>
     </div>
     <div>
-        <a href="index.php<?= $isAdmin ? '?user_id=' . urlencode($booking['UserID']) : '' ?>" class="btn btn-cancel">
+        <a href="<?= htmlspecialchars($backUrl) ?>" class="btn btn-cancel">
             &larr; Back to Bookings
         </a>
     </div>
@@ -99,7 +130,7 @@ require_once __DIR__ . '/../../includes/header.php';
         </div>
     <?php endif; ?>
 
-    <?php if (!empty($suggestions['nearest_slots'])): ?>
+    <?php if (!empty($suggestions['nearest_slots']) && !$isWithin24Hours): ?>
         <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 0.9rem 1rem; margin-bottom: 1.25rem;">
             <div style="font-size: 0.84rem; font-weight: 700; color: #92400e; margin-bottom: 0.5rem;">
                 &#128161; Suggested Free Slots on <?= htmlspecialchars(date('d M Y', strtotime($selDate))) ?>:
@@ -120,9 +151,9 @@ require_once __DIR__ . '/../../includes/header.php';
 
         <div class="form-group">
             <label for="BookingDate">New Date (Today &ndash; 2 Days Ahead) *</label>
-            <select id="BookingDate" name="BookingDate" class="form-select">
+            <select id="BookingDate" name="BookingDate" class="form-select" <?= $isWithin24Hours ? 'disabled' : '' ?>>
                 <?php for ($offset = 0; $offset <= 2; $offset++):
-                    $dVal = date('Y-m-d', strtotime("+{$offset} days"));
+                    $dVal = $nowDt->modify("+{$offset} days")->format('Y-m-d');
                     $tag  = $offset === 0 ? 'Today' : ($offset === 1 ? 'Tomorrow' : date('D', strtotime($dVal)));
                     $lbl  = "{$tag} (" . date('d M Y', strtotime($dVal)) . ')';
                 ?>
@@ -136,7 +167,7 @@ require_once __DIR__ . '/../../includes/header.php';
         <div class="form-grid-2col">
             <div class="form-group">
                 <label for="StartTime">New Start Time *</label>
-                <select id="StartTime" name="StartTime" class="form-select">
+                <select id="StartTime" name="StartTime" class="form-select" <?= $isWithin24Hours ? 'disabled' : '' ?>>
                     <?php for ($m = 8 * 60; $m <= 20 * 60 + 30; $m += 30):
                         $val = sprintf('%02d:%02d', intdiv($m, 60), $m % 60);
                         $lbl = date('g:i A', strtotime("1970-01-01 {$val}:00"));
@@ -148,7 +179,7 @@ require_once __DIR__ . '/../../includes/header.php';
 
             <div class="form-group">
                 <label for="EndTime">New End Time *</label>
-                <select id="EndTime" name="EndTime" class="form-select">
+                <select id="EndTime" name="EndTime" class="form-select" <?= $isWithin24Hours ? 'disabled' : '' ?>>
                     <?php for ($m = 8 * 60 + 30; $m <= 21 * 60; $m += 30):
                         $val = sprintf('%02d:%02d', intdiv($m, 60), $m % 60);
                         $lbl = date('g:i A', strtotime("1970-01-01 {$val}:00"));
@@ -160,8 +191,13 @@ require_once __DIR__ . '/../../includes/header.php';
         </div>
 
         <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.25rem;">
-            <a href="index.php<?= $isAdmin ? '?user_id=' . urlencode($booking['UserID']) : '' ?>" class="btn btn-cancel">Cancel</a>
-            <button type="submit" class="btn btn-primary-blue" style="font-weight: 700;">Confirm Reschedule</button>
+            <?php if ($isWithin24Hours): ?>
+                <span class="btn btn-cancel" aria-disabled="true" style="<?= $lockedBtnStyle ?>">Cancel</span>
+                <button type="submit" class="btn btn-primary-blue" style="font-weight: 700; <?= $lockedBtnStyle ?>" disabled>Confirm Reschedule</button>
+            <?php else: ?>
+                <a href="<?= htmlspecialchars($backUrl) ?>" class="btn btn-cancel">Cancel</a>
+                <button type="submit" class="btn btn-primary-blue" style="font-weight: 700;">Confirm Reschedule</button>
+            <?php endif; ?>
         </div>
     </form>
 </div>
