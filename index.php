@@ -286,7 +286,15 @@ require_once __DIR__ . '/includes/header.php';
                         </div>
 
                         <!-- Check-In Status Information -->
-                        <?php if ($status === 'Checked-In' && !empty($b['CheckInTime'])): ?>
+                        <?php
+                            $facStatus = (string)($b['AvailabilityStatus'] ?? $b['FacilityStatus'] ?? 'Available');
+                            $isVenueLocked = ($facStatus !== 'Available');
+                        ?>
+                        <?php if ($status === 'Confirmed' && $isVenueLocked): ?>
+                            <div style="background-color: #fef2f2; border: 1px solid #fecdd3; border-radius: 6px; padding: 0.5rem 0.75rem; margin-bottom: 0.85rem; font-size: 0.82rem; color: #991b1b;">
+                                <strong>&#128274; Check-In Blocked:</strong> <?= htmlspecialchars($b['FacilityName']) ?> is currently <?= htmlspecialchars($facStatus) ?>.
+                            </div>
+                        <?php elseif ($status === 'Checked-In' && !empty($b['CheckInTime'])): ?>
                             <div style="background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; padding: 0.5rem 0.75rem; margin-bottom: 0.85rem; font-size: 0.82rem; color: #065f46;">
                                 <strong>&#10003; <?= htmlspecialchars(t('msg_checked_in_at')) ?></strong> <?= htmlspecialchars(date('d M Y, H:i', strtotime($b['CheckInTime']))) ?>
                             </div>
@@ -300,12 +308,21 @@ require_once __DIR__ . '/includes/header.php';
                     <!-- Action Bar -->
                     <div style="display: flex; gap: 0.5rem; align-items: center; border-top: 1px solid var(--border-color); padding-top: 0.85rem; margin-top: 0.5rem;">
                         <?php if ($status === 'Confirmed'): ?>
-                            <button type="button" 
-                                    class="btn btn-primary-blue" 
-                                    onclick="openQrModal(<?= js_attr($b['BookingID']) ?>, <?= js_attr($b['FacilityName']) ?>, <?= js_attr($b['BookingDate']) ?>, <?= js_attr(substr($b['StartTime'], 0, 5) . ' - ' . substr($b['EndTime'], 0, 5)) ?>)" 
-                                    style="flex: 1; padding: 0.55rem; font-size: 0.85rem; font-weight: 700; display: inline-flex; justify-content: center; align-items: center; gap: 0.4rem;">
-                                &#128241; <?= htmlspecialchars(t('btn_qr_checkin')) ?>
-                            </button>
+                            <?php if ($isVenueLocked): ?>
+                                <button type="button"
+                                        disabled
+                                        class="btn btn-cancel"
+                                        style="flex: 1; padding: 0.55rem; font-size: 0.85rem; font-weight: 700; opacity: 0.7; cursor: not-allowed; display: inline-flex; justify-content: center; align-items: center; gap: 0.4rem;">
+                                    &#128274; Check-In Blocked (<?= htmlspecialchars($facStatus) ?>)
+                                </button>
+                            <?php else: ?>
+                                <button type="button" 
+                                        class="btn btn-primary-blue" 
+                                        onclick="openQrModal(<?= js_attr($b['BookingID']) ?>, <?= js_attr($b['FacilityName']) ?>, <?= js_attr($b['BookingDate']) ?>, <?= js_attr(substr($b['StartTime'], 0, 5) . ' - ' . substr($b['EndTime'], 0, 5)) ?>)" 
+                                        style="flex: 1; padding: 0.55rem; font-size: 0.85rem; font-weight: 700; display: inline-flex; justify-content: center; align-items: center; gap: 0.4rem;">
+                                    &#128241; <?= htmlspecialchars(t('btn_qr_checkin')) ?>
+                                </button>
+                            <?php endif; ?>
                         <?php elseif ($status === 'Checked-In'): ?>
                             <button type="button" 
                                     class="btn btn-cancel" 

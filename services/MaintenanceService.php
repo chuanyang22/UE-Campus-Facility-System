@@ -387,10 +387,59 @@ class MaintenanceService {
              FROM maintenance m
              JOIN facility f ON m.FacilityID = f.FacilityID
              JOIN user u ON m.ReportedByUserID = u.UserID
-             WHERE m.UrgencyLevel = 'Critical' AND m.LockdownStatus = 'Pending_Review'
-             ORDER BY m.ScheduledDate DESC"
+             WHERE m.UrgencyLevel = 'Critical'
+               AND m.LockdownStatus = 'Pending_Review'
+               AND m.MaintenanceStatus IN ('Pending', 'In-Progress')
+             ORDER BY m.ScheduledDate DESC, m.MaintenanceID DESC"
         );
         return $stmt->fetchAll();
+    }
+
+    /**
+     * Get all active Critical tickets whose venue is currently locked (Approved_Locked)
+     */
+    public function getActiveLockedCriticals(): array {
+        $stmt = $this->db->query(
+            "SELECT m.*, f.FacilityName, f.LocationBlock, f.AvailabilityStatus AS FacilityAvailability, u.FullName AS ReporterName
+             FROM maintenance m
+             JOIN facility f ON m.FacilityID = f.FacilityID
+             JOIN user u ON m.ReportedByUserID = u.UserID
+             WHERE m.UrgencyLevel = 'Critical'
+               AND m.LockdownStatus = 'Approved_Locked'
+               AND m.MaintenanceStatus IN ('Pending', 'In-Progress')
+             ORDER BY m.ScheduledDate DESC, m.MaintenanceID DESC"
+        );
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Admin: Unlock a venue directly from the Manage Ticket page
+     */
+    public function unlockVenueFromTicket(string $maintenanceId): array {
+        $ticket = $this->getTicketById($maintenanceId);
+        if (!$ticket) {
+            return ['success' => false, 'message' => 'Maintenance ticket not found.'];
+        }
+        $facilityId = $ticket['FacilityID'];
+        try {
+            $this->db->beginTransaction();
+            $this->db->prepare("UPDATE facility SET AvailabilityStatus = 'Available' WHERE FacilityID = ?")
+                     ->execute([$facilityId]);
+            $this->db->prepare("UPDATE maintenance SET LockdownStatus = 'None' WHERE MaintenanceID = ?")
+                     ->execute([$ticket['MaintenanceID']]);
+            $this->db->commit();
+
+            return [
+                'success' => true,
+                'message' => "Venue {$ticket['FacilityName']} ({$facilityId}) has been unlocked and restored to 'Available'.",
+            ];
+        } catch (PDOException $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            error_log('Maintenance DB error: ' . $e->getMessage());
+            return ['success' => false, 'message' => 'A database error occurred. Please try again.'];
+        }
     }
 
     /**

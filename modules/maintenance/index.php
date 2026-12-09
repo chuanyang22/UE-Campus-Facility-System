@@ -28,6 +28,7 @@ $filters = [
 $tickets = $service->getTickets($filters);
 $stats   = $service->getStatistics();
 $pendingLockdowns = $service->getPendingLockdowns();
+$activeLockedCriticals = $service->getActiveLockedCriticals();
 
 require_once __DIR__ . '/../../includes/header.php';
 ?>
@@ -47,16 +48,39 @@ require_once __DIR__ . '/../../includes/header.php';
 
 <!-- Pending Lockdown Alert Banner if critical defects need approval -->
 <?php if (!empty($pendingLockdowns)): ?>
-    <div style="background-color: #fff1f2; border: 1px solid #fecdd3; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+    <div style="background-color: #fff1f2; border: 1px solid #fecdd3; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
         <div>
             <strong style="color: #991b1b;">🚨 Emergency Hazard Alert:</strong>
             <span style="color: #7f1d1d; font-size: 0.9rem; margin-left: 0.35rem;">
-                <?= count($pendingLockdowns) ?> venue(s) have critical safety defect reports awaiting Admin Lockdown Approval.
+                <?= count($pendingLockdowns) ?> critical safety defect report(s) awaiting Admin Lockdown Approval.
             </span>
         </div>
-        <a href="update.php?id=<?= urlencode($pendingLockdowns[0]['MaintenanceID']) ?>" class="btn btn-danger-red" style="padding: 0.45rem 0.9rem; font-size: 0.82rem;">
-            Review Urgent Lockdown &rarr;
-        </a>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <?php foreach ($pendingLockdowns as $pl): ?>
+                <a href="update.php?id=<?= urlencode($pl['MaintenanceID']) ?>" class="btn btn-danger-red" style="padding: 0.45rem 0.9rem; font-size: 0.82rem;">
+                    Review #<?= htmlspecialchars($pl['MaintenanceID']) ?> (<?= htmlspecialchars($pl['FacilityID']) ?>) &rarr;
+                </a>
+            <?php endforeach; ?>
+        </div>
+    </div>
+<?php endif; ?>
+
+<!-- Active Critical Lockdown Alert Banner (e.g., Admin-logged or approved lockdowns) -->
+<?php if (!empty($activeLockedCriticals)): ?>
+    <div style="background-color: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+        <div>
+            <strong style="color: #9a3412;">🔒 Active Critical Venue Lockdown(s):</strong>
+            <span style="color: #7c2d12; font-size: 0.9rem; margin-left: 0.35rem;">
+                <?= count($activeLockedCriticals) ?> critical ticket(s) currently have venues locked as Under Maintenance.
+            </span>
+        </div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <?php foreach ($activeLockedCriticals as $lc): ?>
+                <a href="update.php?id=<?= urlencode($lc['MaintenanceID']) ?>" class="btn btn-cancel" style="padding: 0.45rem 0.9rem; font-size: 0.82rem; border-color: #fdba74; color: #9a3412;">
+                    Manage #<?= htmlspecialchars($lc['MaintenanceID']) ?> (<?= htmlspecialchars($lc['FacilityID']) ?>) &rarr;
+                </a>
+            <?php endforeach; ?>
+        </div>
     </div>
 <?php endif; ?>
 

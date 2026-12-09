@@ -34,6 +34,12 @@ class BookingService {
      * Transition 'Checked-In' bookings whose BookingDate + EndTime has passed to 'Completed'.
      */
     public function syncCompletedBookings(): int {
+        static $synced = false;
+        if ($synced) {
+            return 0;
+        }
+        $synced = true;
+
         try {
             $stmt = $this->db->prepare(
                 "UPDATE booking
@@ -43,7 +49,23 @@ class BookingService {
                    AND CONCAT(BookingDate, ' ', EndTime) <= NOW()"
             );
             $stmt->execute();
-            return $stmt->rowCount();
+            $completedCount = $stmt->rowCount();
+
+            // Cancel past Confirmed bookings on locked (Under Maintenance / Closed) venues without No-Show penalty
+            $cancelLocked = $this->db->prepare(
+                "UPDATE booking b
+                 JOIN facility f ON b.FacilityID = f.FacilityID
+                 SET b.BookingStatus = 'Cancelled'
+                 WHERE b.BookingStatus = 'Confirmed'
+                   AND f.AvailabilityStatus != 'Available'
+                   AND CONCAT(b.BookingDate, ' ', b.EndTime) <= NOW()"
+            );
+            $cancelLocked->execute();
+
+            // Automatically mark unclaimed Available bookings >15 mins past StartTime as No-Show
+            $this->runNoShowAutoRelease();
+
+            return $completedCount;
         } catch (Throwable $e) {
             return 0;
         }
@@ -231,6 +253,7 @@ class BookingService {
              JOIN facility f ON b.FacilityID = f.FacilityID
              WHERE b.BookingStatus = 'Confirmed'
                AND b.CheckInTime IS NULL
+               AND f.AvailabilityStatus = 'Available'
                AND (CONCAT(b.BookingDate, ' ', b.StartTime) <= DATE_SUB(NOW(), INTERVAL 15 MINUTE))"
         );
         $expiredBookings = $stmt->fetchAll();

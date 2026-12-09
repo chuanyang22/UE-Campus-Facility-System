@@ -79,6 +79,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         header('Location: update.php?id=' . urlencode($ticket['MaintenanceID']));
         exit;
+    } elseif (isset($_POST['unlock_venue'])) {
+        if (!$isAdmin) {
+            AuthService::setFlash('danger', 'Unauthorized: Only Facility Administrators can unlock venues.');
+            header('Location: update.php?id=' . urlencode($ticket['MaintenanceID']));
+            exit;
+        }
+        $unlRes = $service->unlockVenueFromTicket($ticket['MaintenanceID']);
+        AuthService::setFlash($unlRes['success'] ? 'success' : 'danger', $unlRes['message']);
+        header('Location: update.php?id=' . urlencode($ticket['MaintenanceID']));
+        exit;
     } else {
         $result = $service->updateTicket($ticket['MaintenanceID'], $_POST);
         if ($result['success']) {
@@ -226,6 +236,23 @@ require_once __DIR__ . '/../../includes/header.php';
                 <div class="metadata-item">
                     Resolved Date: <?= htmlspecialchars(date('d M Y', strtotime($ticket['ResolutionDate']))) ?>
                 </div>
+            <?php endif; ?>
+            <?php if ($isAdmin && $ticket['MaintenanceStatus'] !== 'Completed'): ?>
+                <?php if (($ticket['FacilityStatus'] ?? 'Available') === 'Available'): ?>
+                    <form method="POST" action="update.php?id=<?= urlencode($ticket['MaintenanceID']) ?>" style="margin-top: 0.85rem;" onsubmit="return confirm('Lock <?= htmlspecialchars($ticket['FacilityName'], ENT_QUOTES) ?> (<?= htmlspecialchars($ticket['FacilityID'], ENT_QUOTES) ?>) as Under Maintenance?');">
+                        <input type="hidden" name="approve_lockdown" value="1">
+                        <button type="submit" class="btn btn-danger-red" style="width: 100%; font-size: 0.85rem;">
+                            &#128274; Lock Venue (Under Maintenance)
+                        </button>
+                    </form>
+                <?php else: ?>
+                    <form method="POST" action="update.php?id=<?= urlencode($ticket['MaintenanceID']) ?>" style="margin-top: 0.85rem;" onsubmit="return confirm('Unlock <?= htmlspecialchars($ticket['FacilityName'], ENT_QUOTES) ?> (<?= htmlspecialchars($ticket['FacilityID'], ENT_QUOTES) ?>) and restore to Available?');">
+                        <input type="hidden" name="unlock_venue" value="1">
+                        <button type="submit" class="btn btn-outline-blue" style="width: 100%; font-size: 0.85rem;">
+                            &#128275; Unlock Venue (Restore Available)
+                        </button>
+                    </form>
+                <?php endif; ?>
             <?php endif; ?>
         </div>
 

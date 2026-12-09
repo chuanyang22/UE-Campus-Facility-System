@@ -148,17 +148,30 @@ require_once __DIR__ . '/../../includes/header.php';
         </div>
 
         <!-- Dynamic QR Code Pass Container -->
-        <div style="text-align: center; background: #ffffff; border: 2px solid #e2e8f0; border-radius: 12px; padding: 1.25rem;">
-            <div style="display: inline-block;">
-                <?= $qrSvg ?>
+        <?php $recFacStatus = (string)($booking['FacilityStatus'] ?? 'Available'); ?>
+        <?php if ($recFacStatus !== 'Available' && $booking['BookingStatus'] === 'Confirmed'): ?>
+            <div style="text-align: center; background: #fef2f2; border: 2px solid #fecdd3; border-radius: 12px; padding: 1.5rem 1.25rem; color: #991b1b;">
+                <div style="font-size: 1.75rem; margin-bottom: 0.4rem;">&#128274;</div>
+                <div style="font-size: 0.88rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px;">
+                    QR Check-In Blocked
+                </div>
+                <div style="font-size: 0.8rem; margin-top: 0.35rem; line-height: 1.4;">
+                    <?= htmlspecialchars($booking['FacilityName']) ?> is currently <strong><?= htmlspecialchars($recFacStatus) ?></strong>.
+                </div>
             </div>
-            <div style="font-size: 0.78rem; font-weight: 700; color: #475569; margin-top: 0.5rem; text-transform: uppercase; letter-spacing: 0.5px;">
-                Dynamic Entrance Pass
+        <?php else: ?>
+            <div style="text-align: center; background: #ffffff; border: 2px solid #e2e8f0; border-radius: 12px; padding: 1.25rem;">
+                <div style="display: inline-block;">
+                    <?= $qrSvg ?>
+                </div>
+                <div style="font-size: 0.78rem; font-weight: 700; color: #475569; margin-top: 0.5rem; text-transform: uppercase; letter-spacing: 0.5px;">
+                    Dynamic Entrance Pass
+                </div>
+                <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 2px;">
+                    Scan with scanner tablet at venue door
+                </div>
             </div>
-            <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 2px;">
-                Scan with scanner tablet at venue door
-            </div>
-        </div>
+        <?php endif; ?>
     </div>
 
     <!-- Complimentary Equipment Section -->

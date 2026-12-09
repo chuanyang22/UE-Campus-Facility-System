@@ -364,6 +364,12 @@ function renderBookingCard(array $b, bool $isAdmin, array $currentUser): void {
                     <span class="badge <?= $badgeClass ?>">
                         <?= htmlspecialchars($status) ?>
                     </span>
+                    <?php $bkFacStatus = (string)($b['AvailabilityStatus'] ?? 'Available'); ?>
+                    <?php if (in_array($status, ['Confirmed', 'Checked-In'], true) && $bkFacStatus !== 'Available'): ?>
+                        <span class="badge badge-high" style="background: #fef2f2; color: #991b1b; border: 1px solid #fecdd3;">
+                            &#128274; <?= htmlspecialchars($bkFacStatus) ?>
+                        </span>
+                    <?php endif; ?>
                     <?php if ($isAdmin): ?>
                         <span style="font-size: 0.8rem; color: var(--text-muted); background: #f1f5f9; padding: 2px 6px; border-radius: 4px;">
                             User: <?= htmlspecialchars($b['UserName'] ?? $b['UserID']) ?>
@@ -382,6 +388,12 @@ function renderBookingCard(array $b, bool $isAdmin, array $currentUser): void {
                 <div style="font-size: 0.9rem; color: var(--text-color); margin-bottom: 0.5rem;">
                     <strong>Purpose:</strong> <?= htmlspecialchars($b['Purpose']) ?>
                 </div>
+
+                <?php if ($status === 'Confirmed' && $bkFacStatus !== 'Available'): ?>
+                    <div style="background: #fef2f2; border: 1px solid #fecdd3; color: #991b1b; padding: 0.45rem 0.75rem; border-radius: 6px; font-size: 0.83rem; margin-bottom: 0.5rem;">
+                        <strong>&#128274; Venue Locked (<?= htmlspecialchars($bkFacStatus) ?>):</strong> QR Check-In is currently blocked until maintenance is resolved.
+                    </div>
+                <?php endif; ?>
 
                 <!-- Equipment Badge -->
                 <?php if ($eqCount > 0): ?>
